@@ -15,6 +15,7 @@ function banc(extra = {}) {
   s.x = 200; s.y = 500 - P.h; s.vx = s.vy = 0; s.sol = true; s.arrivée = { x: 9000, y: 0, l: 10, h: 10 }
   return Object.assign(s, extra)
 }
+const pente = (x0, y0, x1, y1) => { const g = (y1 - y0) / (x1 - x0), glisse = g >= 0.33, e = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - e, x1c: x1 + e } }
 const rebâtir = s => { s.durs.length = 0; s.durs.push(...s.solides, ...s.caisses.filter(c => c.vivant)) }
 
 test('marche : vitesse plafonnée, arrêt net au relâchement', () => {
@@ -58,7 +59,7 @@ test('branche : on la traverse par en dessous, on s\'y pose, ↓ pour redescendr
 
 test('tronc incliné : glisse qui accélère, plafonne, lance le héros à la sortie', () => {
   const s = banc(); s.solides.length = 0; s.solides.push({ x: 0, y: 700, w: 5000, h: 100 }); rebâtir(s)
-  s.pentes.push({ x0: 100, y0: 300, x1: 700, y1: 540, g: 0.4 })
+  s.pentes.push(pente(100, 300, 700, 540))
   s.x = 120; s.y = 300 - P.h + 2; s.vy = 1
   let vmax = 0, sortie = false
   run(s, 200, () => { vmax = Math.max(vmax, Math.abs(s.vx)); if (!s.pente && s.x > 700) sortie = true; return E() })
@@ -68,7 +69,7 @@ test('tronc incliné : glisse qui accélère, plafonne, lance le héros à la so
 
 test('saut depuis le tronc incliné', () => {
   const s = banc(); s.solides[0].y = 700; rebâtir(s)
-  s.pentes.push({ x0: 100, y0: 300, x1: 700, y1: 540, g: 0.4 })
+  s.pentes.push(pente(100, 300, 700, 540))
   s.x = 120; s.y = 300 - P.h + 2; s.vy = 1
   run(s, 20, E()); assert.ok(s.pente)
   run(s, 1, E({ saut: true })); assert.ok(s.vy < 0 && !s.pente)
@@ -91,6 +92,20 @@ test('liane : accrochage, balancier périodique, lâcher = vitesse tangentielle'
   // lâcher en haut d'un aller : le héros part avec une vitesse horizontale
   run(s, 400, (i, st) => E({ droite: true, saut: st.ω > 0.015 && st.θ > 0.4 }))
   assert.ok(s.liane < 0 && s.lianeCd >= 0)
+})
+
+test('rampe douce : on la monte et on la descend en marchant (pas de glissade)', () => {
+  const s = banc(); s.solides.length = 0; s.solides.push({ x: 0, y: 500, w: 400, h: 100 }, { x: 640, y: 440, w: 600, h: 200 }); rebâtir(s)
+  s.pentes.push(pente(400, 500, 628, 440)); s.x = 300; s.y = 500 - s.h
+  let glissé = false; run(s, 140, () => { if (s.état === 'glisse') glissé = true; return E({ droite: true }) })
+  assert.ok(!glissé); assert.ok(s.x > 700 && Math.abs(s.y + s.h - 440) < 1, `x=${s.x} pieds=${s.y + s.h}`)
+})
+
+test('ruée : le troupeau rattrape un héros immobile, et pas un héros qui court', () => {
+  const s = nouvelÉtat(3); s.x = 150
+  run(s, 400, E()); assert.ok(s.vies < 3 || s.statut !== 'jeu', 'écrasé par le troupeau')
+  const t = nouvelÉtat(3); run(t, 120, E({ droite: true })); assert.equal(t.statut, 'jeu')
+  assert.ok(t.x - t.horde.x > 400, 'distance de sécurité')
 })
 
 test('ressort : rebond plus haut qu\'un saut', () => {
@@ -235,7 +250,7 @@ test('étoiles : terminer, lettres, croquis', () => {
 })
 
 test('robot de test : termine le niveau bonus', { timeout: 200000 }, () => {
-  const r = jouer(3, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
+  const r = jouer(4, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
 })
 
 test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { timeout: 200000 }, () => {

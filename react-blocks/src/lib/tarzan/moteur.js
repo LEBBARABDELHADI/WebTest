@@ -30,7 +30,8 @@ export function nouvelÉtat(i, opt = {}) {
     inv: 0, tirCd: 0, coyote: 0, tampon: 0, slam: false, dropT: 0, mortT: 0, morts: 0, étoiles: 0, point: { x: n.début[0], y: n.début[1] }, ev: [],
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
-    pentes: n.pentes.map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1, g: (y1 - y0) / (x1 - x0) })),
+    pentes: n.pentes.map(([x0, y0, x1, y1]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext } }),
+    horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
     ressorts: n.ressorts.map(([x, y]) => ({ x, y, w: 36, h: 14, t: 0 })),
     caisses: n.caisses.map(([x, y, c]) => ({ x, y, w: 32, h: 32, contenu: c, vivant: true })),
@@ -57,7 +58,7 @@ function reconstruire(s) {
   for (const p of s.portes) s.durs.push(p)
 }
 
-const surface = (p, fx) => p.y0 + (p.y1 - p.y0) * (fx - p.x0) / (p.x1 - p.x0)
+const surface = (p, fx) => p.y0 + (p.y1 - p.y0) * (Math.max(p.x0, Math.min(p.x1, fx)) - p.x0) / (p.x1 - p.x0)
 
 function mourir(s) {
   if (s.statut !== 'jeu') return
@@ -132,9 +133,9 @@ function surPente(s, jetonSaut) {
   const fx = s.x + P.w / 2
   if (s.pente) {
     const p = s.pente
-    if (jetonSaut || fx < p.x0 || fx > p.x1) {
+    if (jetonSaut || fx < p.x0c || fx > p.x1c) {
       s.pente = null
-      if (!jetonSaut && p.g > 0 && fx > p.x1) s.vy = p.g * s.vx   // lancement : on garde la trajectoire du tronc
+      if (!jetonSaut && p.glisse && fx > p.x1c) s.vy = p.g * s.vx   // lancement : on garde la trajectoire du tronc
       return
     }
     s.y = surface(p, fx) - s.h; s.sol = true; s.vy = 0
@@ -143,10 +144,10 @@ function surPente(s, jetonSaut) {
   if (s.vy < 0) return
   const feet = s.y + s.h
   for (const p of s.pentes) {
-    if (fx < p.x0 || fx > p.x1) continue
+    if (fx < p.x0c || fx > p.x1c) continue
     const sy = surface(p, fx)
-    const prevSy = surface(p, Math.max(p.x0, Math.min(p.x1, fx - s.vx)))
-    if (feet >= sy && feet - s.vy <= prevSy + 8) { s.pente = p; s.y = sy - s.h; s.sol = true; s.vy = 0; s.slam = false; s.ev.push('glisse'); return }
+    const prevSy = surface(p, fx - s.vx)
+    if (feet >= sy && feet - s.vy <= prevSy + 8) { s.pente = p; s.y = sy - s.h; s.sol = true; s.vy = 0; s.slam = false; if (p.glisse) s.ev.push('glisse'); return }
   }
 }
 
@@ -182,6 +183,7 @@ export function pas(s, e) {
     }
   }
   conseils(s)
+  hordeMaj(s)
   if (s.y > s.hauteur + 80) { mourir(s); s.ev.push('chute') }
   majPointsEtRessorts(s)
   majObjets(s); majEnnemis(s); majProj(s)
@@ -198,9 +200,15 @@ const CONSEILS = {
   porte: "La panthère charge ! Esquive-la en sautant et vise-la avec tes fruits.",
   point: 'Bien joué ! Si tu tombes, tu repartiras de ce totem.',
 }
+function hordeMaj(s) {
+  const H = s.horde; if (!H || s.statut !== 'jeu') return
+  H.x += H.v * [0.9, 1, 1.1][s.diff]
+  if (s.x + P.w * 0.5 < H.x) { s.ev.push('horde'); mourir(s) }
+}
 function conseils(s) {
   if (s.diff >= 2) return
   if (s.conseil && s.t - s.conseil.t0 > 330) s.conseil = null
+  if (s.horde && !s.vus.course && s.t > 40) { s.vus.course = true; s.conseil = { txt: 'Le troupeau arrive ! Cours sans t\'arrêter et saute les obstacles !', t0: s.t } }
   for (const ev of s.ev) {
     const k = ev === 'plongeon' || ev === 'impact' ? 'caisse' : ev
     if (CONSEILS[k] && !s.vus[k] && (k !== 'point' || s.t > 300)) { s.vus[k] = true; s.conseil = { txt: CONSEILS[k], t0: s.t }; break }
@@ -211,8 +219,8 @@ function joueurSol(s, e, dir, sautP) {
   const enAir = !s.sol
   if (s.coyote > 0) s.coyote--
   if (sautP) s.tampon = P.tampon; else if (s.tampon > 0) s.tampon--
-  if (s.sol && !s.pente) s.coyote = P.coyote
-  const surP = !!s.pente
+  if (s.sol && !(s.pente && s.pente.glisse)) s.coyote = P.coyote
+  const surR = !!s.pente, surP = surR && s.pente.glisse   // surR : sur un tronc (rampe ou glissade) ; surP : glissade seulement
 
   // glisser vers le bas à travers une branche
   if (e.bas && s.sol && !surP && s.branches.some(b => s.x + P.w > b.x && s.x < b.x + b.w && Math.abs(s.y + s.h - b.y) < 2)) { s.dropT = 12; s.sol = false; s.y += 2 }
@@ -234,18 +242,18 @@ function joueurSol(s, e, dir, sautP) {
   }
 
   let saute = false
-  if (s.tampon > 0 && (s.sol || s.coyote > 0 || surP) && !s.slam) { saute = true; s.vy = -P.saut; s.sol = false; s.tampon = 0; s.coyote = 0; s.ev.push('saut'); s.sautT = 0 }
+  if (s.tampon > 0 && (s.sol || s.coyote > 0 || surR) && !s.slam) { saute = true; s.vy = -P.saut; s.sol = false; s.tampon = 0; s.coyote = 0; s.ev.push('saut'); s.sautT = 0 }
   if (s.sautT !== undefined) { s.sautT++; if (!e.saut && s.vy < -4 && s.sautT > 5) { s.vy *= P.coupe; s.sautT = undefined } else if (s.vy >= 0) s.sautT = undefined }
 
-  if (!surP || saute) s.vy = Math.min(P.vmax, s.vy + (s.vy > 0 ? P.gChute : P.g))
+  if (!surR || saute) s.vy = Math.min(P.vmax, s.vy + (s.vy > 0 ? P.gChute : P.g))
   if (s.slam) s.vy = P.slamV
 
   déplacerX(s, s.vx)
-  if (surP && !saute) { surPente(s, false) } else {
+  if (surR && !saute) { surPente(s, false) } else {
     if (saute) { surPente(s, true) }
     const atterri = !s.sol
     déplacerY(s, s.vy)
-    if (!s.sol) surPente(s, false); else if (s.pente) s.pente = null
+    surPente(s, false)
     if (s.sol && atterri && enAir && s.vy >= 0) { /* atterrissage */ }
   }
   if (s.sol && enAir) {
@@ -254,7 +262,7 @@ function joueurSol(s, e, dir, sautP) {
   }
   if (s.slam && s.sol) { s.slam = false; plongeonImpact(s) }
 
-  s.état = s.pente ? 'glisse' : !s.sol ? 'air' : Math.abs(s.vx) > 0.4 ? 'court' : 'repos'
+  s.état = s.pente && s.pente.glisse ? 'glisse' : !s.sol ? 'air' : Math.abs(s.vx) > 0.4 ? 'court' : 'repos'
 
   // accrochage aux lianes
   if (!s.sol && s.lianeCd === 0 && !s.slam && s.statut === 'jeu') {
@@ -301,7 +309,7 @@ function mortAnim(s) {
   if (s.mortT >= P.mortT) {
     if (s.vies <= 0) { s.statut = 'perdu'; s.ev.push('perdu'); return }
     s.statut = 'jeu'; s.x = s.point.x - P.w / 2; s.y = s.point.y - s.h; s.vx = s.vy = 0; s.pv = s.pvMax; s.inv = 140
-    s.sol = false; s.état = 'air'; s.coyote = 0; s.liane = -1; s.lianeCd = 20; s.pente = null; s.ev.push('réapparition')
+    s.sol = false; s.état = 'air'; s.coyote = 0; s.liane = -1; s.lianeCd = 20; s.pente = null; if (s.horde) s.horde.x = s.point.x - 480; s.ev.push('réapparition')
   }
 }
 

@@ -247,7 +247,7 @@ function singe(c, e, t) {
   const x = e.x + e.w / 2, y = e.y + e.h, f = e.dir, cour = Math.abs(e.x - (e.px ?? e.x)) > 0 ? 1 : 0, ph = t * 0.3
   c.save(); c.translate(x, y); c.scale(f, 1)
   if (e.étourdi > 0) c.rotate(Math.sin(t) * 0.1)
-  const col = e.étourdi > 0 ? '#b88a60' : '#6a4426', col2 = '#4a2e18'
+  const col = e.étourdi > 0 ? '#d8c8a8' : '#b09670', col2 = '#7a6444'
   c.fillStyle = col2; membreBabouin(c, ph, col2, cour)
   c.fillStyle = col; ellipse(c, 0, -17, 14, 10)
   c.fillStyle = '#9a7a52'; ellipse(c, 3, -14, 8, 6)
@@ -341,6 +341,30 @@ function panthère(c, b, t) {
   c.restore()
 }
 
+function solÀ(s, x) {
+  let y = Infinity
+  for (const r of s.solides) if (x >= r.x && x <= r.x + r.w && r.h > 100) y = Math.min(y, r.y)
+  for (const p of s.pentes) if (x >= p.x0 && x <= p.x1) y = Math.min(y, p.y0 + (p.y1 - p.y0) * (x - p.x0) / (p.x1 - p.x0))
+  return y === Infinity ? s.y + s.h : y
+}
+function troupeau(c, s, cam, t) {
+  const H = s.horde, ox = cam.x - 40
+  // nuage de poussière devant et derrière le troupeau
+  const g = c.createLinearGradient(H.x - 240, 0, H.x + 30, 0); g.addColorStop(0, 'rgba(120,80,40,.0)'); g.addColorStop(1, 'rgba(120,80,40,.55)')
+  c.fillStyle = g; c.fillRect(Math.max(ox, H.x - 240), cam.y, Math.min(270, H.x + 30 - ox), VUE_H)
+  for (let k = 0; k < 16; k++) {
+    const x = H.x - k * 17 - (k % 3) * 6, y = solÀ(s, x) + (k % 4) * 3 - (k % 2) * 2
+    if (x < ox - 60 || x > cam.x + VUE_L + 60) continue
+    const ph = t * 0.45 + k * 1.3, a = Math.sin(ph) * 6, sc = 1 - k * 0.03
+    c.save(); c.translate(x, y); c.scale(sc, sc)
+    c.strokeStyle = '#2a1a10'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-16, -18); c.lineTo(-16 + a, 0); c.moveTo(-6, -18); c.lineTo(-6 - a, 0); c.moveTo(10, -18); c.lineTo(10 + a, 0); c.moveTo(20, -18); c.lineTo(20 - a, 0); c.stroke()
+    c.fillStyle = k % 2 ? '#3a2616' : '#4a3220'; ellipse(c, 0, -26, 30, 15); ellipse(c, 24, -34, 14, 12)
+    c.fillStyle = '#e8e0c8'; c.beginPath(); c.moveTo(26, -42); c.quadraticCurveTo(30, -56, 40, -52); c.lineTo(34, -44); c.fill()
+    c.fillStyle = '#f2c860'; cercle(c, 29, -36, 1.6)
+    c.restore()
+    if (k % 2 === 0) { c.fillStyle = 'rgba(180,140,90,.35)'; cercle(c, x - 8 + Math.sin(t / 5 + k) * 4, y - 4, 16 + (k % 3) * 4) }
+  }
+}
 function projectile(c, p) { const [a, b2] = FRUITS[p.niv || 0]; c.fillStyle = a; cercle(c, p.x, p.y, 5 + (p.dmg > 1 ? 1 : 0)); c.fillStyle = b2; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
 
 // ----- interface -----
@@ -431,6 +455,7 @@ export function dessiner(c, s, cam, ui, fx) {
     if (!e.vivant) { c.restore(); c.globalAlpha = 1 }
   }
   for (const p of s.proj) projectile(c, p)
+  if (s.horde) troupeau(c, s, cam, t)
   héros(c, s, t)
   if (s.coupT > 0) { c.save(); c.translate(s.x + P.w / 2 + s.face * 20, s.y + s.h * 0.45); c.scale(s.face, 1); c.strokeStyle = `rgba(255,255,255,${s.coupT / 12})`; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 18, -1.1, 1.1); c.stroke(); c.restore() }
   fx?.dessiner(c)
@@ -439,6 +464,7 @@ export function dessiner(c, s, cam, ui, fx) {
   c.fillStyle = T.près; c.globalAlpha = 0.9
   for (let i = -1; i < 5; i++) { const x = i * 190 - (cam.x * 1.3) % 190, r = h(i + Math.floor(cam.x * 1.3 / 190)); ellipse(c, x + r * 40, VUE_H + 6, 60 + r * 30, 24 + r * 10) }
   c.globalAlpha = 1
+  if (s.horde && s.statut === 'jeu') { const d = s.x - s.horde.x; if (d < 300) { const a = Math.min(0.6, (300 - d) / 300 * 0.6) * (0.75 + 0.25 * Math.sin(t / 5)); const gr = c.createLinearGradient(0, 0, 140, 0); gr.addColorStop(0, `rgba(210,40,20,${a})`); gr.addColorStop(1, 'rgba(210,40,20,0)'); c.fillStyle = gr; c.fillRect(0, 0, 140, VUE_H) } }
   hud(c, s, ui)
 }
 

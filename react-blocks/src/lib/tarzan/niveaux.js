@@ -15,7 +15,7 @@ const lettres = (...pos) => pos.map(([x, y], i) => ['L', x, y, i])
 const croquis = (...pos) => pos.map(([x, y, i]) => ['c', x, y, i])
 
 const niveau1 = {
-  nom: 'Sol de la jungle', sous: 'Cours, saute, glisse', thème: 0, jeune: true, largeur: 4300, hauteur: 640, début: [100, 480], par: 110,
+  nom: 'Bienvenue dans la jungle', sous: 'Cours, saute, glisse', thème: 0, jeune: true, largeur: 4300, hauteur: 640, début: [100, 480], par: 110,
   solides: [[0, 480, 800, 200], [920, 480, 560, 200], [1480, 400, 500, 300], [2400, 560, 900, 200], [3640, 560, 660, 200]],
   branches: [[1600, 320, 140], [1760, 260, 100], [2650, 470, 120], [3150, 400, 160], [3860, 440, 100]],
   pentes: [[1980, 400, 2400, 560]],
@@ -35,7 +35,7 @@ const niveau1 = {
 }
 
 const niveau2 = {
-  nom: 'La cime des arbres', sous: 'Lianes et troncs glissants', thème: 1, largeur: 5200, hauteur: 700, début: [100, 520], par: 150,
+  nom: 'Être un singe', sous: 'Lianes et troncs glissants', thème: 1, largeur: 5200, hauteur: 700, début: [100, 520], par: 150,
   solides: [[0, 520, 700, 300], [1060, 440, 180, 400], [1700, 620, 640, 200], [2340, 520, 140, 300], [2840, 460, 160, 400], [3500, 640, 700, 200], [4500, 520, 700, 300]],
   branches: [[1260, 380, 120], [2060, 520, 110], [2560, 330, 110], [3160, 330, 120], [3330, 440, 100], [4260, 440, 100], [800, 330, 100]],
   pentes: [[1240, 440, 1700, 620], [3000, 460, 3500, 640]],
@@ -78,6 +78,25 @@ const niveau3 = {
 }
 
 
+const niveauRuée = {
+  nom: 'La ruée', sous: 'Cours : le troupeau te poursuit !', thème: 1, largeur: 4600, hauteur: 640, début: [150, 480], par: 80,
+  poursuite: { x0: -380, v: 3.1 },
+  solides: [[0, 480, 900, 200], [1010, 480, 500, 200], [1750, 420, 500, 260], [2500, 480, 700, 200], [3320, 480, 500, 200], [3820, 440, 780, 240], [520, 444, 40, 36], [790, 432, 50, 48], [2800, 440, 40, 40], [3020, 430, 50, 50], [4060, 400, 40, 40]],
+  branches: [[920, 400, 80], [3220, 410, 90]],
+  pentes: [[1510, 480, 1738, 420], [2250, 420, 2500, 480]],
+  lianes: [], ressorts: [], caisses: [[1300, 448, 'f']],
+  points: [[1030, 480], [1780, 420], [2540, 480], [3340, 480]],
+  ennemis: [],
+  arrivée: { x: 4480, y: 340, l: 70, h: 100 },
+  objets: [
+    ...ligne(250, 440, 5), ...arc(480, 580, 380, 60, 4), ...arc(760, 880, 370, 60, 4), ...arc(900, 1020, 400, 50, 4), ...ligne(1060, 440, 6), ...ligne(1540, 430, 5, 36), ...ligne(1800, 380, 6),
+    ...ligne(2300, 380, 5, 36), ...ligne(2560, 440, 5), ...arc(2780, 2900, 380, 60, 4), ...arc(2990, 3100, 370, 60, 4), ...arc(3180, 3340, 390, 70, 5), ...ligne(3380, 440, 6), ...ligne(3860, 400, 8),
+    ['g', 1300, 400], ['g', 3500, 440], ['f', 400, 440, 1], ['f', 2600, 440, 2],
+    ...lettres([620, 380], [1100, 420], [1630, 380], [2100, 350], [2900, 360], [3600, 400]),
+    ...croquis([800, 340, 0], [2000, 300, 1], [3100, 330, 2], [4100, 340, 3]),
+  ],
+}
+
 const niveau4 = {
   nom: 'Clairière des croquis', sous: 'Niveau bonus : pièces et fruits à volonté', thème: 1, bonus: true, largeur: 3000, hauteur: 640, début: [100, 480], par: 70,
   solides: [[0, 480, 700, 200], [840, 480, 400, 200], [1480, 440, 360, 240], [2080, 480, 920, 200]],
@@ -97,6 +116,6 @@ const niveau4 = {
   ],
 }
 
-export const NIVEAUX = [niveau1, niveau2, niveau3, niveau4]
+export const NIVEAUX = [niveau1, niveau2, niveau3, niveauRuée, niveau4]
 export const COMPTE_NIVEAUX = NIVEAUX.length
 export const LETTRES = ['T', 'A', 'R', 'Z', 'A', 'N']
