@@ -162,9 +162,9 @@ test('ennemi : écraser le tue et fait rebondir ; contact latéral blesse puis p
 test('mort : réapparition au totem, vies décomptées, partie perdue à 0', () => {
   const s = banc(); s.points.push({ x: 150, y: 500, actif: false })
   run(s, 3, E()); assert.ok(s.points[0].actif)
-  s.y = 900; run(s, 2, E()); assert.equal(s.statut, 'mort'); assert.equal(s.vies, 2)
+  s.y = s.hauteur + 200; run(s, 2, E()); assert.equal(s.statut, 'mort'); assert.equal(s.vies, 2)
   run(s, 100, E()); assert.equal(s.statut, 'jeu'); assert.ok(Math.abs(s.x + P.w / 2 - 150) < 1 && s.pv === P.pvMax)
-  for (let k = 0; k < 2; k++) { s.y = 900; run(s, 120, E()) }
+  for (let k = 0; k < 2; k++) { s.y = s.hauteur + 200; run(s, 120, E()) }
   assert.equal(s.vies, 0); assert.equal(s.statut, 'perdu')
 })
 

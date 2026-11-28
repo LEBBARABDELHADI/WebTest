@@ -71,7 +71,7 @@ function herbe(c, x, y, w, T) {
 
 function solide(c, r, T, cam) {
   if (r.x + r.w < cam.x - 10 || r.x > cam.x + VUE_L + 10 || r.y > cam.y + VUE_H + 10) return
-  const tronc = r.w <= 200 && r.h >= 250, bas = Math.min(r.h, cam.y + VUE_H - r.y + 40)
+  const tronc = r.w <= 320 && r.h >= 250, bas = Math.min(r.h, cam.y + VUE_H - r.y + 40)
   if (tronc) {
     // gros tronc : ombrage cylindrique + écorce
     const g = c.createLinearGradient(r.x, 0, r.x + r.w, 0); g.addColorStop(0, '#3a4a22'); g.addColorStop(0.35, '#7a9040'); g.addColorStop(0.7, '#5a7230'); g.addColorStop(1, '#2c3a1c')
@@ -96,18 +96,29 @@ function branche(c, b, T) {
   for (let x = b.x + 4; x < b.x + b.w; x += 18) { ellipse(c, x, b.y + 1, 10, 5, -0.3); ellipse(c, x + 8, b.y + 14, 6, 10, 0.5) }
 }
 
-function pente(c, p, T) {
-  // tronc incliné couvert de mousse : on glisse sur son bord supérieur
-  const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx)
-  c.save(); c.translate(p.x0, p.y0); c.rotate(a)
-  const g = c.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, '#a4bc54'); g.addColorStop(0.25, '#6e8a38'); g.addColorStop(1, '#2c3c1c')
-  c.fillStyle = g; c.beginPath(); c.roundRect(-8, -3, L + 16, 36, 14); c.fill()
-  c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 10; x < L; x += 30) c.fillRect(x, 12, 3, 20)
-  c.fillStyle = 'rgba(220,255,170,.3)'; c.fillRect(0, 1, L, 3)
-  c.fillStyle = T.herbe; for (let x = 4; x < L; x += 22) ellipse(c, x, 0, 9, 3.4)
-  c.restore()
+const chaînesCache = new WeakMap()
+function chaînesDe(s) {
+  let m = chaînesCache.get(s.pentes); if (m) return m
+  const g = new Map()
+  for (const p of s.pentes) { if (!g.has(p.chaîne)) g.set(p.chaîne, []); g.get(p.chaîne).push(p) }
+  m = [...g.values()].map(seg => { const pts = seg.map(p => [p.x0, p.y0]); pts.push([seg[seg.length - 1].x1, seg[seg.length - 1].y1]); return { pts, x0: pts[0][0], x1: pts[pts.length - 1][0] } })
+  chaînesCache.set(s.pentes, m); return m
 }
-
+function tube(c, ch, T) {
+  const W = 46, centre = ch.pts.map(([x, y]) => [x, y + W * 0.45])
+  const trace = dy => { c.beginPath(); for (let i = 0; i < centre.length; i++) { const [x, y] = centre[i]; if (i) c.lineTo(x, y + dy); else c.moveTo(x, y + dy) } }
+  c.lineCap = 'round'; c.lineJoin = 'round'
+  trace(0); c.lineWidth = W + 6; c.strokeStyle = '#1a2814'; c.stroke()
+  trace(0); c.lineWidth = W; c.strokeStyle = '#43602a'; c.stroke()
+  trace(1); c.lineWidth = W * 0.8; c.strokeStyle = '#587c30'; c.stroke()
+  trace(-W * 0.12); c.lineWidth = W * 0.46; c.strokeStyle = '#86a848'; c.stroke()
+  trace(-W * 0.2); c.lineWidth = W * 0.14; c.strokeStyle = 'rgba(235,255,175,.55)'; c.stroke()
+  trace(W * 0.3); c.lineWidth = W * 0.26; c.strokeStyle = 'rgba(12,28,14,.5)'; c.stroke()
+  // anneaux d'écorce et touffes de mousse
+  c.strokeStyle = 'rgba(15,30,12,.35)'; c.lineWidth = 2
+  for (let i = 1; i < centre.length - 1; i += 2) { const [x, y] = centre[i], [xb, yb] = centre[i + 1], a = Math.atan2(yb - y, xb - x) + Math.PI / 2; c.beginPath(); c.moveTo(x + Math.cos(a) * W * 0.2, y + Math.sin(a) * W * 0.2); c.lineTo(x + Math.cos(a) * W * 0.5, y + Math.sin(a) * W * 0.5); c.stroke() }
+  c.fillStyle = T.herbe; for (let i = 0; i < ch.pts.length; i += 2) ellipse(c, ch.pts[i][0], ch.pts[i][1] + 1, 9 + (i % 3) * 2, 3.4)
+}
 function liane(c, l, s, k, t) {
   const att = s.liane === k
   c.strokeStyle = '#1f6a2a'; c.lineWidth = 4; c.lineCap = 'round'
@@ -460,7 +471,7 @@ export function dessiner(c, s, cam, ui, fx) {
   const vis = (x, w = 0) => x + w > vx0 && x < vx1
   for (const r of s.solides) solide(c, r, T, cam)
   for (const b of s.branches) if (vis(b.x, b.w)) branche(c, b, T)
-  for (const p of s.pentes) if (vis(p.x0, p.x1 - p.x0)) pente(c, p, T)
+  for (const ch of chaînesDe(s)) if (vis(ch.x0 - 30, ch.x1 - ch.x0 + 60)) tube(c, ch, T)
   for (const p of s.points) if (vis(p.x - 20, 40)) totem(c, p, t)
   cabane(c, s.arrivée, !s.boss || !s.boss.vivant, t)
   for (const r of s.ressorts) if (vis(r.x, r.w)) ressort(c, r)

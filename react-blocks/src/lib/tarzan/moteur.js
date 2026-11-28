@@ -31,7 +31,7 @@ export function nouvelÉtat(i, opt = {}) {
     inv: 0, tirCd: 0, coyote: 0, tampon: 0, slam: false, dropT: 0, mortT: 0, morts: 0, étoiles: 0, point: { x: n.début[0], y: n.début[1] }, ev: [],
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
-    pentes: n.pentes.map(([x0, y0, x1, y1]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext } }),
+    pentes: n.pentes.map(([x0, y0, x1, y1, ch = 0]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext, chaîne: ch } }),
     nage: !!n.nage, corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
     horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
@@ -109,6 +109,8 @@ function déplacerX(s, dx) {
   if (s.x > s.largeur - P.w) { s.x = s.largeur - P.w; s.vx = 0 }
   for (const r of s.durs) {
     if (s.x < r.x + r.w && s.x + P.w > r.x && s.y < r.y + r.h && s.y + s.h > r.y) {
+      const marche = s.y + s.h - r.y   // petite marche (≤ 9 px) : on monte dessus au lieu de se bloquer
+      if (marche > 0 && marche <= 9 && s.vy >= 0) { s.y = r.y - s.h; s.sol = true; continue }
       if (dx > 0) s.x = r.x - P.w; else if (dx < 0) s.x = r.x + r.w; else continue
       s.vx = 0
     }
@@ -131,26 +133,39 @@ function déplacerY(s, dy) {
   if (s.sol && dy > 0) s.vy = 0
 }
 
+// Un tronc courbe est une chaîne de petits segments : on passe de l'un à l'autre sans quitter la surface.
+function chercherPente(s, fx, suite) {
+  const feet = s.y + s.h; let meilleur = null, dm = 1e9
+  for (const p of s.pentes) {
+    if (fx < p.x0c || fx > p.x1c) continue
+    const sy = surface(p, fx), d = Math.abs(feet - sy)
+    if (suite) { if (d < 26 && d < dm) { dm = d; meilleur = p } }
+    else if (feet >= sy && feet - s.vy <= surface(p, fx - s.vx) + 8 && d < dm) { dm = d; meilleur = p }
+  }
+  return meilleur
+}
+function attacher(s, p, fx, bruit) {
+  s.pente = p; s.y = surface(p, fx) - s.h; s.sol = true; s.vy = 0; s.slam = false
+  if (bruit && p.glisse) s.ev.push('glisse')
+}
 function surPente(s, jetonSaut) {
   const fx = s.x + P.w / 2
   if (s.pente) {
     const p = s.pente
-    if (jetonSaut || fx < p.x0c || fx > p.x1c) {
+    if (jetonSaut) { s.pente = null; return }
+    if (fx < p.x0c || fx > p.x1c) {
       s.pente = null
-      if (!jetonSaut && p.glisse && fx > p.x1c) s.vy = p.g * s.vx   // lancement : on garde la trajectoire du tronc
+      const q = chercherPente(s, fx, true)
+      if (q) { attacher(s, q, fx, !p.glisse); return }
+      if (p.glisse && fx > p.x1c) s.vy = p.g * s.vx   // lancement : on garde la trajectoire du tronc
       return
     }
     s.y = surface(p, fx) - s.h; s.sol = true; s.vy = 0
     return
   }
   if (s.vy < 0) return
-  const feet = s.y + s.h
-  for (const p of s.pentes) {
-    if (fx < p.x0c || fx > p.x1c) continue
-    const sy = surface(p, fx)
-    const prevSy = surface(p, fx - s.vx)
-    if (feet >= sy && feet - s.vy <= prevSy + 8) { s.pente = p; s.y = sy - s.h; s.sol = true; s.vy = 0; s.slam = false; if (p.glisse) s.ev.push('glisse'); return }
-  }
+  const q = chercherPente(s, fx, false)
+  if (q) attacher(s, q, fx, true)
 }
 
 // ---------- étape ----------
@@ -254,7 +269,8 @@ function joueurSol(s, e, dir, sautP) {
   if (!surR || saute) s.vy = Math.min(P.vmax, s.vy + (s.vy > 0 ? P.gChute : P.g))
   if (s.slam) s.vy = P.slamV
 
-  déplacerX(s, s.vx)
+  const mont = surR && !surP && s.vx * s.pente.g < 0   // en montée, le tronc ralentit
+  déplacerX(s, mont ? s.vx * (1 - 0.28 * Math.min(1, Math.abs(s.pente.g))) : s.vx)
   if (surR && !saute) { surPente(s, false) } else {
     if (saute) { surPente(s, true) }
     const atterri = !s.sol

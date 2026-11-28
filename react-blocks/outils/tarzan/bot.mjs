@@ -25,6 +25,9 @@ export function jouer(niv, { max = 60 * 400, log = false, graine = 0, bruit = 0 
       let meilleur = cand[0], note = -1e9
       for (const c of cand) { const r = sim(s, 70, c, c); const v = r.x - (r.mort ? 5000 : 0) - (r.blessé ? 300 : 0) + ((s.t * 7 + (c.saut ? 3 : 0) + (c.bas ? 5 : 0)) % 5) * 0.5; if (v > note) { note = v; meilleur = c } }
       e = meilleur
+    } else if (s.statut === 'jeu' && s.corde >= 0) {
+      const k = s.cordes[s.corde]
+      e = s.x + 11 >= k.x1 - 3 ? E({ droite: true, saut: true }) : E({ droite: true })
     } else if (s.statut === 'jeu') {
       if (s.liane >= 0) {
         // relâcher dès que le saut mène à une réception sûre plus loin
@@ -39,7 +42,7 @@ export function jouer(niv, { max = 60 * 400, log = false, graine = 0, bruit = 0 
         const danger = !ok(sim(s, 80, MARCHE))
         if (s.fruits > 0 && s.ennemis.some(en => en.vivant && en.x > s.x && en.x - s.x < 260 && Math.abs(en.y + en.h / 2 - (s.y + 14)) < 30) && s.t % 40 === 0) e = E({ droite: true, tir: true })
         if (s.sol && !s.pente && (danger || bloqué > 6)) {
-          const essai = c => { const r = sim(c, 80, JUMP, (i, q) => E({ droite: true, saut: q.vy < 0 })); return !r.mort && (r.sol || r.lianes >= 0 || r.gagné) }
+          const essai = c => { const r = sim(c, 80, JUMP, (i, q) => E({ droite: true, saut: q.vy < 0 })); return !r.mort && (r.sol || r.lianes >= 0 || r.c.corde >= 0 || r.gagné) }
           const maintenant = essai(s)
           let plusTard = false
           const c = cl(s)

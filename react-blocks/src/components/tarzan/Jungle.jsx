@@ -94,14 +94,14 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       for (const ev of s.ev) {
         if (SONS.includes(ev)) son.sfx(ev)
         switch (ev) {
-          case 'saut': J.fx.émettre(px, py, 4, { angle: -Math.PI / 2, dispersion: 1.6, vitesse: 1.5, c: '#d8c89a', vie: 18 }); break
-          case 'atterrit': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 1.8, c: '#d8c89a', vie: 18, largeur: 18 }); break
+          case 'saut': J.fx.émettre(px, py, 2, { angle: -Math.PI / 2, dispersion: 1.6, vitesse: 1.2, c: '#f4fff4', vie: 20, r: 6, g: 0, étoile: true }); break
+          case 'atterrit': J.fx.émettre(px, py - 2, 3, { dispersion: Math.PI, vitesse: 1.4, c: '#f4fff4', vie: 22, largeur: 22, r: 7, g: 0, étoile: true }); break
           case 'pièce': J.fx.émettre(px, py - 20, 4, { dispersion: 6.28, vitesse: 2, c: '#ffd92a', vie: 22, g: 0 }); break
           case 'lettre': case 'croquis': J.fx.émettre(px, py - 22, 14, { dispersion: 6.28, vitesse: 3, c: '#fff3a0', vie: 36, g: 0.02, r: 3 }); break
           case 'caisse': J.fx.émettre(px + s.face * 20, py - 14, 14, { dispersion: Math.PI, vitesse: 3.2, c: '#a8742f', vie: 34, g: 0.3, r: 3 }); break
           case 'impact': J.fx.émettre(px, py, 16, { dispersion: Math.PI, vitesse: 3.5, c: '#e8d8a8', vie: 28, largeur: 40 }); navigator.vibrate?.(20); break
           case 'touché': navigator.vibrate?.(40); J.fx.émettre(px, py - 24, 8, { dispersion: 6.28, vitesse: 2.5, c: '#ff6a4a', vie: 24 }); break
-          case 'écrase': case 'ennemi': J.fx.émettre(px, py, 10, { dispersion: Math.PI, vitesse: 2.8, c: '#fff', vie: 22 }); break
+          case 'écrase': case 'ennemi': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
           case 'mort': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([40, 30, 40]); break
           case 'réapparition': recaler(J.cam, s); J.musiqueOn = false; break
           case 'victoire': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([30, 40, 60]); break
@@ -110,7 +110,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       }
       if (s.état === 'court' && s.sol && s.t % 8 === 0 && Math.abs(s.vx) > 3) J.fx.émettre(px - s.face * 6, py, 1, { dispersion: 1, vitesse: 0.6, c: '#d8c89a', vie: 14, g: -0.01 })
       if (s.nage && s.t % 14 === 0) J.fx.émettre(px + s.face * 8, py - s.h + 8, 2, { angle: -Math.PI / 2, dispersion: 0.8, vitesse: 0.7, c: '#e0fffa', vie: 44, g: -0.025, r: 2.5 })
-      if (s.état === 'glisse' && s.t % 2 === 0) J.fx.émettre(px - s.face * 8, py - 2, 2, { dispersion: 1.4, vitesse: 1.4, c: '#f4fff4', vie: 26, r: 5, g: -0.02 })
+      if (s.état === 'glisse' && s.t % 2 === 0) J.fx.émettre(px - s.face * 8, py - 2, 1, { dispersion: 1.4, vitesse: 1.2, c: '#f4fff4', vie: 24, r: 8, g: -0.02, étoile: true })
     }
 
     const logique = () => {
