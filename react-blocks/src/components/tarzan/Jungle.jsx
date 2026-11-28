@@ -9,14 +9,14 @@ import * as son from '../../lib/tarzan/son'
 const PAS = 1000 / 60
 const COUL = { fond: '#16361f', bord: '#ffd24a', texte: '#fff6d8', vert: '#3fae4a' }
 const AIDES = { clavier: '← → : COURIR   ESPACE : SAUTER   X : LANCER UN FRUIT   ↓ : PLONGEON', tactile: 'CROIX : COURIR   A : SAUTER   B : LANCER   ↓ : PLONGEON', manette: 'STICK : COURIR   A : SAUTER   X : LANCER   BAS : PLONGEON' }
-const SONS = ['saut', 'atterrit', 'banane', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
+const SONS = ['saut', 'atterrit', 'pièce', 'banane', 'couteau', 'couteau_coup', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
 const pref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } }
 
 function BoutonCoin({ lib, ico, onClick }) {
   return <button type="button" onClick={onClick} aria-label={lib} title={lib} style={{ width: 'max(30px, calc(var(--k, 1px) * 36))', height: 'max(28px, calc(var(--k, 1px) * 32))', padding: 0, border: `2px solid ${COUL.bord}`, borderRadius: 10, background: 'rgba(22,54,31,.72)', color: COUL.bord, fontSize: 'max(13px, calc(var(--k, 1px) * 15))', fontWeight: 800, cursor: 'pointer' }}>{ico}</button>
 }
 
-export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, onMenu }) {
+export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meilleur, onFin, onSuivant, onMenu }) {
   const zone = useRef(null), cv = useRef(null), jeu = useRef(null)
   const [fin, setFin] = useState(null), [pause, setPause] = useState(false), [prêt, setPrêt] = useState(false)
   const [plein, setPlein] = useState(() => pref('react-blocs-tarzan-grand', '0') === '1')
@@ -47,12 +47,12 @@ export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, o
 
   const recommencer = () => {
     const J = jeu.current; if (!J) return
-    J.s = nouvelÉtat(niveau); J.fx.vider(); recaler(J.cam, J.s); J.musiqueOn = false
+    J.s = nouvelÉtat(niveau, { diff, pièces: pièces0 }); J.fx.vider(); recaler(J.cam, J.s); J.musiqueOn = false
     finRef.current = null; setFin(null); pauseRef.current = false; setPause(false); son.reprendre()
   }
 
   useEffect(() => {
-    const s0 = nouvelÉtat(niveau)
+    const s0 = nouvelÉtat(niveau, { diff, pièces: pièces0 })
     const entrées = créerEntrées({
       pause: () => pauseFnRef.current(!pauseRef.current),
       plein: () => basculerRef.current(),
@@ -96,7 +96,7 @@ export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, o
         switch (ev) {
           case 'saut': J.fx.émettre(px, py, 4, { angle: -Math.PI / 2, dispersion: 1.6, vitesse: 1.5, c: '#d8c89a', vie: 18 }); break
           case 'atterrit': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 1.8, c: '#d8c89a', vie: 18, largeur: 18 }); break
-          case 'banane': J.fx.émettre(px, py - 20, 4, { dispersion: 6.28, vitesse: 2, c: '#ffd92a', vie: 22, g: 0 }); break
+          case 'pièce': J.fx.émettre(px, py - 20, 4, { dispersion: 6.28, vitesse: 2, c: '#ffd92a', vie: 22, g: 0 }); break
           case 'lettre': case 'croquis': J.fx.émettre(px, py - 22, 14, { dispersion: 6.28, vitesse: 3, c: '#fff3a0', vie: 36, g: 0.02, r: 3 }); break
           case 'caisse': J.fx.émettre(px + s.face * 20, py - 14, 14, { dispersion: Math.PI, vitesse: 3.2, c: '#a8742f', vie: 34, g: 0.3, r: 3 }); break
           case 'impact': J.fx.émettre(px, py, 16, { dispersion: Math.PI, vitesse: 3.5, c: '#e8d8a8', vie: 28, largeur: 40 }); navigator.vibrate?.(20); break
@@ -120,7 +120,7 @@ export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, o
       if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
       pas(s, e); surÉvénements(s); J.fx.maj(); majCaméra(J.cam, s)
       if ((s.statut === 'gagné' || s.statut === 'perdu') && !finRef.current) {
-        const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau }
+        const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, pièces: s.pièces, diff, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau }
         finRef.current = bilan
         setTimeout(() => { setFin(bilan); surFin.current?.(bilan) }, s.statut === 'gagné' ? 900 : 700)
       }
@@ -195,7 +195,7 @@ export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, o
           )}
           {!prêt && !fin && (
             <div style={{ ...panneau, background: 'linear-gradient(180deg, rgba(14,38,22,.55), rgba(14,38,22,.9))', cursor: 'pointer', zIndex: 25 }} role="dialog" aria-label="Début du niveau" onClick={lancerJeu}>
-              <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>NIVEAU {niveau + 1}</div>
+              <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>{NIVEAUX[niveau].bonus ? 'NIVEAU BONUS' : `NIVEAU ${niveau + 1}`}{NIVEAUX[niveau].jeune ? ' · TARZAN ENFANT' : ''}</div>
               <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(24px, 6vw, 40px)', fontWeight: 700, color: COUL.bord }}>{NIVEAUX[niveau].nom}</div>
               <div style={{ fontSize: 14, opacity: 0.9 }}>{NIVEAUX[niveau].sous}</div>
               <button type="button" autoFocus onClick={e => { e.stopPropagation(); lancerJeu() }} style={{ ...btn(true), marginTop: 10 }}>Jouer</button>
@@ -225,12 +225,12 @@ export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, o
             <div style={panneau} role="dialog" aria-label="Résultats">
               <div style={{ fontSize: 'clamp(18px, 4vw, 26px)', fontWeight: 800, color: COUL.bord }}>{fin.statut === 'gagné' ? (finale ? '★ La jungle est à toi ! ★' : 'Niveau terminé !') : 'Plus de vies'}</div>
               {fin.statut === 'gagné' && <div style={{ fontSize: 32, letterSpacing: 6 }} aria-label={`${fin.étoiles} étoiles sur 3`}>{[1, 2, 3].map(i => <span key={i} style={{ color: i <= fin.étoiles ? COUL.bord : 'rgba(255,255,255,.25)' }}>★</span>)}</div>}
-              <div style={{ fontSize: 14 }}>Score {fin.score}{rec.score ? ' — nouveau record !' : ''} · Bananes {fin.bananes} · {Math.floor(fin.temps / 60)} s</div>
+              <div style={{ fontSize: 14 }}>Score {fin.score}{rec.score ? ' — nouveau record !' : ''} · Pièces {fin.bananes} · {Math.floor(fin.temps / 60)} s</div>
               {fin.statut === 'gagné' ? (
                 <div style={{ fontSize: 14, lineHeight: 1.7 }}>
                   {ligne(fin.critères.terminé, 'Terminer le niveau')}
                   {ligne(fin.critères.lettres, `Trouver les lettres T-A-R-Z-A-N (${fin.nbLettres}/6)`)}
-                  {ligne(fin.critères.croquis, `Retrouver les croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})`)}
+                  {ligne(fin.critères.croquis, `Retrouver les 4 morceaux du croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})${fin.croquisTot === 4 ? ' : débloque le niveau bonus' : ''}`)}
                 </div>
               ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>

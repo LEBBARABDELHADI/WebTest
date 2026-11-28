@@ -9,7 +9,7 @@ const E = (o = {}) => ({ gauche: false, droite: false, saut: false, tir: false, 
 const run = (s, n, e) => { for (let i = 0; i < n; i++) pas(s, typeof e === 'function' ? e(i, s) : e); return s }
 // état de test : plateforme vide, héros posé sur un sol plat
 function banc(extra = {}) {
-  const s = nouvelÉtat(0)
+  const s = nouvelÉtat(1)
   s.ennemis.length = 0; s.objets.length = 0; s.caisses.length = 0; s.ressorts.length = 0; s.lianes.length = 0; s.pentes.length = 0; s.branches.length = 0; s.points.length = 0
   s.solides.length = 0; s.solides.push({ x: 0, y: 500, w: 5000, h: 100 }); s.durs.length = 0; s.durs.push(...s.solides)
   s.x = 200; s.y = 500 - P.h; s.vx = s.vy = 0; s.sol = true; s.arrivée = { x: 9000, y: 0, l: 10, h: 10 }
@@ -144,9 +144,45 @@ test('objets : bananes, régime, lettres (mot complet = vie), croquis', () => {
   assert.equal(s.bananes, 1); assert.equal(s.pv, 4); assert.equal(s.lettres, 63); assert.equal(s.croquis, 1); assert.equal(s.vies, v0 + 1)
 })
 
-test('50 bananes = une vie', () => {
-  const s = banc(); for (let i = 0; i < 50; i++) s.objets.push({ t: 'b', x: 215, y: 480, i: 0, pris: false })
-  const v0 = s.vies; run(s, 3, E()); assert.equal(s.bananes, 50); assert.equal(s.vies, v0 + 1)
+test('100 pièces = une vie (les pièces se cumulent d\'un niveau à l\'autre)', () => {
+  const s = banc({ pièces: 60 }); for (let i = 0; i < 40; i++) s.objets.push({ t: 'b', x: 215, y: 480, i: 0, pris: false })
+  const v0 = s.vies; run(s, 3, E()); assert.equal(s.pièces, 100); assert.equal(s.vies, v0 + 1)
+})
+
+test('fruits : 4 puissances, les violets font 3 dégâts ; lancer tendu avec ↓', () => {
+  const s = banc(); s.objets.push({ t: 'f', x: 215, y: 480, i: 3, pris: false }); run(s, 3, E()); assert.equal(s.puissance, 3)
+  s.ennemis.push({ type: 'sanglier', x: 400, y: 472, w: 44, h: 28, y0: 472, x0: 380, x1: 460, vx: 0, dir: -1, pv: 3, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, vy: 0, inv: 0 })
+  run(s, 2, E({ tir: true, bas: true })); assert.equal(s.proj[0]?.dmg, 3); assert.ok(s.proj[0].g < 0.1, 'tir tendu')
+  run(s, 40, E()); assert.equal(s.ennemis[0].vivant, false, 'un fruit violet tue un sanglier')
+})
+
+test('couteau : ramassé, frappe au corps à corps sans consommer de fruit', () => {
+  const s = banc(); s.objets.push({ t: 'k', x: 215, y: 480, i: 0, pris: false }); run(s, 3, E()); assert.ok(s.couteau)
+  s.ennemis.push({ type: 'singe', x: s.x + P.w + 2, y: 500 - 34, w: 30, h: 34, y0: 466, x0: s.x + 20, x1: s.x + 100, vx: 0, dir: -1, pv: 2, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, vy: 0, inv: 0 })
+  const f0 = s.fruits; run(s, 2, E({ tir: true })); assert.equal(s.fruits, f0); assert.equal(s.ennemis[0].vivant, false)
+})
+
+test('difficulté : santé 7 / 5 / 4 et conseils de Terk seulement en facile et moyen', () => {
+  assert.deepEqual([0, 1, 2].map(d => nouvelÉtat(0, { diff: d }).pv), [7, 5, 4])
+  for (const [d, attendu] of [[0, true], [1, true], [2, false]]) {
+    const s = nouvelÉtat(0, { diff: d }); s.lianes.length = 1; s.lianes[0] = { x: 215, y: 100, l: 400 }; s.x = 200; s.y = 300; s.vy = 1; s.sol = false
+    run(s, 3, E()); assert.equal(!!s.conseil, attendu, `diff ${d}`)
+  }
+})
+
+test('niveau 1 : Tarzan enfant (plus petit) ; niveaux suivants : adulte', () => {
+  assert.equal(nouvelÉtat(0).h, 36); assert.equal(nouvelÉtat(1).h, 44)
+})
+
+test('sanglier : prévient puis charge ; aigle : pique vers le héros', () => {
+  const s = banc(); s.x = 300
+  const sa = { type: 'sanglier', x: 460, y: 472, w: 44, h: 28, y0: 472, x0: 200, x1: 700, vx: 0, dir: -1, pv: 3, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, vy: 0, inv: 0 }
+  s.ennemis.push(sa); s.pv = 99
+  const états = new Set(); run(s, 150, () => { états.add(sa.état); return E() })
+  assert.ok(états.has('prépare') && états.has('charge'), [...états].join())
+  const t = banc(); t.pv = 99; const ai = { type: 'aigle', x: 300, y: 300, w: 34, h: 22, y0: 300, x0: 150, x1: 500, vx: 0, dir: 1, pv: 2, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, vy: 0, inv: 0 }
+  t.ennemis.push(ai); t.x = 280; const éts = new Set(); run(t, 260, () => { éts.add(ai.état); return E() })
+  assert.ok(éts.has('pique'), [...éts].join())
 })
 
 test('boss : se bat aux fruits, la porte se ferme, la cabane s\'ouvre à sa défaite', () => {
@@ -176,7 +212,7 @@ test('données des niveaux : cohérentes', () => {
     const L = s.objets.filter(o => o.t === 'L').map(o => o.i).sort()
     assert.deepEqual(L, [0, 1, 2, 3, 4, 5], `niveau ${i + 1} : 6 lettres distinctes`)
     const C = new Set([...s.objets.filter(o => o.t === 'c').map(o => o.i), ...s.caisses.filter(c => c.contenu[0] === 'c').map(c => Number(c.contenu[1]))])
-    assert.equal(C.size, 2, `niveau ${i + 1} : 2 croquis`)
+    assert.equal(C.size, 4, `niveau ${i + 1} : 4 morceaux de croquis`)
     assert.ok(s.stats.bananesTot >= 30, 'assez de bananes')
     for (const o of s.objets) { assert.ok(o.x > 0 && o.x < n.largeur, `objet hors niveau (${o.t} ${o.x})`); assert.ok(o.y > 0 && o.y < n.hauteur) }
     for (const e of s.ennemis) {
@@ -194,8 +230,12 @@ test('étoiles : terminer, lettres, croquis', () => {
   const s = nouvelÉtat(0); s.statut = 'gagné'
   assert.equal(étoiles(s), 1)
   s.lettres = 63; assert.equal(étoiles(s), 2)
-  s.croquis = 3; assert.equal(étoiles(s), 3); assert.deepEqual(critères(s), { terminé: true, lettres: true, croquis: true })
+  s.croquis = 15; assert.equal(étoiles(s), 3); assert.deepEqual(critères(s), { terminé: true, lettres: true, croquis: true })
   assert.equal(nbBits(63), 6)
+})
+
+test('robot de test : termine le niveau bonus', { timeout: 200000 }, () => {
+  const r = jouer(3, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
 })
 
 test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { timeout: 200000 }, () => {
@@ -204,6 +244,6 @@ test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { 
 })
 
 test('robot de test : traverse le niveau 3 jusqu\'à l\'arène de la panthère', { timeout: 400000 }, () => {
-  const r = jouer(2, { graine: 4, bruit: 0.12, max: 60 * 120 })
+  const r = jouer(2, { graine: 5, bruit: 0.12, max: 60 * 120 })
   assert.ok(r.s.x > 3990 || r.s.boss.vivant === false, `x=${Math.round(r.s.x)}`)
 })

@@ -138,9 +138,20 @@ function banane(c, x, y, t) {
   c.strokeStyle = '#8a6a00'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.arc(0, 4, 9, 3.6, 5.8); c.stroke()
   c.strokeStyle = '#ffd92a'; c.lineWidth = 5.5; c.beginPath(); c.arc(0, 4, 9, 3.6, 5.8); c.stroke(); c.restore()
 }
-function mangue(c, x, y, t) {
+const FRUITS = [['#6fbf3a', '#b8e86a'], ['#e8c82a', '#fff08a'], ['#e8562a', '#ffa23a'], ['#b02ad8', '#e88aff']]
+function pièce(c, x, y, t) {
+  const yy = y + Math.sin(t / 14 + x * 0.05) * 2, w = Math.abs(Math.cos(t / 18 + x * 0.03)) * 7 + 2
+  c.fillStyle = '#9a6a00'; ellipse(c, x, yy, w + 1.5, 9.5); c.fillStyle = '#ffd92a'; ellipse(c, x, yy, w, 8.2); c.fillStyle = '#fff3a0'; ellipse(c, x - w * 0.25, yy - 2, w * 0.4, 3)
+}
+function couteau(c, x, y, t) {
+  const yy = y + Math.sin(t / 12) * 3
+  c.fillStyle = 'rgba(255,255,255,.3)'; cercle(c, x, yy, 18)
+  c.save(); c.translate(x, yy); c.rotate(-0.7); c.fillStyle = '#dfe6ea'; c.beginPath(); c.moveTo(-3, -12); c.lineTo(3, -12); c.lineTo(3, 6); c.lineTo(-3, 9); c.closePath(); c.fill(); c.fillStyle = '#6a4418'; c.fillRect(-3, 7, 6, 9); c.restore()
+}
+function mangue(c, x, y, t, niv = 2) {
+  const [a, b2] = FRUITS[Math.max(0, Math.min(3, niv))]
   const yy = y + Math.sin(t / 16 + x * 0.04) * 2
-  c.fillStyle = '#e8562a'; ellipse(c, x, yy, 9, 8); c.fillStyle = '#ffa23a'; ellipse(c, x - 2, yy - 2, 5, 4)
+  c.fillStyle = a; ellipse(c, x, yy, 9, 8); c.fillStyle = b2; ellipse(c, x - 2, yy - 2, 5, 4)
   c.fillStyle = '#2f8e3a'; ellipse(c, x + 3, yy - 8, 6, 3, -0.5)
 }
 function régime(c, x, y, t) { const yy = y + Math.sin(t / 15) * 3; for (let i = -1; i <= 1; i++) banane(c, x + i * 9, yy + Math.abs(i) * 2, t); c.fillStyle = '#3a8a2a'; c.fillRect(x - 3, yy - 14, 6, 6) }
@@ -169,14 +180,14 @@ const PEAU = '#e0a064', PEAU2 = '#c27f45', BORD = '#4a2810'
 
 function héros(c, s, t) {
   if (s.inv > 0 && s.statut === 'jeu' && Math.floor(s.inv / 4) % 2 === 0) return
-  const fx = s.x + P.w / 2, fy = s.y + P.h, e = s.état, sp = Math.min(1, Math.abs(s.vx) / 4)
-  c.save(); c.translate(fx, fy); c.scale(s.face, 1)
+  const fx = s.x + P.w / 2, fy = s.y + s.h, e = s.état, sp = Math.min(1, Math.abs(s.vx) / 4)
+  c.save(); c.translate(fx, fy); c.scale(s.face, 1); if (s.h < 44) c.scale(s.h / 44, s.h / 44)
   let pente = 0
   if (e === 'glisse' && s.pente) pente = Math.atan(s.pente.g)
   let lean = 0, aF, aB, jF = 0, jB = 0, bF = 0.2, bB = 0.2, dy = 0
   const ph = t * 0.3 * (0.6 + sp)
   if (s.statut === 'mort') { c.rotate(Math.min(1.6, s.mortT * 0.08)); lean = 0; aF = 2.2; aB = 1.6; jF = 0.2; jB = -0.3 }
-  else if (e === 'liane') { c.translate(0, -P.h + 8); c.rotate(-s.θ * s.face); c.translate(0, 51); aF = Math.PI; aB = Math.PI; jF = 0.35 + Math.abs(s.ω) * 5; jB = -0.1; bF = 0.5; bB = 0.7 }
+  else if (e === 'liane') { c.translate(0, -44 + 8); c.rotate(-s.θ * s.face); c.translate(0, 51); aF = Math.PI; aB = Math.PI; jF = 0.35 + Math.abs(s.ω) * 5; jB = -0.1; bF = 0.5; bB = 0.7 }
   else if (e === 'glisse') { c.rotate(pente); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
   else if (s.slam) { lean = 0.1; aF = 3.1; aB = 3.1; jF = 0.5; jB = 0.4; bF = 0.1; bB = 0.1 }
   else if (e === 'air') { if (s.vy < 0) { aF = 2.6; aB = 2.2; jF = 1.2; jB = 0.4; bF = 0.2; bB = 0.4 } else { aF = 1.9; aB = -1.7; jF = 0.5; jB = -0.2; bF = 0.3; bB = 0.3 } lean = 0.1 }
@@ -251,6 +262,25 @@ function oiseau(c, e, t) {
   c.fillStyle = '#fff'; cercle(c, 11, -6, 1.8); c.fillStyle = '#000'; cercle(c, 11.6, -6, 0.9)
   c.restore()
 }
+function aigle(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h / 2, fl = Math.sin(t / (e.état === 'pique' ? 2 : 4)), pique = e.état === 'pique'
+  c.save(); c.translate(x, y); c.scale(e.dir, 1); if (pique) c.rotate(0.7)
+  c.fillStyle = '#5a3a20'; c.beginPath(); c.moveTo(-4, -2); c.quadraticCurveTo(-8, -26 * fl - 8, 12, -14 * fl - 4); c.quadraticCurveTo(4, -2, -4, -2); c.fill()
+  c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(-10, 24 * fl + 8, 12, 14 * fl + 4); c.quadraticCurveTo(4, 2, -4, 2); c.fill()
+  c.fillStyle = '#7a5230'; ellipse(c, 0, 0, 15, 8); c.fillStyle = '#f0e8d8'; cercle(c, 13, -3, 6.5)
+  c.fillStyle = '#e8a020'; c.beginPath(); c.moveTo(18, -4); c.lineTo(27, -1); c.lineTo(18, 1); c.fill()
+  c.fillStyle = '#000'; cercle(c, 14, -5, 1.4); c.restore()
+}
+function sanglier(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h, charge = e.état === 'charge', prép = e.état === 'prépare', a = charge ? Math.sin(t * 0.8) * 5 : Math.sin(t * 0.25) * 2
+  c.save(); c.translate(x, y); c.scale(e.dir, 1); if (prép) c.translate(0, 2 + Math.sin(t * 3))
+  c.strokeStyle = '#3a2418'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, -8); c.lineTo(-12 + a, 0); c.moveTo(12, -8); c.lineTo(12 - a, 0); c.stroke()
+  c.fillStyle = e.étourdi > 0 && !charge ? '#8a7a68' : '#5a3a28'; ellipse(c, 0, -15, 22, 12)
+  c.fillStyle = '#3a2418'; c.beginPath(); c.moveTo(-14, -26); for (let i = 0; i < 6; i++) c.lineTo(-14 + i * 5, -28 - (i % 2) * 4); c.lineTo(10, -24); c.fill()
+  c.fillStyle = '#6a4630'; ellipse(c, 20, -14, 10, 8); c.fillStyle = '#d8a8a0'; ellipse(c, 28, -12, 4, 5)
+  c.fillStyle = '#f4efe0'; c.beginPath(); c.moveTo(22, -9); c.lineTo(27, -17); c.lineTo(25, -8); c.fill()
+  c.fillStyle = prép || charge ? '#ff3a2a' : '#ffd23a'; cercle(c, 19, -19, 2); c.restore()
+}
 function panthère(c, b, t) {
   const x = b.x + b.w / 2, y = b.y + b.h, f = b.dir, ph = t * 0.25
   c.save(); c.translate(x, y); c.scale(f, 1)
@@ -276,7 +306,7 @@ function panthère(c, b, t) {
   c.restore()
 }
 
-function projectile(c, p) { c.fillStyle = '#e8562a'; cercle(c, p.x, p.y, 5); c.fillStyle = '#ffa23a'; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
+function projectile(c, p) { const [a, b2] = FRUITS[p.niv || 0]; c.fillStyle = a; cercle(c, p.x, p.y, 5 + (p.dmg > 1 ? 1 : 0)); c.fillStyle = b2; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
 
 // ----- interface -----
 function pastille(c, x, y, w, hh, txt, on) {
@@ -290,13 +320,19 @@ function texte(c, t, x, y, taille, col, align = 'left') {
 function hud(c, s, ui) {
   c.fillStyle = 'rgba(20,40,20,.35)'; c.beginPath(); c.roundRect(6, 6, 118, 22, 8); c.fill()
   for (let i = 0; i < P.pvMax; i++) { c.globalAlpha = i < s.pv ? 1 : 0.28; banane(c, 20 + i * 21, 17, 0); c.globalAlpha = 1 }
-  mangue(c, 14, 40, 0); texte(c, `×${s.fruits}`, 26, 40, 13, '#fff')
+  mangue(c, 14, 40, 0, s.puissance); texte(c, `×${s.fruits}`, 26, 40, 13, '#fff')
+  if (s.couteau) couteau(c, 104, 40, 0)
   texte(c, `♥ ${Math.max(0, s.vies)}`, 70, 40, 13, '#ff8a8a')
   for (let i = 0; i < NB_LETTRES; i++) pastille(c, VUE_L / 2 - 66 + i * 23, 6, 21, 21, LETTRES[i], !!(s.lettres & (1 << i)))
   texte(c, String(s.score).padStart(6, '0'), VUE_L - 10, 16, 16, '#fff', 'right')
   const nc = s.stats.croquisTot
   for (let i = 0; i < nc; i++) { c.fillStyle = s.croquis & (1 << i) ? '#f6ecd0' : 'rgba(0,0,0,.35)'; c.fillRect(VUE_L - 22 - i * 18, 30, 12, 15); c.strokeStyle = '#8a6a40'; c.lineWidth = 1; c.strokeRect(VUE_L - 22 - i * 18, 30, 12, 15) }
-  texte(c, `🍌 ${s.bananes}`, VUE_L - 10, 58, 12, '#ffe066', 'right')
+  pièce(c, VUE_L - 62, 58, 0); texte(c, `${s.pièces % 100}/100`, VUE_L - 10, 58, 12, '#ffe066', 'right')
+  if (s.conseil) {
+    const m = `Terk : ${s.conseil.txt}`, w = Math.min(VUE_L - 40, 20 + m.length * 5.4)
+    c.fillStyle = 'rgba(255,248,220,.95)'; c.beginPath(); c.roundRect((VUE_L - w) / 2, VUE_H - 74, w, 24, 10); c.fill(); c.strokeStyle = '#8a5a20'; c.lineWidth = 2; c.stroke()
+    c.fillStyle = '#3a2410'; c.font = 'bold 11px ui-rounded, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m, VUE_L / 2, VUE_H - 62)
+  }
   if (s.boss && s.boss.vivant && s.arène && s.x > s.arène.x - 200) {
     const w = 220, x = (VUE_L - w) / 2, y = VUE_H - 24
     c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.roundRect(x - 3, y - 3, w + 6, 16, 7); c.fill()
@@ -326,18 +362,19 @@ export function dessiner(c, s, cam, ui, fx) {
   for (const p of s.portes) { c.fillStyle = '#4a3a2a'; c.fillRect(p.x, oy, p.w, VUE_H); c.fillStyle = '#6a5238'; for (let y = oy; y < oy + VUE_H; y += 22) c.fillRect(p.x + 4, y, p.w - 8, 18) }
   for (const o of s.objets) {
     if (o.pris || !vis(o.x - 20, 40)) continue
-    if (o.t === 'b') banane(c, o.x, o.y, t); else if (o.t === 'f') mangue(c, o.x, o.y, t); else if (o.t === 'g') régime(c, o.x, o.y, t)
+    if (o.t === 'b') pièce(c, o.x, o.y, t); else if (o.t === 'k') couteau(c, o.x, o.y, t); else if (o.t === 'f') mangue(c, o.x, o.y, t, o.i); else if (o.t === 'g') régime(c, o.x, o.y, t)
     else if (o.t === 'L') lettre(c, o, t); else if (o.t === 'c') croquis(c, o, t)
   }
   for (let k = 0; k < s.lianes.length; k++) if (vis(s.lianes[k].x - 40, 80)) liane(c, s.lianes[k], s, k, t)
   for (const e of s.ennemis) {
     if (!vis(e.x - 40, e.w + 80)) continue
     if (!e.vivant) { c.globalAlpha = 1 - e.mortT / 40; c.save(); c.translate(0, -e.mortT * 0.8) }
-    if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else panthère(c, e, t)
+    if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else panthère(c, e, t)
     if (!e.vivant) { c.restore(); c.globalAlpha = 1 }
   }
   for (const p of s.proj) projectile(c, p)
   héros(c, s, t)
+  if (s.coupT > 0) { c.save(); c.translate(s.x + P.w / 2 + s.face * 20, s.y + s.h * 0.45); c.scale(s.face, 1); c.strokeStyle = `rgba(255,255,255,${s.coupT / 12})`; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 18, -1.1, 1.1); c.stroke(); c.restore() }
   fx?.dessiner(c)
   c.restore()
   // feuillage de premier plan (profondeur)

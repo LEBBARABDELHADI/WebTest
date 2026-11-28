@@ -56,7 +56,10 @@ function bruit(t, d, { v = 0.2, f = 2000, bus = bEffets, q = 1 } = {}) {
 const EFFETS = {
   saut: t => ton(300, t, 0.18, { type: 'triangle', f2: 640, v: 0.25 }),
   atterrit: t => bruit(t, 0.07, { v: 0.12, f: 400 }),
-  banane: t => { ton(880, t, 0.08, { type: 'square', v: 0.1 }); ton(1320, t + 0.05, 0.1, { type: 'square', v: 0.1 }) },
+  pièce: t => { ton(988, t, 0.07, { type: 'square', v: 0.09 }); ton(1480, t + 0.05, 0.14, { type: 'square', v: 0.09 }) },
+  banane: t => { ton(330, t, 0.1, { type: 'triangle', v: 0.22 }); ton(440, t + 0.07, 0.14, { type: 'triangle', v: 0.22 }) },
+  couteau: t => { for (let i = 0; i < 3; i++) ton([700, 940, 1250][i], t + i * 0.06, 0.12, { type: 'triangle', v: 0.2 }) },
+  couteau_coup: t => { bruit(t, 0.1, { v: 0.22, f: 3500, q: 2 }); ton(900, t, 0.1, { type: 'sawtooth', v: 0.08, f2: 300 }) },
   fruit: t => ton(520, t, 0.12, { type: 'triangle', v: 0.2, f2: 780 }),
   régime: t => { ton(520, t, 0.1, { type: 'triangle' }); ton(660, t + 0.08, 0.1, { type: 'triangle' }); ton(880, t + 0.16, 0.18, { type: 'triangle' }) },
   soin: t => ton(440, t, 0.3, { type: 'sine', f2: 880, v: 0.25 }),
