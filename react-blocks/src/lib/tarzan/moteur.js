@@ -15,6 +15,7 @@ const TYPES = {
   oiseau: { w: 28, h: 20, pv: 1, v: 1.6, points: 150 },
   aigle: { w: 34, h: 22, pv: 2, v: 1.8, points: 250 },
   sanglier: { w: 44, h: 28, pv: 3, v: 0.9, points: 250 },
+  croco: { w: 74, h: 24, pv: 3, v: 1.3, points: 300 },
   panthère: { w: 76, h: 42, pv: 8, v: 1.5, points: 2000 },
 }
 const sg = v => (v > 0 ? 1 : v < 0 ? -1 : 0)
@@ -31,6 +32,7 @@ export function nouvelÉtat(i, opt = {}) {
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
     pentes: n.pentes.map(([x0, y0, x1, y1]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext } }),
+    nage: !!n.nage, corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
     horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
     ressorts: n.ressorts.map(([x, y]) => ({ x, y, w: 36, h: 14, t: 0 })),
@@ -162,11 +164,14 @@ export function pas(s, e) {
   if (s.inv > 0) s.inv--
   if (s.tirCd > 0) s.tirCd--
   if (s.lianeCd > 0) s.lianeCd--
+  if (s.cordeCd > 0) s.cordeCd--
   if (s.dropT > 0) s.dropT--
   const dir = (e.droite ? 1 : 0) - (e.gauche ? 1 : 0)
   if (dir) s.face = dir
 
   if (s.liane >= 0) joueurLiane(s, e, dir, sautP)
+  else if (s.corde >= 0) joueurCorde(s, e, dir, sautP)
+  else if (s.nage) joueurNage(s, e, dir)
   else joueurSol(s, e, dir, sautP)
 
   if (s.coupT > 0) s.coupT--
@@ -208,6 +213,7 @@ function hordeMaj(s) {
 function conseils(s) {
   if (s.diff >= 2) return
   if (s.conseil && s.t - s.conseil.t0 > 330) s.conseil = null
+  if (s.nage && !s.vus.nage && s.t > 40) { s.vus.nage = true; s.conseil = { txt: 'Nage avec ← → · Espace pour monter, ↓ pour descendre. Évite les crocodiles !', t0: s.t } }
   if (s.horde && !s.vus.course && s.t > 40) { s.vus.course = true; s.conseil = { txt: 'Le troupeau arrive ! Cours sans t\'arrêter et saute les obstacles !', t0: s.t } }
   for (const ev of s.ev) {
     const k = ev === 'plongeon' || ev === 'impact' ? 'caisse' : ev
@@ -276,7 +282,36 @@ function joueurSol(s, e, dir, sautP) {
         s.état = 'liane'; s.vx = s.vy = 0; s.ev.push('liane'); break
       }
     }
+    if (s.liane < 0 && s.cordeCd === 0) {
+      const hx = s.x + P.w / 2, hy = s.y + 4
+      for (let k = 0; k < s.cordes.length; k++) {
+        const c = s.cordes[k]
+        if (hx >= c.x0 && hx <= c.x1 && Math.abs(hy - c.y) < 14 && s.vy > -3) { s.corde = k; s.vx = s.vy = 0; s.y = c.y - 6; s.état = 'corde'; s.ev.push('liane'); break }
+      }
+    }
   }
+}
+
+// corde horizontale : on s'y suspend en sautant dessus et on se déplace à la force des bras
+function joueurCorde(s, e, dir, sautP) {
+  const k = s.cordes[s.corde]
+  s.vx = dir * 2.6; s.vy = 0
+  s.x = Math.max(k.x0 - P.w / 2, Math.min(k.x1 - P.w / 2, s.x + s.vx)); s.y = k.y - 6
+  s.état = 'corde'
+  if (sautP || e.bas) {
+    s.corde = -1; s.cordeCd = 14; s.état = 'air'; s.sol = false
+    if (sautP) { s.vy = -8.5; s.vx = dir * P.marche; s.ev.push('saut') } else { s.vy = 1 }
+  }
+}
+
+function joueurNage(s, e, dir) {
+  const hy = (e.saut ? -1 : 0) + (e.bas ? 1 : 0)
+  s.vx += dir * 0.32; s.vy += hy * 0.32 + (hy === 0 ? 0.03 : 0)
+  s.vx *= 0.93; s.vy *= 0.93
+  s.vx = Math.max(-3.8, Math.min(3.8, s.vx)); s.vy = Math.max(-3.8, Math.min(3.8, s.vy))
+  s.sol = false; s.pente = null; s.slam = false
+  déplacerX(s, s.vx); déplacerY(s, s.vy)
+  s.état = 'nage'
 }
 
 function joueurLiane(s, e, dir, sautP) {

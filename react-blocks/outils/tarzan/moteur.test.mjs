@@ -108,6 +108,23 @@ test('ruée : le troupeau rattrape un héros immobile, et pas un héros qui cour
   assert.ok(t.x - t.horde.x > 400, 'distance de sécurité')
 })
 
+test('corde horizontale : on s\'y suspend, on avance à la force des bras, on lâche avec un saut', () => {
+  const s = banc(); s.cordes.push({ x0: 300, x1: 600, y: 380 }); s.x = 330; s.y = 300; s.vy = 2; s.sol = false
+  run(s, 12, E()); assert.ok(s.corde >= 0, 'accrochée'); const y0 = s.y
+  run(s, 60, E({ droite: true })); assert.ok(s.x > 450 && Math.abs(s.y - y0) < 0.5, `x=${s.x}`)
+  run(s, 1, E({ droite: true, saut: true })); assert.ok(s.corde < 0 && s.vy < -5)
+})
+
+test('nage : poussée dans les 4 directions, pas de gravité, bloqué par les rochers', () => {
+  const s = nouvelÉtat(4); assert.equal(s.nage, true)
+  s.ennemis.length = 0; const x0 = s.x, y0 = s.y
+  run(s, 40, E({ droite: true })); assert.ok(s.x > x0 + 60)
+  run(s, 40, E({ saut: true })); assert.ok(s.y < y0 - 20, 'monte')
+  run(s, 60, E({ bas: true })); assert.ok(s.y > y0, 'descend')
+  const flotte = s.y; run(s, 5, E()); assert.ok(Math.abs(s.y - flotte) < 20, 'dérive très lente')
+  run(s, 400, E({ gauche: true })); assert.ok(s.x >= 0)
+})
+
 test('ressort : rebond plus haut qu\'un saut', () => {
   const s = banc(); s.ressorts.push({ x: 230, y: 486, w: 36, h: 14, t: 0 })
   s.x = 232; s.y = 400; s.vy = 4; s.sol = false
@@ -249,8 +266,12 @@ test('étoiles : terminer, lettres, croquis', () => {
   assert.equal(nbBits(63), 6)
 })
 
+test('robot de test : termine le niveau à la nage', { timeout: 200000 }, () => {
+  const r = jouer(4, {}); assert.equal(r.statut, 'gagné')
+})
+
 test('robot de test : termine le niveau bonus', { timeout: 200000 }, () => {
-  const r = jouer(4, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
+  const r = jouer(5, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
 })
 
 test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { timeout: 200000 }, () => {

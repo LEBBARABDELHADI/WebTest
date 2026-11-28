@@ -109,6 +109,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
         }
       }
       if (s.état === 'court' && s.sol && s.t % 8 === 0 && Math.abs(s.vx) > 3) J.fx.émettre(px - s.face * 6, py, 1, { dispersion: 1, vitesse: 0.6, c: '#d8c89a', vie: 14, g: -0.01 })
+      if (s.nage && s.t % 14 === 0) J.fx.émettre(px + s.face * 8, py - s.h + 8, 2, { angle: -Math.PI / 2, dispersion: 0.8, vitesse: 0.7, c: '#e0fffa', vie: 44, g: -0.025, r: 2.5 })
       if (s.état === 'glisse' && s.t % 2 === 0) J.fx.émettre(px - s.face * 8, py - 2, 2, { dispersion: 1.4, vitesse: 1.4, c: '#f4fff4', vie: 26, r: 5, g: -0.02 })
     }
 

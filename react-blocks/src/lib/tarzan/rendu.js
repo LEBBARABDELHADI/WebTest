@@ -6,6 +6,7 @@ const THÈMES = [
   { ciel: ['#2c8a80', '#9fd2a8'], soleil: '#e8f6c0', loin: '#3f9088', milieu: '#2a7a6c', près: '#1b5a50', herbe: '#5f9a3c', herbe2: '#35702c', terre: '#2f4f2a', terre2: '#233e22', feuille: '#3f9a52', brume: 'rgba(190,240,220,.16)' },
   { ciel: ['#f6a25a', '#fbe1a0'], soleil: '#fff0b8', loin: '#c9795a', milieu: '#8a5a3a', près: '#4a3a24', herbe: '#a9c93a', herbe2: '#7ba02a', terre: '#7a4a2a', terre2: '#58321c', feuille: '#6fa83a', brume: 'rgba(255,220,160,.2)' },
   { ciel: ['#3a2f66', '#e58a72'], soleil: '#ffd0a0', loin: '#6a4a7a', milieu: '#4a3560', près: '#271c3c', herbe: '#6fa84a', herbe2: '#4a8035', terre: '#6a3a30', terre2: '#4a2824', feuille: '#4f8a50', brume: 'rgba(255,170,150,.18)' },
+  { ciel: ['#0b4f63', '#3aa89c'], soleil: '#c8fff0', loin: '#1d7a82', milieu: '#17676f', près: '#0e4a56', herbe: '#2f9a78', herbe2: '#1f6e5a', terre: '#223f44', terre2: '#183034', feuille: '#2fa584', brume: 'rgba(130,255,235,.12)' }
 ]
 const caches = new WeakMap()
 const h = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
@@ -118,6 +119,27 @@ function liane(c, l, s, k, t) {
   c.fillStyle = '#2f8e3a'; ellipse(c, l.x, l.y, 16, 8); ellipse(c, l.x - 10, l.y - 4, 10, 6, -0.4); ellipse(c, l.x + 10, l.y - 3, 10, 6, 0.4)
 }
 
+function corde(c, k, t) {
+  const y = k.y, sag = 5
+  c.strokeStyle = '#1f6a2a'; c.lineWidth = 5; c.lineCap = 'round'
+  c.beginPath(); c.moveTo(k.x0 - 14, y - 2); c.quadraticCurveTo((k.x0 + k.x1) / 2, y + sag * 2, k.x1 + 14, y - 2); c.stroke()
+  c.strokeStyle = '#4fbf56'; c.lineWidth = 1.8; c.stroke()
+  c.fillStyle = '#2f8e3a'; for (let x = k.x0; x <= k.x1; x += 36) ellipse(c, x, y + sag * (1 - Math.pow((x - (k.x0 + k.x1) / 2) / ((k.x1 - k.x0) / 2), 2)) * 1.6 + 3 + Math.sin(t / 30 + x) * 1, 7, 3, 0.4)
+  c.fillStyle = '#2f8e3a'; ellipse(c, k.x0 - 12, y - 3, 14, 8); ellipse(c, k.x1 + 12, y - 3, 14, 8)
+}
+function croco(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h / 2, f = e.dir, ph = t * 0.12
+  c.save(); c.translate(x, y); c.scale(f, 1)
+  c.fillStyle = '#7a9a2a'; c.beginPath(); c.moveTo(-36, 0); c.quadraticCurveTo(-52, -6 + Math.sin(ph) * 8, -62, 4 + Math.sin(ph) * 10); c.quadraticCurveTo(-48, 6, -34, 8); c.fill()
+  c.fillStyle = '#8aaa30'; ellipse(c, -6, 0, 34, 10)
+  c.fillStyle = '#c8d870'; ellipse(c, -4, 6, 28, 4)
+  c.fillStyle = '#6a8a24'; for (let i = -3; i <= 2; i++) c.fillRect(i * 9 - 2, -10, 4, 4)
+  c.fillStyle = '#7a9a2a'; c.beginPath(); c.moveTo(22, -8); c.lineTo(52, -4); c.lineTo(52, 3); c.lineTo(22, 8); c.closePath(); c.fill()
+  c.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(28 + i * 5, 3); c.lineTo(30 + i * 5, 8); c.lineTo(32 + i * 5, 3); c.fill() }
+  c.fillStyle = '#ffd23a'; cercle(c, 26, -8, 3); c.fillStyle = '#000'; cercle(c, 26.5, -8, 1.2)
+  c.strokeStyle = '#6a8a24'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, 6); c.lineTo(-16 + Math.sin(ph * 2) * 5, 14); c.moveTo(10, 6); c.lineTo(16 - Math.sin(ph * 2) * 5, 14); c.stroke()
+  c.restore()
+}
 function ressort(c, r) {
   const k = r.t > 0 ? 0.55 + 0.45 * (1 - r.t / 14) : 1
   c.fillStyle = '#2f7a35'; c.fillRect(r.x + r.w / 2 - 3, r.y + 4, 6, 12)
@@ -210,6 +232,8 @@ function héros(c, s, t) {
   let lean = 0, aF, aB, jF = 0, jB = 0, bF = 0.2, bB = 0.2, dy = 0
   const ph = t * 0.3 * (0.6 + sp)
   if (s.statut === 'mort') { c.rotate(Math.min(1.6, s.mortT * 0.08)); lean = 0; aF = 2.2; aB = 1.6; jF = 0.2; jB = -0.3 }
+  else if (e === 'nage') { c.translate(0, -22); c.rotate(Math.PI / 2 * 0.92 + Math.max(-0.6, Math.min(0.6, s.vy * 0.12))); c.translate(0, 22); const k = Math.sin(t * 0.25 * (0.4 + sp)); aF = 3.0; aB = 2.7; jF = k * 0.7; jB = -k * 0.7; bF = 0.3; bB = 0.3 }
+  else if (e === 'corde') { c.translate(0, -44 + 6); c.translate(0, 51); const k = Math.sin(t * 0.3) * (Math.abs(s.vx) > 0.1 ? 1 : 0.15); aF = Math.PI; aB = Math.PI; jF = 0.3 + k * 0.5; jB = -0.1 - k * 0.5; bF = 0.5; bB = 0.5 }
   else if (e === 'liane') { c.translate(0, -44 + 8); c.rotate(-s.θ * s.face); c.translate(0, 51); aF = Math.PI; aB = Math.PI; jF = 0.35 + Math.abs(s.ω) * 5; jB = -0.1; bF = 0.5; bB = 0.7 }
   else if (e === 'glisse') { c.rotate(pente); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
   else if (s.slam) { lean = 0.1; aF = 3.1; aB = 3.1; jF = 0.5; jB = 0.4; bF = 0.1; bB = 0.1 }
@@ -448,14 +472,16 @@ export function dessiner(c, s, cam, ui, fx) {
     else if (o.t === 'L') lettre(c, o, t); else if (o.t === 'c') croquis(c, o, t)
   }
   for (let k = 0; k < s.lianes.length; k++) if (vis(s.lianes[k].x - 40, 80)) liane(c, s.lianes[k], s, k, t)
+  for (const k of s.cordes) if (vis(k.x0 - 30, k.x1 - k.x0 + 60)) corde(c, k, t)
   for (const e of s.ennemis) {
     if (!vis(e.x - 40, e.w + 80)) continue
     if (!e.vivant) { c.globalAlpha = 1 - e.mortT / 40; c.save(); c.translate(0, -e.mortT * 0.8) }
-    if (e.type === 'lémurien') lémurien(c, e, t); else if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else panthère(c, e, t)
+    if (e.type === 'lémurien') lémurien(c, e, t); else if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else if (e.type === 'croco') croco(c, e, t); else panthère(c, e, t)
     if (!e.vivant) { c.restore(); c.globalAlpha = 1 }
   }
   for (const p of s.proj) projectile(c, p)
   if (s.horde) troupeau(c, s, cam, t)
+  if (s.nage) { c.fillStyle = 'rgba(20,120,140,.16)'; c.fillRect(cam.x - 10, cam.y - 10, VUE_L + 20, VUE_H + 20) }
   héros(c, s, t)
   if (s.coupT > 0) { c.save(); c.translate(s.x + P.w / 2 + s.face * 20, s.y + s.h * 0.45); c.scale(s.face, 1); c.strokeStyle = `rgba(255,255,255,${s.coupT / 12})`; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 18, -1.1, 1.1); c.stroke(); c.restore() }
   fx?.dessiner(c)

@@ -19,7 +19,13 @@ export function jouer(niv, { max = 60 * 400, log = false, graine = 0, bruit = 0 
   while (t < max && s.statut !== 'gagné' && s.statut !== 'perdu') {
     let e = MARCHE
     if (plan && s.statut === 'jeu' && plan.n > 0 && s.liane < 0) { plan.n--; e = E({ droite: true, saut: plan.n > 0 }); pas(s, e); t++; continue } else plan = null
-    if (s.statut === 'jeu') {
+    if (s.statut === 'jeu' && s.nage) {
+      // nage : on évalue 5 commandes tenues 45 images et on garde la meilleure
+      const cand = [E({ droite: true }), E({ droite: true, saut: true }), E({ droite: true, bas: true }), E({ saut: true }), E({ bas: true })]
+      let meilleur = cand[0], note = -1e9
+      for (const c of cand) { const r = sim(s, 70, c, c); const v = r.x - (r.mort ? 5000 : 0) - (r.blessé ? 300 : 0) + ((s.t * 7 + (c.saut ? 3 : 0) + (c.bas ? 5 : 0)) % 5) * 0.5; if (v > note) { note = v; meilleur = c } }
+      e = meilleur
+    } else if (s.statut === 'jeu') {
       if (s.liane >= 0) {
         // relâcher dès que le saut mène à une réception sûre plus loin
     
