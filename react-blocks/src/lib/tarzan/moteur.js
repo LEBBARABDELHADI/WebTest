@@ -1,0 +1,414 @@
+// Moteur de « Tarzan » : pur (aucun DOM), pas fixe à 60 Hz, entièrement testable sous Node.
+import { NIVEAUX } from './niveaux.js'
+
+export const VUE_L = 640, VUE_H = 360
+export const P = {
+  w: 22, h: 44, g: 0.55, gChute: 0.72, vmax: 14, marche: 4.1, accSol: 0.55, accAir: 0.38, frein: 0.7,
+  saut: 11.6, coupe: 0.5, coyote: 7, tampon: 8, rebond: 7, rebondSaut: 11, ressort: 16.5, inv: 100, pvMax: 5,
+  glisseAcc: 0.42, glisseMax: 9, tir: 8.5, tirCd: 16, slamV: 15, lianePomp: 0.00065, lianeMax: 1.35, lianeCd: 16, mortT: 80,
+}
+export const NB_LETTRES = 6
+const TYPES = {
+  singe: { w: 30, h: 34, pv: 2, v: 1.1, points: 100 },
+  serpent: { w: 32, h: 16, pv: 1, v: 0.7, points: 100 },
+  oiseau: { w: 28, h: 20, pv: 1, v: 1.6, points: 150 },
+  panthère: { w: 76, h: 42, pv: 8, v: 1.5, points: 2000 },
+}
+const sg = v => (v > 0 ? 1 : v < 0 ? -1 : 0)
+const sec = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+export function nouvelÉtat(i) {
+  const n = NIVEAUX[i]
+  const s = {
+    niv: i, t: 0, statut: 'jeu', largeur: n.largeur, hauteur: n.hauteur,
+    x: n.début[0], y: n.début[1] - P.h, w: P.w, h: P.h, vx: 0, vy: 0, face: 1, sol: false, état: 'air', pente: null, sautPrev: false, tirPrev: false, bas: false,
+    liane: -1, θ: 0, ω: 0, ℓ: 0, lianeCd: 0, pv: P.pvMax, vies: 3, fruits: 6, bananes: 0, score: 0, lettres: 0, croquis: 0, ennemisTués: 0,
+    inv: 0, tirCd: 0, coyote: 0, tampon: 0, slam: false, dropT: 0, mortT: 0, morts: 0, étoiles: 0, point: { x: n.début[0], y: n.début[1] }, ev: [],
+    solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
+    branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
+    pentes: n.pentes.map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1, g: (y1 - y0) / (x1 - x0) })),
+    lianes: n.lianes.map(l => ({ ...l })),
+    ressorts: n.ressorts.map(([x, y]) => ({ x, y, w: 36, h: 14, t: 0 })),
+    caisses: n.caisses.map(([x, y, c]) => ({ x, y, w: 32, h: 32, contenu: c, vivant: true })),
+    points: n.points.map(([x, y]) => ({ x, y, actif: false })),
+    objets: n.objets.map(([t, x, y, i2]) => ({ t, x, y, i: i2 ?? 0, pris: false })),
+    ennemis: n.ennemis.map(([type, x, y, x0, x1]) => créerEnnemi(type, x, y, x0, x1)),
+    proj: [], portes: [], boss: null, durs: [], arrivée: { ...n.arrivée }, arène: n.arène || null,
+    stats: { lettresTot: NB_LETTRES, croquisTot: n.objets.filter(o => o[0] === 'c').length, bananesTot: n.objets.filter(o => o[0] === 'b').length },
+  }
+  if (n.boss) { const b = créerEnnemi('panthère', n.boss.x, n.boss.y, n.boss.x0, n.boss.x1); s.ennemis.push(b); s.boss = b }
+  reconstruire(s)
+  return s
+}
+
+function créerEnnemi(type, x, yPieds, x0, x1) {
+  const d = TYPES[type]
+  return { type, x: x - d.w / 2, y: yPieds - d.h, w: d.w, h: d.h, y0: yPieds - d.h, x0, x1, vx: 0, dir: -1, pv: d.pv, vivant: true, mortT: 0, étourdi: 0, t: Math.floor(x) % 60, état: 'rôde', ét: 0, vy: 0, inv: 0 }
+}
+
+function reconstruire(s) {
+  s.durs.length = 0
+  for (const r of s.solides) s.durs.push(r)
+  for (const c of s.caisses) if (c.vivant) s.durs.push(c)
+  for (const p of s.portes) s.durs.push(p)
+}
+
+const surface = (p, fx) => p.y0 + (p.y1 - p.y0) * (fx - p.x0) / (p.x1 - p.x0)
+
+function mourir(s) {
+  if (s.statut !== 'jeu') return
+  s.statut = 'mort'; s.mortT = 0; s.vy = -9; s.vx = 0; s.liane = -1; s.état = 'air'; s.pente = null; s.slam = false
+  s.vies--; s.morts++; s.ev.push('mort')
+}
+
+function blesser(s, depuis) {
+  if (s.inv > 0 || s.statut !== 'jeu') return
+  s.pv--; s.inv = P.inv; s.ev.push('touché')
+  if (s.liane >= 0) { s.liane = -1; s.lianeCd = P.lianeCd; s.état = 'air' }
+  s.pente = null; s.slam = false
+  const dir = s.x + P.w / 2 < depuis ? -1 : 1
+  s.vx = dir * 4.5; s.vy = -6; s.sol = false; s.état = 'air'
+  if (s.pv <= 0) mourir(s)
+}
+
+function ramasser(s, o) {
+  o.pris = true
+  switch (o.t) {
+    case 'b': s.bananes++; s.score += 10; s.ev.push('banane'); if (s.bananes % 50 === 0) { s.vies++; s.ev.push('vie') } break
+    case 'f': s.fruits = Math.min(20, s.fruits + 3); s.score += 5; s.ev.push('fruit'); break
+    case 'g': if (s.pv < P.pvMax) { s.pv++; s.ev.push('soin') } else s.score += 50; s.ev.push('régime'); break
+    case 'L': s.lettres |= 1 << o.i; s.score += 500; s.ev.push('lettre')
+      if (s.lettres === (1 << NB_LETTRES) - 1) { s.vies++; s.ev.push('vie'); s.ev.push('mot') } break
+    case 'c': s.croquis |= 1 << o.i; s.score += 1000; s.ev.push('croquis'); break
+  }
+}
+
+function casserCaisse(s, c) {
+  if (!c.vivant) return
+  c.vivant = false; s.ev.push('caisse'); reconstruire(s)
+  const cx = c.x + c.w / 2, cy = c.y + c.h / 2
+  const ajoute = (t, i2 = 0) => s.objets.push({ t, x: cx, y: cy - 6, i: i2, pris: false })
+  if (c.contenu === 'b') { for (let k = -1; k <= 1; k++) s.objets.push({ t: 'b', x: cx + k * 22, y: cy - 8 - (k === 0 ? 14 : 0), i: 0, pris: false }) }
+  else if (c.contenu === 'f') ajoute('f')
+  else if (c.contenu === 'g') ajoute('g')
+  else if (c.contenu[0] === 'c') ajoute('c', Number(c.contenu[1]))
+}
+
+// ---------- déplacements ----------
+function déplacerX(s, dx) {
+  s.x += dx
+  if (s.x < 0) { s.x = 0; s.vx = 0 }
+  if (s.x > s.largeur - P.w) { s.x = s.largeur - P.w; s.vx = 0 }
+  for (const r of s.durs) {
+    if (s.x < r.x + r.w && s.x + P.w > r.x && s.y < r.y + r.h && s.y + P.h > r.y) {
+      if (dx > 0) s.x = r.x - P.w; else if (dx < 0) s.x = r.x + r.w; else continue
+      s.vx = 0
+    }
+  }
+}
+
+function déplacerY(s, dy) {
+  const avant = s.y + P.h
+  s.y += dy; s.sol = false
+  for (const r of s.durs) {
+    if (s.x < r.x + r.w && s.x + P.w > r.x && s.y < r.y + r.h && s.y + P.h > r.y) {
+      if (dy > 0) { s.y = r.y - P.h; s.sol = true } else if (dy < 0) { s.y = r.y + r.h; s.vy = 0 }
+    }
+  }
+  if (dy >= 0 && s.dropT <= 0) {
+    for (const b of s.branches) {
+      if (s.x + P.w > b.x + 3 && s.x < b.x + b.w - 3 && avant <= b.y + 1 && s.y + P.h >= b.y) { s.y = b.y - P.h; s.sol = true }
+    }
+  }
+  if (s.sol && dy > 0) s.vy = 0
+}
+
+function surPente(s, jetonSaut) {
+  const fx = s.x + P.w / 2
+  if (s.pente) {
+    const p = s.pente
+    if (jetonSaut || fx < p.x0 || fx > p.x1) {
+      s.pente = null
+      if (!jetonSaut && p.g > 0 && fx > p.x1) s.vy = p.g * s.vx   // lancement : on garde la trajectoire du tronc
+      return
+    }
+    s.y = surface(p, fx) - P.h; s.sol = true; s.vy = 0
+    return
+  }
+  if (s.vy < 0) return
+  const feet = s.y + P.h
+  for (const p of s.pentes) {
+    if (fx < p.x0 || fx > p.x1) continue
+    const sy = surface(p, fx)
+    const prevSy = surface(p, Math.max(p.x0, Math.min(p.x1, fx - s.vx)))
+    if (feet >= sy && feet - s.vy <= prevSy + 8) { s.pente = p; s.y = sy - P.h; s.sol = true; s.vy = 0; s.slam = false; s.ev.push('glisse'); return }
+  }
+}
+
+// ---------- étape ----------
+export function pas(s, e) {
+  s.ev.length = 0
+  if (s.statut === 'gagné' || s.statut === 'perdu') return s
+  s.t++
+  const sautP = e.saut && !s.sautPrev, tirP = e.tir && !s.tirPrev
+  s.sautPrev = !!e.saut; s.tirPrev = !!e.tir
+  if (s.statut === 'mort') { mortAnim(s); majObjets(s); majEnnemis(s); majProj(s); return s }
+  if (s.inv > 0) s.inv--
+  if (s.tirCd > 0) s.tirCd--
+  if (s.lianeCd > 0) s.lianeCd--
+  if (s.dropT > 0) s.dropT--
+  const dir = (e.droite ? 1 : 0) - (e.gauche ? 1 : 0)
+  if (dir) s.face = dir
+
+  if (s.liane >= 0) joueurLiane(s, e, dir, sautP)
+  else joueurSol(s, e, dir, sautP)
+
+  if (tirP && s.fruits > 0 && s.tirCd === 0) {
+    s.fruits--; s.tirCd = P.tirCd; s.ev.push('lancer')
+    s.proj.push({ x: s.x + P.w / 2 + s.face * 14, y: s.y + 14, vx: s.face * P.tir + (s.liane < 0 ? s.vx * 0.3 : 0), vy: -1.2, vivant: true, t: 0 })
+  }
+  if (s.y > s.hauteur + 80) { mourir(s); s.ev.push('chute') }
+  majPointsEtRessorts(s)
+  majObjets(s); majEnnemis(s); majProj(s)
+  but(s)
+  return s
+}
+
+function joueurSol(s, e, dir, sautP) {
+  const enAir = !s.sol
+  if (s.coyote > 0) s.coyote--
+  if (sautP) s.tampon = P.tampon; else if (s.tampon > 0) s.tampon--
+  if (s.sol && !s.pente) s.coyote = P.coyote
+  const surP = !!s.pente
+
+  // glisser vers le bas à travers une branche
+  if (e.bas && s.sol && !surP && s.branches.some(b => s.x + P.w > b.x && s.x < b.x + b.w && Math.abs(s.y + P.h - b.y) < 2)) { s.dropT = 12; s.sol = false; s.y += 2 }
+  // coup de poing au sol
+  if (e.bas && !s.sol && !s.slam && s.vy > -3) { s.slam = true; s.vy = P.slamV; s.vx = 0; s.ev.push('plongeon') }
+
+  if (surP) {
+    s.vx += s.pente.g * P.glisseAcc + dir * 0.12
+    s.vx = Math.max(-P.glisseMax, Math.min(P.glisseMax, s.vx))
+    s.état = 'glisse'
+  } else if (!s.slam) {
+    const acc = s.sol ? P.accSol : P.accAir
+    if (dir) {
+      const avant = sg(s.vx) === dir ? Math.abs(s.vx) : 0
+      if (avant < P.marche) { s.vx += dir * acc; if (sg(s.vx) === dir && Math.abs(s.vx) > P.marche) s.vx = dir * P.marche }
+      else s.vx -= dir * (s.sol ? 0.3 : 0.04)
+    } else if (s.sol) s.vx = Math.abs(s.vx) <= P.frein ? 0 : s.vx - sg(s.vx) * P.frein
+    else s.vx -= sg(s.vx) * Math.min(Math.abs(s.vx), 0.03)
+  }
+
+  let saute = false
+  if (s.tampon > 0 && (s.sol || s.coyote > 0 || surP) && !s.slam) { saute = true; s.vy = -P.saut; s.sol = false; s.tampon = 0; s.coyote = 0; s.ev.push('saut'); s.sautT = 0 }
+  if (s.sautT !== undefined) { s.sautT++; if (!e.saut && s.vy < -4 && s.sautT > 5) { s.vy *= P.coupe; s.sautT = undefined } else if (s.vy >= 0) s.sautT = undefined }
+
+  if (!surP || saute) s.vy = Math.min(P.vmax, s.vy + (s.vy > 0 ? P.gChute : P.g))
+  if (s.slam) s.vy = P.slamV
+
+  déplacerX(s, s.vx)
+  if (surP && !saute) { surPente(s, false) } else {
+    if (saute) { surPente(s, true) }
+    const atterri = !s.sol
+    déplacerY(s, s.vy)
+    if (!s.sol) surPente(s, false); else if (s.pente) s.pente = null
+    if (s.sol && atterri && enAir && s.vy >= 0) { /* atterrissage */ }
+  }
+  if (s.sol && enAir) {
+    s.ev.push('atterrit')
+    if (s.slam) { s.slam = false; plongeonImpact(s) }
+  }
+  if (s.slam && s.sol) { s.slam = false; plongeonImpact(s) }
+
+  s.état = s.pente ? 'glisse' : !s.sol ? 'air' : Math.abs(s.vx) > 0.4 ? 'court' : 'repos'
+
+  // accrochage aux lianes
+  if (!s.sol && s.lianeCd === 0 && !s.slam && s.statut === 'jeu') {
+    const hx = s.x + P.w / 2, hy = s.y + 8
+    for (let k = 0; k < s.lianes.length; k++) {
+      const l = s.lianes[k], dx = hx - l.x, dy = hy - l.y
+      if (Math.abs(dx) < 24 && dy > l.l * 0.4 && dy < l.l + 16) {
+        s.liane = k; s.ℓ = Math.max(l.l * 0.5, Math.min(l.l, Math.hypot(dx, dy))); s.θ = Math.atan2(dx, dy)
+        s.ω = (s.vx * Math.cos(s.θ) - s.vy * Math.sin(s.θ)) / s.ℓ
+        s.ω = Math.max(-0.06, Math.min(0.06, s.ω))
+        s.état = 'liane'; s.vx = s.vy = 0; s.ev.push('liane'); break
+      }
+    }
+  }
+}
+
+function joueurLiane(s, e, dir, sautP) {
+  const l = s.lianes[s.liane]
+  s.ω += -(P.g / s.ℓ) * Math.sin(s.θ)
+  if (dir && (sg(s.ω) === dir || Math.abs(s.ω) < 0.012)) s.ω += dir * P.lianePomp
+  s.ω *= 0.9996
+  s.θ += s.ω
+  if (Math.abs(s.θ) > P.lianeMax) { s.θ = sg(s.θ) * P.lianeMax; s.ω *= 0.5 }
+  s.x = l.x + s.ℓ * Math.sin(s.θ) - P.w / 2; s.y = l.y + s.ℓ * Math.cos(s.θ) - 8
+  s.face = sg(s.ω) || s.face
+  s.état = 'liane'
+  if (sautP || e.bas) {
+    s.vx = s.ℓ * s.ω * Math.cos(s.θ); s.vy = -s.ℓ * s.ω * Math.sin(s.θ) - (sautP ? 3 : 0)
+    s.liane = -1; s.lianeCd = P.lianeCd; s.état = 'air'; s.ev.push(sautP ? 'saut' : 'lâche'); s.sol = false
+    s.vx = Math.max(-12, Math.min(12, s.vx)); s.vy = Math.max(-P.vmax, Math.min(P.vmax, s.vy))
+  }
+}
+
+function plongeonImpact(s) {
+  s.ev.push('impact')
+  const cx = s.x + P.w / 2, py = s.y + P.h
+  for (const c of s.caisses) if (c.vivant && Math.abs(c.x + c.w / 2 - cx) < 60 && Math.abs(c.y + c.h - py) < 40) casserCaisse(s, c)
+  for (const en of s.ennemis) if (en.vivant && en.type !== 'oiseau' && Math.abs(en.x + en.w / 2 - cx) < 70 && Math.abs(en.y + en.h - py) < 30) toucherEnnemi(s, en, 2)
+}
+
+function mortAnim(s) {
+  s.mortT++
+  s.vy += P.g; s.y += s.vy
+  if (s.mortT >= P.mortT) {
+    if (s.vies <= 0) { s.statut = 'perdu'; s.ev.push('perdu'); return }
+    s.statut = 'jeu'; s.x = s.point.x - P.w / 2; s.y = s.point.y - P.h; s.vx = s.vy = 0; s.pv = P.pvMax; s.inv = 140
+    s.sol = false; s.état = 'air'; s.coyote = 0; s.liane = -1; s.lianeCd = 20; s.pente = null; s.ev.push('réapparition')
+  }
+}
+
+function majPointsEtRessorts(s) {
+  const cx = s.x + P.w / 2
+  for (const p of s.points) if (!p.actif && cx >= p.x && Math.abs(s.y + P.h - p.y) < 160) { p.actif = true; s.point = { x: p.x, y: p.y }; s.ev.push('point') }
+  for (const r of s.ressorts) {
+    if (r.t > 0) r.t--
+    if (s.vy > 0 && s.liane < 0 && s.x + P.w > r.x && s.x < r.x + r.w && s.y + P.h >= r.y && s.y + P.h - s.vy <= r.y + 6) {
+      s.vy = -P.ressort; s.sol = false; s.pente = null; s.slam = false; r.t = 14; s.ev.push('ressort')
+    }
+  }
+}
+
+function majObjets(s) {
+  if (s.statut !== 'jeu') return
+  const cx = s.x + P.w / 2, cy = s.y + P.h / 2
+  for (const o of s.objets) {
+    if (o.pris) continue
+    const r = o.t === 'L' || o.t === 'c' ? 26 : 22
+    if (Math.abs(o.x - cx) < r && Math.abs(o.y - cy) < r + 8) ramasser(s, o)
+  }
+}
+
+function toucherEnnemi(s, en, dégât) {
+  if (!en.vivant) return
+  if (en.type === 'panthère' && en.état === 'charge' && dégât < 2) return
+  if (en.inv > 0) return
+  en.pv -= dégât; en.inv = 12; s.ev.push('coup')
+  if (en.type === 'panthère') en.étourdi = Math.max(en.étourdi, 20)
+  if (en.pv <= 0) { en.vivant = false; en.mortT = 0; s.score += TYPES[en.type].points; s.ennemisTués++; s.ev.push('ennemi'); if (en.type === 'panthère') s.ev.push('boss') }
+  else en.étourdi = Math.max(en.étourdi, 30)
+}
+
+function majEnnemis(s) {
+  const px = s.x + P.w / 2
+  for (const en of s.ennemis) {
+    if (!en.vivant) { if (en.mortT < 40) en.mortT++; continue }
+    if (en.inv > 0) en.inv--
+    en.t++
+    if (en.type === 'panthère') bossIA(s, en)
+    else if (en.étourdi > 0) en.étourdi--
+    else {
+      const d = TYPES[en.type]
+      if (en.type === 'oiseau') {
+        en.vx = en.dir * d.v; en.x += en.vx; en.y = en.y0 + Math.sin(en.t / 22) * 34
+        if (en.x < en.x0) en.dir = 1; else if (en.x + en.w > en.x1) en.dir = -1
+      } else {
+        const proche = en.type === 'singe' && Math.abs(px - (en.x + en.w / 2)) < 150 && Math.abs(s.y + P.h - (en.y + en.h)) < 50 && s.statut === 'jeu'
+        const v = proche ? 2.2 : d.v
+        if (proche) en.dir = px > en.x + en.w / 2 ? 1 : -1
+        en.x += en.dir * v
+        if (en.x < en.x0) { en.x = en.x0; en.dir = 1 } else if (en.x + en.w > en.x1) { en.x = en.x1 - en.w; en.dir = -1 }
+      }
+    }
+    if (s.statut !== 'jeu') continue
+    const hit = { x: en.x + 3, y: en.y + 2, w: en.w - 6, h: en.h - 3 }
+    if (sec(s, hit) && s.inv === 0) {
+      const dessus = s.vy > 0.5 && s.liane < 0 && s.y + P.h - s.vy * 1.5 <= en.y + 12
+      if (dessus && !(en.type === 'panthère' && en.état === 'charge')) {
+        toucherEnnemi(s, en, 1); s.vy = -P.rebond - (s.sautPrev ? 4 : 0); s.sol = false; s.pente = null; s.ev.push('écrase')
+      } else if (en.étourdi === 0 || en.type === 'panthère') blesser(s, en.x + en.w / 2)
+    }
+  }
+}
+
+function bossIA(s, b) {
+  const px = s.x + P.w / 2, bx = b.x + b.w / 2
+  const dir = px > bx ? 1 : -1
+  if (!s.arène || s.x < s.arène.x) { b.état = 'attend'; return }
+  if (b.étourdi > 0) { b.étourdi--; b.état = b.état === 'charge' ? 'rôde' : b.état }
+  b.ét++
+  if (b.état === 'attend') { b.état = 'rôde'; b.ét = 0 }
+  if (b.état === 'rôde') {
+    b.dir = dir; if (b.étourdi === 0) b.x += dir * 1.5
+    if (b.ét > 90) { b.état = Math.abs(px - bx) < 260 && (b.t % 2 === 0) ? 'prépare' : 'saute'; b.ét = 0; b.dir = dir; if (b.état === 'saute') { b.vy = -12; b.vx = dir * 4.2 } }
+  } else if (b.état === 'prépare') {
+    b.dir = dir; if (b.ét > 40) { b.état = 'charge'; b.ét = 0; b.vx = dir * 7 }
+  } else if (b.état === 'charge') {
+    b.x += b.vx
+    if (b.ét > 55 || b.x < b.x0 || b.x + b.w > b.x1) { b.état = 'rôde'; b.ét = 0; b.étourdi = 45 }
+  } else if (b.état === 'saute') {
+    b.x += b.vx; b.vy += 0.55; b.y += b.vy
+    if (b.y >= b.y0) { b.y = b.y0; b.état = 'rôde'; b.ét = 0; b.vy = 0 }
+  }
+  b.x = Math.max(b.x0, Math.min(b.x1 - b.w, b.x))
+  // la porte de l'arène se referme derrière le joueur
+  if (s.portes.length === 0 && s.x > s.arène.x + 40 && s.statut === 'jeu') { s.portes.push({ x: s.arène.porte, y: 0, w: 40, h: 700 }); reconstruire(s); s.ev.push('porte') }
+}
+
+function majProj(s) {
+  for (const p of s.proj) {
+    if (!p.vivant) continue
+    p.t++; p.x += p.vx; p.y += p.vy; p.vy += 0.22
+    if (p.t > 110 || p.y > s.hauteur) { p.vivant = false; continue }
+    for (const r of s.durs) {
+      if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { p.vivant = false; if (r.contenu !== undefined) casserCaisse(s, r); break }
+    }
+    if (!p.vivant) continue
+    for (const en of s.ennemis) {
+      if (en.vivant && p.x > en.x && p.x < en.x + en.w && p.y > en.y && p.y < en.y + en.h) { toucherEnnemi(s, en, 1); p.vivant = false; break }
+    }
+  }
+  let j = 0
+  for (let i = 0; i < s.proj.length; i++) if (s.proj[i].vivant) s.proj[j++] = s.proj[i]
+  s.proj.length = j
+}
+
+function but(s) {
+  if (s.statut !== 'jeu') return
+  if (s.boss && s.boss.vivant) return
+  const a = s.arrivée
+  if (s.x < a.x + a.l && s.x + P.w > a.x && s.y < a.y + a.h && s.y + P.h > a.y) {
+    s.statut = 'gagné'; s.étoiles = étoiles(s); s.ev.push('victoire')
+  }
+}
+
+export function critères(s) {
+  return {
+    terminé: s.statut === 'gagné',
+    lettres: s.lettres === (1 << NB_LETTRES) - 1,
+    croquis: s.croquis === (1 << s.stats.croquisTot) - 1,
+  }
+}
+export function étoiles(s) { const c = critères(s); return (c.terminé ? 1 : 0) + (c.terminé && c.lettres ? 1 : 0) + (c.terminé && c.croquis ? 1 : 0) }
+export const nbBits = n => { let k = 0; while (n) { k += n & 1; n >>= 1 } return k }
+
+// ---------- caméra ----------
+export function créerCaméra(s) { const c = { x: 0, y: 0 }; recaler(c, s); return c }
+const borne = (v, a, b) => Math.max(a, Math.min(b, v))
+export function recaler(c, s) {
+  c.x = borne(s.x + P.w / 2 - VUE_L / 2, 0, s.largeur - VUE_L)
+  c.y = borne(s.y - 200, 0, s.hauteur - VUE_H)
+}
+export function majCaméra(c, s) {
+  if (s.statut === 'mort' && s.mortT > 8) return c
+  const cible = s.x + P.w / 2 + s.face * 70 + (s.état === 'glisse' ? s.vx * 14 : 0) - VUE_L / 2
+  c.x += (borne(cible, 0, s.largeur - VUE_L) - c.x) * 0.1
+  const cy = borne(s.y - 190, 0, s.hauteur - VUE_H)
+  c.y += (cy - c.y) * (s.sol || s.liane >= 0 ? 0.09 : 0.05)
+  c.x = borne(c.x, 0, s.largeur - VUE_L); c.y = borne(c.y, 0, s.hauteur - VUE_H)
+  return c
+}

@@ -1,0 +1,14 @@
+# Tarzan — jeu d'aventure 2,5D (inspiration : jeux d'aventure PlayStation de 1999)
+
+Tout est **original** : personnages dessinés au canvas, musique et effets synthétisés (WebAudio). Aucun asset, aucune image, aucun son d'un jeu ou d'un film.
+
+| Fichier | Rôle |
+|---|---|
+| `niveaux.js` | Données pures des 3 niveaux (solides, branches, troncs glissants, lianes, ressorts, caisses, totems, ennemis, objets) |
+| `moteur.js` | Moteur pur 60 Hz (Node-testable) : marche/saut variable/coyote/tampon, lianes (pendule), glisse sur troncs, plongeon, fruits, caisses, ennemis, panthère (boss), totems, étoiles, caméra |
+| `rendu.js` | Rendu canvas 640×360 logiques : parallaxe 4 plans, héros/ennemis dessinés, HUD |
+| `effets.js` | Particules (tableau fixe, sans allocation) |
+| `entrees.js` | Clavier, tactile, manette (appuis brefs mémorisés) |
+| `son.js` | Musique + effets synthétisés, volumes et mute persistants |
+
+Tests : `npm run test:tarzan` (moteur + robot qui joue réellement les niveaux). Le robot (`outils/tarzan/bot.mjs`) simule l'avenir sur une copie de l'état pour décider quand sauter / lâcher une liane.

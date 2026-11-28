@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from 'react'
+import { nouvelÉtat, pas, créerCaméra, majCaméra, recaler, critères, étoiles, nbBits, VUE_L, VUE_H, P } from '../../lib/tarzan/moteur'
+import { NIVEAUX, COMPTE_NIVEAUX } from '../../lib/tarzan/niveaux'
+import { dessiner } from '../../lib/tarzan/rendu'
+import { créerEffets } from '../../lib/tarzan/effets'
+import { créerEntrées } from '../../lib/tarzan/entrees'
+import * as son from '../../lib/tarzan/son'
+
+const PAS = 1000 / 60
+const COUL = { fond: '#16361f', bord: '#ffd24a', texte: '#fff6d8', vert: '#3fae4a' }
+const AIDES = { clavier: '← → : COURIR   ESPACE : SAUTER   X : LANCER UN FRUIT   ↓ : PLONGEON', tactile: 'CROIX : COURIR   A : SAUTER   B : LANCER   ↓ : PLONGEON', manette: 'STICK : COURIR   A : SAUTER   X : LANCER   BAS : PLONGEON' }
+const SONS = ['saut', 'atterrit', 'banane', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
+const pref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } }
+
+function BoutonCoin({ lib, ico, onClick }) {
+  return <button type="button" onClick={onClick} aria-label={lib} title={lib} style={{ width: 'max(30px, calc(var(--k, 1px) * 36))', height: 'max(28px, calc(var(--k, 1px) * 32))', padding: 0, border: `2px solid ${COUL.bord}`, borderRadius: 10, background: 'rgba(22,54,31,.72)', color: COUL.bord, fontSize: 'max(13px, calc(var(--k, 1px) * 15))', fontWeight: 800, cursor: 'pointer' }}>{ico}</button>
+}
+
+export default function Jungle({ niveau, aSuivant, meilleur, onFin, onSuivant, onMenu }) {
+  const zone = useRef(null), cv = useRef(null), jeu = useRef(null)
+  const [fin, setFin] = useState(null), [pause, setPause] = useState(false), [prêt, setPrêt] = useState(false)
+  const [plein, setPlein] = useState(() => pref('react-blocs-tarzan-grand', '0') === '1')
+  const [portrait, setPortrait] = useState(() => !!window.matchMedia?.('(orientation: portrait)').matches)
+  const [tactile] = useState(() => !!window.matchMedia?.('(pointer: coarse)').matches)
+  const [vol, setVol] = useState(() => ({ musique: son.volume('musique'), effets: son.volume('effets'), muet: son.estMuet() }))
+  const [toast, setToast] = useState(''), [appareil, setAppareil] = useState('clavier')
+  const pleinRef = useRef(plein), pauseRef = useRef(false), finRef = useRef(null), prêtRef = useRef(false), réel = useRef(false)
+  const surFin = useRef(onFin), basculerRef = useRef(() => {}), pauseFnRef = useRef(() => {}), démarrerRef = useRef(() => {})
+
+  const montrer = t => { setToast(t); clearTimeout(montrer.id); montrer.id = setTimeout(() => setToast(''), 2600) }
+  const entrerPlein = async () => {
+    const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen
+    if (!f || document.fullscreenElement) return
+    try { réel.current = true; await f.call(el); try { await screen.orientation?.lock?.('landscape') } catch { /* non supporté */ } } catch { réel.current = false }
+  }
+  const basculerPlein = async () => {
+    const v = !pleinRef.current
+    setPlein(v); try { localStorage.setItem('react-blocs-tarzan-grand', v ? '1' : '0') } catch { /* ignore */ }
+    if (v) await entrerPlein(); else { réel.current = false; if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}) }
+  }
+  const définirPause = v => {
+    if (finRef.current || pauseRef.current === v || !prêtRef.current) return
+    pauseRef.current = v; setPause(v); jeu.current?.entrées.vider()
+    if (v) { son.suspendre(); son.sfx('pause') } else { son.reprendre() }
+  }
+  useEffect(() => { surFin.current = onFin; pleinRef.current = plein; basculerRef.current = basculerPlein; pauseFnRef.current = définirPause })
+
+  const recommencer = () => {
+    const J = jeu.current; if (!J) return
+    J.s = nouvelÉtat(niveau); J.fx.vider(); recaler(J.cam, J.s); J.musiqueOn = false
+    finRef.current = null; setFin(null); pauseRef.current = false; setPause(false); son.reprendre()
+  }
+
+  useEffect(() => {
+    const s0 = nouvelÉtat(niveau)
+    const entrées = créerEntrées({
+      pause: () => pauseFnRef.current(!pauseRef.current),
+      plein: () => basculerRef.current(),
+      muet: () => { const v = !son.estMuet(); son.régler(v); setVol(x => ({ ...x, muet: v })) },
+      geste: () => { son.activer(); démarrerRef.current() },
+      caché: () => pauseFnRef.current(true),
+      bloqué: () => pauseRef.current || !!finRef.current || !prêtRef.current,
+      manette: (ok) => { montrer(ok ? 'Manette connectée' : 'Manette déconnectée — jeu en pause'); if (!ok) pauseFnRef.current(true) },
+    })
+    const J = jeu.current = { s: s0, cam: créerCaméra(s0), fx: créerEffets(), entrées, musiqueOn: false, reste: 0, dernier: performance.now(), id: 0, sonOk: false, appareil: 'clavier', cible: 1 }
+    démarrerRef.current = () => { if (!prêtRef.current) { prêtRef.current = true; setPrêt(true); J.dernier = performance.now(); J.reste = 0 } }
+    if (import.meta.env.DEV) window.__tarzan = { get état() { return J.s }, entrées, J, son }
+    entrées.attacher()
+    const g = cv.current.getContext('2d', { alpha: false })
+
+    const ajuster = () => {
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1), wrap = zone.current; if (!wrap) return
+      const dispoL = wrap.clientWidth, dispoH = pleinRef.current ? window.innerHeight : Math.max(160, window.innerHeight - 200)
+      const cssL = Math.floor(Math.min(dispoL, (dispoH * VUE_L) / VUE_H))
+      const cssH = Math.round((cssL * VUE_H) / VUE_L)
+      cv.current.style.width = cssL + 'px'; cv.current.style.height = cssH + 'px'
+      cv.current.width = Math.round(cssL * dpr); cv.current.height = Math.round(cssH * dpr)
+      J.cible = (cssL * dpr) / VUE_L
+      cv.current.parentElement.style.setProperty('--k', cssL / VUE_L + 'px')
+    }
+    const obs = new ResizeObserver(ajuster); obs.observe(zone.current); window.addEventListener('resize', ajuster); ajuster()
+
+    const orient = window.matchMedia?.('(orientation: portrait)')
+    const surOrient = e => { setPortrait(e.matches); if (e.matches && tactile && pleinRef.current) pauseFnRef.current(true) }
+    orient?.addEventListener?.('change', surOrient)
+    const changerPlein = () => { if (!document.fullscreenElement && réel.current) { réel.current = false; setPlein(false); try { localStorage.setItem('react-blocs-tarzan-grand', '0') } catch { /* ignore */ } } ajuster() }
+    document.addEventListener('fullscreenchange', changerPlein)
+    const déverrouiller = () => { son.activer(); if (son.actif()) for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.removeEventListener(t, déverrouiller, true) }
+    for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(t, déverrouiller, true)
+    const sonde = setInterval(() => { J.sonOk = son.actif() }, 300)
+
+    const surÉvénements = s => {
+      const px = s.x + P.w / 2, py = s.y + P.h
+      for (const ev of s.ev) {
+        if (SONS.includes(ev)) son.sfx(ev)
+        switch (ev) {
+          case 'saut': J.fx.émettre(px, py, 4, { angle: -Math.PI / 2, dispersion: 1.6, vitesse: 1.5, c: '#d8c89a', vie: 18 }); break
+          case 'atterrit': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 1.8, c: '#d8c89a', vie: 18, largeur: 18 }); break
+          case 'banane': J.fx.émettre(px, py - 20, 4, { dispersion: 6.28, vitesse: 2, c: '#ffd92a', vie: 22, g: 0 }); break
+          case 'lettre': case 'croquis': J.fx.émettre(px, py - 22, 14, { dispersion: 6.28, vitesse: 3, c: '#fff3a0', vie: 36, g: 0.02, r: 3 }); break
+          case 'caisse': J.fx.émettre(px + s.face * 20, py - 14, 14, { dispersion: Math.PI, vitesse: 3.2, c: '#a8742f', vie: 34, g: 0.3, r: 3 }); break
+          case 'impact': J.fx.émettre(px, py, 16, { dispersion: Math.PI, vitesse: 3.5, c: '#e8d8a8', vie: 28, largeur: 40 }); navigator.vibrate?.(20); break
+          case 'touché': navigator.vibrate?.(40); J.fx.émettre(px, py - 24, 8, { dispersion: 6.28, vitesse: 2.5, c: '#ff6a4a', vie: 24 }); break
+          case 'écrase': case 'ennemi': J.fx.émettre(px, py, 10, { dispersion: Math.PI, vitesse: 2.8, c: '#fff', vie: 22 }); break
+          case 'mort': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([40, 30, 40]); break
+          case 'réapparition': recaler(J.cam, s); J.musiqueOn = false; break
+          case 'victoire': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([30, 40, 60]); break
+          default: break
+        }
+      }
+      if (s.état === 'court' && s.sol && s.t % 8 === 0 && Math.abs(s.vx) > 3) J.fx.émettre(px - s.face * 6, py, 1, { dispersion: 1, vitesse: 0.6, c: '#d8c89a', vie: 14, g: -0.01 })
+      if (s.état === 'glisse' && s.t % 3 === 0) J.fx.émettre(px - s.face * 8, py, 1, { dispersion: 1, vitesse: 1.2, c: '#8fd870', vie: 16 })
+    }
+
+    const logique = () => {
+      const s = J.s
+      if (!prêtRef.current) return
+      if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, niveau) }
+      const e = entrées.lire()
+      if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
+      pas(s, e); surÉvénements(s); J.fx.maj(); majCaméra(J.cam, s)
+      if ((s.statut === 'gagné' || s.statut === 'perdu') && !finRef.current) {
+        const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau }
+        finRef.current = bilan
+        setTimeout(() => { setFin(bilan); surFin.current?.(bilan) }, s.statut === 'gagné' ? 900 : 700)
+      }
+    }
+    const boucle = now => {
+      J.id = requestAnimationFrame(boucle)
+      J.reste += Math.min(100, now - J.dernier); J.dernier = now
+      if (!pauseRef.current) { while (J.reste >= PAS) { J.reste -= PAS; logique() } } else { J.reste = 0; entrées.sonder() }
+      const s = J.s
+      const aide = niveau === 0 && prêtRef.current && s.statut === 'jeu' && s.t < 480 ? AIDES[J.appareil || 'clavier'] : null
+      const avert = prêtRef.current && s.statut === 'jeu' && !son.estMuet() && !J.sonOk ? "SON INACTIF : TOUCHE L'ÉCRAN" : (prêtRef.current && s.t < 240 && son.estMuet() ? 'SON COUPÉ : TOUCHE M' : null)
+      g.setTransform(J.cible, 0, 0, J.cible, 0, 0)
+      dessiner(g, s, J.cam, { aide, avert }, J.fx)
+    }
+    J.id = requestAnimationFrame(boucle)
+    return () => {
+      cancelAnimationFrame(J.id); clearInterval(sonde)
+      for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.removeEventListener(t, déverrouiller, true)
+      obs.disconnect(); window.removeEventListener('resize', ajuster); entrées.détacher(); son.musique(false)
+      orient?.removeEventListener?.('change', surOrient); document.removeEventListener('fullscreenchange', changerPlein)
+      prêtRef.current = false; démarrerRef.current = () => {}; jeu.current = null; if (import.meta.env.DEV) delete window.__tarzan
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [niveau])
+
+  useEffect(() => {
+    if (!plein) return
+    const a = document.body.style.overflow
+    document.body.style.overflow = 'hidden'; window.dispatchEvent(new Event('resize'))
+    return () => { document.body.style.overflow = a; window.dispatchEvent(new Event('resize')) }
+  }, [plein])
+
+  const croix = useRef(null)
+  const surCroix = e => {
+    const J = jeu.current; if (!J) return
+    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') { J.entrées.toucherTactile('gauche', false); J.entrées.toucherTactile('droite', false); return }
+    const r = croix.current.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5
+    J.entrées.toucherTactile('gauche', x < -0.08); J.entrées.toucherTactile('droite', x > 0.08)
+  }
+  const bouton = (k, lib, nom, taille, extra = {}) => (
+    <button type="button" aria-label={nom} onContextMenu={e => e.preventDefault()}
+      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); jeu.current?.entrées.toucherTactile(k, true); navigator.vibrate?.(8) }}
+      onPointerUp={() => jeu.current?.entrées.toucherTactile(k, false)} onPointerCancel={() => jeu.current?.entrées.toucherTactile(k, false)}
+      style={{ width: taille, height: taille, borderRadius: taille / 2, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.6)', color: COUL.bord, fontSize: taille / 3, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', ...extra }}>{lib}</button>
+  )
+
+  const changerVolume = (type, v) => { son.régler_volume(type, v); setVol(x => ({ ...x, [type]: v })) }
+  const btn = (p = false) => ({ minHeight: 44, minWidth: 140, padding: '0 16px', border: `2px solid ${COUL.bord}`, borderRadius: 12, background: p ? COUL.bord : COUL.fond, color: p ? '#3a2410' : COUL.bord, fontWeight: 800, fontSize: 15, cursor: 'pointer' })
+  const panneau = { position: 'absolute', inset: 0, lineHeight: 1.45, background: 'rgba(14,38,22,.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: COUL.texte, textAlign: 'center', padding: 10, zIndex: 20, overflowY: 'auto' }
+  const finale = fin?.statut === 'gagné' && !aSuivant
+  const rec = fin && meilleur ? { score: fin.score > (meilleur.meilleur || 0), étoiles: fin.étoiles > (meilleur.étoiles || 0) } : {}
+  const ligne = (ok, txt) => <div style={{ display: 'flex', gap: 8, justifyContent: 'center', opacity: ok ? 1 : 0.7 }}><span aria-hidden="true">{ok ? '★' : '☆'}</span><span>{txt}</span><span style={{ position: 'absolute', left: -9999 }}>{ok ? 'obtenue' : 'manquante'}</span></div>
+  const lancerJeu = () => { son.activer(); démarrerRef.current(); if (pleinRef.current) entrerPlein() }
+
+  return (
+    <div onPointerDown={() => son.activer()} style={plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' } : {}}>
+      <div ref={zone} style={{ position: 'relative', width: plein ? '100vw' : '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', height: plein ? '100dvh' : 'auto' }}>
+        <div style={{ position: 'relative', lineHeight: 0, borderRadius: plein ? 0 : 14, overflow: 'hidden', background: '#000', boxShadow: plein ? 'none' : '0 8px 30px rgba(0,0,0,.35)' }}>
+          <canvas ref={cv} width={VUE_L} height={VUE_H} onDoubleClick={basculerPlein} role="img" aria-label={`Tarzan, niveau ${niveau + 1} : ${NIVEAUX[niveau].nom}`} style={{ display: 'block' }} />
+          <div style={{ position: 'absolute', top: 'calc(var(--k, 1px) * 70)', right: 'calc(var(--k, 1px) * 6)', display: 'flex', gap: 'calc(var(--k, 1px) * 5)', lineHeight: 1 }}>
+            <BoutonCoin lib="Pause" ico={pause ? '▶' : 'II'} onClick={() => définirPause(!pause)} />
+            <BoutonCoin lib={vol.muet ? 'Activer le son' : 'Couper le son'} ico={vol.muet ? '×' : '♪'} onClick={() => { const v = !son.estMuet(); son.activer(); son.régler(v); setVol(x => ({ ...x, muet: v })) }} />
+            <BoutonCoin lib={plein ? 'Quitter le grand écran' : 'Grand écran'} ico={plein ? '▭' : '⛶'} onClick={basculerPlein} />
+          </div>
+          {toast && <div role="status" style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', background: COUL.fond, color: COUL.texte, border: `2px solid ${COUL.bord}`, borderRadius: 10, padding: '4px 10px', fontSize: 13, lineHeight: 1.4, zIndex: 30, whiteSpace: 'nowrap' }}>{toast}</div>}
+          {tactile && prêt && !fin && !pause && (
+            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', lineHeight: 1 }}>
+              <div ref={croix} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); surCroix(e) }} onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') surCroix(e) }} onPointerUp={surCroix} onPointerCancel={surCroix} onLostPointerCapture={surCroix} onContextMenu={e => e.preventDefault()}
+                style={{ pointerEvents: 'auto', width: 160, height: 72, borderRadius: 36, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.55)', color: COUL.bord, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', fontSize: 24, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }} aria-label="Croix directionnelle gauche et droite" role="group"><span>◀</span><span>▶</span></div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', pointerEvents: 'auto' }}>{bouton('bas', '↓', 'Plongeon', 50)}{bouton('tir', 'B', 'Lancer un fruit', 58)}{bouton('saut', 'A', 'Sauter', 76, { background: 'rgba(255,210,74,.35)' })}</div>
+            </div>
+          )}
+          {!prêt && !fin && (
+            <div style={{ ...panneau, background: 'linear-gradient(180deg, rgba(14,38,22,.55), rgba(14,38,22,.9))', cursor: 'pointer', zIndex: 25 }} role="dialog" aria-label="Début du niveau" onClick={lancerJeu}>
+              <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>NIVEAU {niveau + 1}</div>
+              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(24px, 6vw, 40px)', fontWeight: 700, color: COUL.bord }}>{NIVEAUX[niveau].nom}</div>
+              <div style={{ fontSize: 14, opacity: 0.9 }}>{NIVEAUX[niveau].sous}</div>
+              <button type="button" autoFocus onClick={e => { e.stopPropagation(); lancerJeu() }} style={{ ...btn(true), marginTop: 10 }}>Jouer</button>
+              <div style={{ fontSize: 12, opacity: 0.75 }}>Touche l'écran ou une touche pour activer le son</div>
+            </div>
+          )}
+          {tactile && plein && portrait && !fin && (
+            <div style={{ ...panneau, zIndex: 40 }}><div style={{ fontSize: 40 }}>↻ 📱</div><div style={{ fontWeight: 800 }}>Tourne ton téléphone en paysage</div><div style={{ fontSize: 12, opacity: 0.8 }}>Le jeu est en pause</div></div>
+          )}
+          {pause && !fin && (
+            <div style={panneau} role="dialog" aria-label="Pause">
+              <div style={{ fontSize: 24, fontWeight: 800 }}>Pause</div>
+              <div style={{ display: 'grid', gap: 6, fontSize: 13, textAlign: 'left' }}>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Musique <input type="range" min="0" max="1" step="0.05" value={vol.musique} onChange={e => changerVolume('musique', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume de la musique" /></label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Effets <input type="range" min="0" max="1" step="0.05" value={vol.effets} onChange={e => changerVolume('effets', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume des effets" /></label>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={vol.muet} onChange={e => { son.régler(e.target.checked); setVol(x => ({ ...x, muet: e.target.checked })) }} style={{ accentColor: COUL.bord, width: 18, height: 18 }} /> Couper tout le son (M)</label>
+              </div>
+              <button type="button" autoFocus onClick={() => définirPause(false)} style={btn(true)}>Reprendre</button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button type="button" onClick={recommencer} style={btn()}>Recommencer</button>
+                <button type="button" onClick={onMenu} style={btn()}>Menu</button>
+              </div>
+              <div style={{ fontSize: 12, opacity: 0.8, maxWidth: 360, lineHeight: 1.5 }}>{appareil === 'manette' ? 'Manette : stick bouger · A sauter · X lancer · bas plongeon · Start pause' : appareil === 'tactile' ? 'Croix, A sauter, B lancer, ↓ plongeon' : '← → ou Q/D · Espace sauter (maintiens pour sauter plus haut) · X lancer un fruit · ↓ plongeon / descendre d\'une branche · P pause · F grand écran · M son'}</div>
+            </div>
+          )}
+          {fin && (
+            <div style={panneau} role="dialog" aria-label="Résultats">
+              <div style={{ fontSize: 'clamp(18px, 4vw, 26px)', fontWeight: 800, color: COUL.bord }}>{fin.statut === 'gagné' ? (finale ? '★ La jungle est à toi ! ★' : 'Niveau terminé !') : 'Plus de vies'}</div>
+              {fin.statut === 'gagné' && <div style={{ fontSize: 32, letterSpacing: 6 }} aria-label={`${fin.étoiles} étoiles sur 3`}>{[1, 2, 3].map(i => <span key={i} style={{ color: i <= fin.étoiles ? COUL.bord : 'rgba(255,255,255,.25)' }}>★</span>)}</div>}
+              <div style={{ fontSize: 14 }}>Score {fin.score}{rec.score ? ' — nouveau record !' : ''} · Bananes {fin.bananes} · {Math.floor(fin.temps / 60)} s</div>
+              {fin.statut === 'gagné' ? (
+                <div style={{ fontSize: 14, lineHeight: 1.7 }}>
+                  {ligne(fin.critères.terminé, 'Terminer le niveau')}
+                  {ligne(fin.critères.lettres, `Trouver les lettres T-A-R-Z-A-N (${fin.nbLettres}/6)`)}
+                  {ligne(fin.critères.croquis, `Retrouver les croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})`)}
+                </div>
+              ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
+                {fin.statut === 'gagné' && aSuivant && <button type="button" autoFocus onClick={onSuivant} style={btn(true)}>Niveau suivant</button>}
+                <button type="button" autoFocus={fin.statut !== 'gagné' || !aSuivant} onClick={recommencer} style={btn(fin.statut !== 'gagné' || !aSuivant)}>Rejouer</button>
+                <button type="button" onClick={onMenu} style={btn()}>Menu</button>
+              </div>
+              {finale && <div style={{ fontSize: 12, opacity: 0.8 }}>{COMPTE_NIVEAUX} niveaux terminés — rejoue-les pour décrocher toutes les étoiles.</div>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
