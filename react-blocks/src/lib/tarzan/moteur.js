@@ -10,6 +10,7 @@ export const P = {
 export const NB_LETTRES = 6
 const TYPES = {
   singe: { w: 30, h: 34, pv: 2, v: 1.1, points: 100 },
+  lémurien: { w: 26, h: 26, pv: 1, v: 1.4, points: 100 },
   serpent: { w: 32, h: 16, pv: 1, v: 0.7, points: 100 },
   oiseau: { w: 28, h: 20, pv: 1, v: 1.6, points: 150 },
   aigle: { w: 34, h: 22, pv: 2, v: 1.8, points: 250 },

@@ -3,7 +3,7 @@ import { VUE_L, VUE_H, P, NB_LETTRES } from './moteur.js'
 import { NIVEAUX, LETTRES } from './niveaux.js'
 
 const THÈMES = [
-  { ciel: ['#7fd4e8', '#d9f2d0'], soleil: '#fff6b0', loin: '#6fae9a', milieu: '#3f8a63', près: '#1f5a3f', herbe: '#5fbf3a', herbe2: '#3f9a2a', terre: '#7a4f2c', terre2: '#5e3a20', feuille: '#2f9e44', brume: 'rgba(255,255,255,.18)' },
+  { ciel: ['#2c8a80', '#9fd2a8'], soleil: '#e8f6c0', loin: '#3f9088', milieu: '#2a7a6c', près: '#1b5a50', herbe: '#5f9a3c', herbe2: '#35702c', terre: '#2f4f2a', terre2: '#233e22', feuille: '#3f9a52', brume: 'rgba(190,240,220,.16)' },
   { ciel: ['#f6a25a', '#fbe1a0'], soleil: '#fff0b8', loin: '#c9795a', milieu: '#8a5a3a', près: '#4a3a24', herbe: '#a9c93a', herbe2: '#7ba02a', terre: '#7a4a2a', terre2: '#58321c', feuille: '#6fa83a', brume: 'rgba(255,220,160,.2)' },
   { ciel: ['#3a2f66', '#e58a72'], soleil: '#ffd0a0', loin: '#6a4a7a', milieu: '#4a3560', près: '#271c3c', herbe: '#6fa84a', herbe2: '#4a8035', terre: '#6a3a30', terre2: '#4a2824', feuille: '#4f8a50', brume: 'rgba(255,170,150,.18)' },
 ]
@@ -21,20 +21,26 @@ function dégradés(c, th) {
 }
 
 // ----- décors -----
-function fond(c, s, cam) {
+function fond(c, s, cam, t) {
   const th = NIVEAUX[s.niv].thème, T = THÈMES[th]
   c.fillStyle = dégradés(c, th); c.fillRect(0, 0, VUE_L, VUE_H)
-  c.fillStyle = T.soleil; c.globalAlpha = 0.5; cercle(c, 470 - cam.x * 0.02, 70 - cam.y * 0.05, 46); c.globalAlpha = 0.9; cercle(c, 470 - cam.x * 0.02, 70 - cam.y * 0.05, 26); c.globalAlpha = 1
-  // montagnes lointaines
+  // lueur du soleil et rayons de lumière qui traversent la canopée
+  c.fillStyle = T.soleil; c.globalAlpha = 0.35; cercle(c, 470 - cam.x * 0.02, 50 - cam.y * 0.05, 64); c.globalAlpha = 0.5; cercle(c, 470 - cam.x * 0.02, 50 - cam.y * 0.05, 30); c.globalAlpha = 1
+  c.fillStyle = 'rgba(255,255,220,.09)'
+  for (let i = 0; i < 4; i++) { const x = 120 + i * 150 - cam.x * 0.05 + Math.sin(t / 90 + i) * 8; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 70, 0); c.lineTo(x + 20, VUE_H); c.lineTo(x - 60, VUE_H); c.closePath(); c.fill() }
+  // collines lointaines
   c.fillStyle = T.loin
   c.beginPath(); c.moveTo(0, VUE_H)
-  for (let x = 0; x <= VUE_L + 20; x += 20) { const wx = x + cam.x * 0.12; c.lineTo(x, 190 - cam.y * 0.12 - (Math.sin(wx * 0.007) * 38 + Math.sin(wx * 0.017 + 1) * 18 + 30)) }
+  for (let x = 0; x <= VUE_L + 20; x += 20) { const wx = x + cam.x * 0.12; c.lineTo(x, 210 - cam.y * 0.12 - (Math.sin(wx * 0.007) * 38 + Math.sin(wx * 0.017 + 1) * 18 + 30)) }
   c.lineTo(VUE_L, VUE_H); c.fill()
-  // canopée moyenne : troncs + masses de feuilles
-  parallaxe(c, cam, 0.3, 0.3, 230, 90, T.milieu, T.feuille, 0.55, 17)
-  c.fillStyle = T.brume; c.fillRect(0, 150, VUE_L, 120)
-  parallaxe(c, cam, 0.55, 0.5, 170, 70, T.près, T.milieu, 1, 91)
+  parallaxe(c, cam, 0.3, 0.3, 230, 90, T.milieu, T.feuille, 0.5, 17)
+  c.fillStyle = T.brume; c.fillRect(0, 120, VUE_L, 180)
+  parallaxe(c, cam, 0.55, 0.5, 170, 70, T.près, T.milieu, 0.95, 91)
+  // lianes pendantes lointaines
+  c.strokeStyle = 'rgba(20,70,50,.55)'; c.lineWidth = 2
+  for (let i = -1; i < 8; i++) { const r = h(i + Math.floor(cam.x * 0.4 / 120) * 8), x = i * 120 - (cam.x * 0.4) % 120 + r * 50, l = 70 + r * 110; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + Math.sin(t / 60 + i) * 6, l / 2, x + 4, l); c.stroke() }
 }
+
 function parallaxe(c, cam, fx, fy, pas, larg, couleur, feuille, alpha, graine) {
   const ox = cam.x * fx, oy = cam.y * fy, i0 = Math.floor(ox / pas) - 1, i1 = i0 + Math.ceil(VUE_L / pas) + 3
   c.globalAlpha = alpha
@@ -50,43 +56,54 @@ function parallaxe(c, cam, fx, fy, pas, larg, couleur, feuille, alpha, graine) {
 }
 
 function herbe(c, x, y, w, T) {
-  c.fillStyle = T.herbe2; c.fillRect(x, y, w, 9)
+  // sol de jungle : dessus bombé couvert de mousse
+  c.fillStyle = T.herbe2
+  c.beginPath(); c.moveTo(x, y + 14)
+  for (let px = x; px < x + w; px += 24) c.quadraticCurveTo(px + 12, y - 5 - h(px) * 5, px + 24, y + 10 + h(px + 3) * 3)
+  c.lineTo(x + w, y + 20); c.lineTo(x, y + 20); c.closePath(); c.fill()
   c.fillStyle = T.herbe
-  c.beginPath(); c.moveTo(x, y + 7)
-  for (let px = x; px < x + w; px += 10) { c.quadraticCurveTo(px + 3, y - 2, px + 5, y + 6); c.lineTo(px + 10, y + 7) }
-  c.lineTo(x + w, y - 1); c.lineTo(x, y - 1); c.closePath(); c.fill()
+  c.beginPath(); c.moveTo(x, y + 6)
+  for (let px = x; px < x + w; px += 24) c.quadraticCurveTo(px + 12, y - 5 - h(px) * 5, px + 24, y + 3 + h(px + 3) * 2)
+  c.lineTo(x + w, y + 8); c.lineTo(x, y + 8); c.closePath(); c.fill()
+  c.fillStyle = 'rgba(210,255,170,.22)'; for (let px = x + 6; px < x + w; px += 48) ellipse(c, px, y + 1, 12, 2.2)
 }
 
 function solide(c, r, T, cam) {
   if (r.x + r.w < cam.x - 10 || r.x > cam.x + VUE_L + 10 || r.y > cam.y + VUE_H + 10) return
-  const tronc = r.w <= 200 && r.h >= 250
-  c.fillStyle = T.terre; c.fillRect(r.x, r.y, r.w, Math.min(r.h, cam.y + VUE_H - r.y + 40))
-  c.fillStyle = T.terre2
+  const tronc = r.w <= 200 && r.h >= 250, bas = Math.min(r.h, cam.y + VUE_H - r.y + 40)
   if (tronc) {
-    for (let x = r.x + 6; x < r.x + r.w - 4; x += 14) c.fillRect(x, r.y + 8, 4, Math.min(r.h, 700 - r.y))
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(r.x + r.w - 12, r.y, 12, Math.min(r.h, 700 - r.y))
-    c.fillStyle = T.feuille; ellipse(c, r.x + r.w / 2, r.y - 2, r.w * 0.8, 16); ellipse(c, r.x + 8, r.y + 4, 22, 11); ellipse(c, r.x + r.w - 8, r.y + 4, 22, 11)
-  } else {
-    for (let y = r.y + 22; y < Math.min(r.y + r.h, cam.y + VUE_H + 20); y += 26) c.fillRect(r.x, y, r.w, 3)
-    for (let x = r.x + 12; x < r.x + r.w - 10; x += 38) { c.fillStyle = 'rgba(0,0,0,.12)'; ellipse(c, x, r.y + 30 + h(x) * 30, 8, 4) }
-    herbe(c, r.x, r.y, r.w, T)
+    // gros tronc : ombrage cylindrique + écorce
+    const g = c.createLinearGradient(r.x, 0, r.x + r.w, 0); g.addColorStop(0, '#3a4a22'); g.addColorStop(0.35, '#7a9040'); g.addColorStop(0.7, '#5a7230'); g.addColorStop(1, '#2c3a1c')
+    c.fillStyle = g; c.fillRect(r.x, r.y, r.w, bas)
+    c.fillStyle = 'rgba(0,0,0,.16)'; for (let x = r.x + 8; x < r.x + r.w - 6; x += 15) c.fillRect(x, r.y + 10, 3, bas)
+    c.fillStyle = T.feuille; ellipse(c, r.x + r.w / 2, r.y - 2, r.w * 0.85, 17); ellipse(c, r.x + 6, r.y + 5, 24, 12); ellipse(c, r.x + r.w - 6, r.y + 5, 24, 12)
+    c.fillStyle = 'rgba(210,255,170,.25)'; ellipse(c, r.x + r.w / 2 - 6, r.y - 4, r.w * 0.5, 6)
+    return
   }
+  c.fillStyle = T.terre; c.fillRect(r.x, r.y + 10, r.w, bas - 10)
+  c.fillStyle = T.terre2
+  for (let x = r.x + 14; x < r.x + r.w - 10; x += 46) ellipse(c, x, r.y + 34 + h(x) * 40, 13, 5)
+  c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(r.x, r.y + 60, r.w, bas)
+  herbe(c, r.x, r.y, r.w, T)
 }
 
 function branche(c, b, T) {
-  c.fillStyle = '#6a4424'; c.beginPath(); c.roundRect(b.x, b.y, b.w, 11, 5); c.fill()
-  c.fillStyle = '#8a5e34'; c.fillRect(b.x + 4, b.y + 2, b.w - 8, 3)
+  const g = c.createLinearGradient(0, b.y, 0, b.y + 15); g.addColorStop(0, '#9ab04a'); g.addColorStop(0.35, '#6e8838'); g.addColorStop(1, '#3a4a22')
+  c.fillStyle = g; c.beginPath(); c.roundRect(b.x, b.y, b.w, 15, 7); c.fill()
+  c.fillStyle = 'rgba(0,0,0,.2)'; for (let x = b.x + 10; x < b.x + b.w - 6; x += 18) c.fillRect(x, b.y + 5, 2, 9)
   c.fillStyle = T.feuille
-  for (let x = b.x + 4; x < b.x + b.w; x += 16) { ellipse(c, x, b.y + 1, 9, 5, -0.3); ellipse(c, x + 7, b.y + 11, 6, 9, 0.5) }
+  for (let x = b.x + 4; x < b.x + b.w; x += 18) { ellipse(c, x, b.y + 1, 10, 5, -0.3); ellipse(c, x + 8, b.y + 14, 6, 10, 0.5) }
 }
 
 function pente(c, p, T) {
+  // tronc incliné couvert de mousse : on glisse sur son bord supérieur
   const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx)
   c.save(); c.translate(p.x0, p.y0); c.rotate(a)
-  c.fillStyle = '#5a3a1c'; c.beginPath(); c.roundRect(-4, -2, L + 8, 20, 9); c.fill()
-  c.fillStyle = '#7d5530'; c.fillRect(0, 1, L, 6)
-  c.fillStyle = 'rgba(0,0,0,.2)'; for (let x = 12; x < L; x += 34) c.fillRect(x, 9, 2, 9)
-  c.fillStyle = T.herbe; for (let x = 6; x < L; x += 26) ellipse(c, x, 0, 8, 3)
+  const g = c.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, '#a4bc54'); g.addColorStop(0.25, '#6e8a38'); g.addColorStop(1, '#2c3c1c')
+  c.fillStyle = g; c.beginPath(); c.roundRect(-8, -3, L + 16, 36, 14); c.fill()
+  c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 10; x < L; x += 30) c.fillRect(x, 12, 3, 20)
+  c.fillStyle = 'rgba(220,255,170,.3)'; c.fillRect(0, 1, L, 3)
+  c.fillStyle = T.herbe; for (let x = 4; x < L; x += 22) ellipse(c, x, 0, 9, 3.4)
   c.restore()
 }
 
@@ -140,9 +157,12 @@ function banane(c, x, y, t) {
 }
 const FRUITS = [['#6fbf3a', '#b8e86a'], ['#e8c82a', '#fff08a'], ['#e8562a', '#ffa23a'], ['#b02ad8', '#e88aff']]
 function pièce(c, x, y, t) {
-  const yy = y + Math.sin(t / 14 + x * 0.05) * 2, w = Math.abs(Math.cos(t / 18 + x * 0.03)) * 7 + 2
-  c.fillStyle = '#9a6a00'; ellipse(c, x, yy, w + 1.5, 9.5); c.fillStyle = '#ffd92a'; ellipse(c, x, yy, w, 8.2); c.fillStyle = '#fff3a0'; ellipse(c, x - w * 0.25, yy - 2, w * 0.4, 3)
+  // pièce de jungle : disque rouge-orangé avec une empreinte de main
+  const yy = y + Math.sin(t / 14 + x * 0.05) * 2, w = Math.abs(Math.cos(t / 20 + x * 0.03)) * 6 + 3
+  c.fillStyle = '#7a1e10'; ellipse(c, x, yy, w + 1.6, 10.5); c.fillStyle = '#d8461e'; ellipse(c, x, yy, w, 9); c.fillStyle = '#f08a3a'; ellipse(c, x - w * 0.2, yy - 2, w * 0.7, 5)
+  if (w > 5) { c.fillStyle = '#7a1e10'; ellipse(c, x, yy + 1.5, w * 0.45, 3.6); for (let i = -2; i <= 2; i++) ellipse(c, x + i * w * 0.2, yy - 3 - (i === 0 || Math.abs(i) === 1 ? 1 : 0), 0.9, 2.2) }
 }
+
 function couteau(c, x, y, t) {
   const yy = y + Math.sin(t / 12) * 3
   c.fillStyle = 'rgba(255,255,255,.3)'; cercle(c, x, yy, 18)
@@ -156,11 +176,14 @@ function mangue(c, x, y, t, niv = 2) {
 }
 function régime(c, x, y, t) { const yy = y + Math.sin(t / 15) * 3; for (let i = -1; i <= 1; i++) banane(c, x + i * 9, yy + Math.abs(i) * 2, t); c.fillStyle = '#3a8a2a'; c.fillRect(x - 3, yy - 14, 6, 6) }
 function lettre(c, o, t) {
+  // lettre dans une bulle translucide
   const yy = o.y + Math.sin(t / 12 + o.i) * 4
-  c.fillStyle = 'rgba(255,230,120,.35)'; cercle(c, o.x, yy, 22)
-  c.fillStyle = '#b8801a'; cercle(c, o.x, yy, 15); c.fillStyle = '#ffd24a'; cercle(c, o.x, yy, 12.5)
-  c.fillStyle = '#7a4a10'; c.font = 'bold 16px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(LETTRES[o.i], o.x, yy + 1)
+  c.fillStyle = 'rgba(200,255,240,.22)'; cercle(c, o.x, yy, 20)
+  c.strokeStyle = 'rgba(230,255,250,.85)'; c.lineWidth = 2; c.beginPath(); c.arc(o.x, yy, 16, 0, 6.2832); c.stroke()
+  c.fillStyle = 'rgba(255,255,255,.55)'; ellipse(c, o.x - 6, yy - 8, 4, 2.2, -0.6)
+  c.fillStyle = '#e8b030'; c.font = 'bold 18px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#6a4408'; c.lineWidth = 2.5; c.strokeText(LETTRES[o.i], o.x, yy + 1); c.fillText(LETTRES[o.i], o.x, yy + 1)
 }
+
 function croquis(c, o, t) {
   const yy = o.y + Math.sin(t / 13 + o.i) * 3
   c.save(); c.translate(o.x, yy); c.rotate(Math.sin(t / 30) * 0.12)
@@ -176,7 +199,7 @@ function membre(c, x, y, a1, l1, a2, l2, w, col, bord) {
   c.strokeStyle = bord; c.lineWidth = w + 2.4; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(ex, ey); c.stroke()
   c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(ex, ey); c.stroke()
 }
-const PEAU = '#e0a064', PEAU2 = '#c27f45', BORD = '#4a2810'
+const PEAU = '#eb9a5c', PEAU2 = '#c97a40', BORD = '#4a2410', CHEVEUX = '#7a3a1a'
 
 function héros(c, s, t) {
   if (s.inv > 0 && s.statut === 'jeu' && Math.floor(s.inv / 4) % 2 === 0) return
@@ -208,9 +231,9 @@ function héros(c, s, t) {
   // bras arrière
   membre(c, 0, -14, aB, 8, 0.4, 8, 5.5, PEAU2, BORD)
   // tête
-  c.fillStyle = '#3a2210'; ellipse(c, -4 - Math.min(5, Math.abs(s.vx)), -26, 7, 6, 0.3)
+  c.fillStyle = CHEVEUX; ellipse(c, -4 - Math.min(5, Math.abs(s.vx)), -26, 7, 6, 0.3)
   c.fillStyle = BORD; cercle(c, 1, -25, 8); c.fillStyle = PEAU; cercle(c, 1, -25, 6.6)
-  c.fillStyle = '#3a2210'; c.beginPath(); c.moveTo(-6, -27); c.quadraticCurveTo(0, -36, 8, -28); c.lineTo(7, -25); c.quadraticCurveTo(2, -30, -5, -24); c.closePath(); c.fill()
+  c.fillStyle = CHEVEUX; c.beginPath(); c.moveTo(-6, -27); c.quadraticCurveTo(0, -36, 8, -28); c.lineTo(7, -25); c.quadraticCurveTo(2, -30, -5, -24); c.closePath(); c.fill()
   c.fillStyle = '#fff'; cercle(c, 4, -25, 1.9); c.fillStyle = '#2a1a0a'; cercle(c, 4.6, -25, 1)
   c.strokeStyle = '#8a4a20'; c.lineWidth = 1; c.beginPath(); c.arc(4, -22, 2.3, 0.2, 2.2); c.stroke()
   // bras avant
@@ -238,6 +261,18 @@ function membreBabouin(c, ph, col, cour) {
   c.strokeStyle = col; c.lineWidth = 6; c.lineCap = 'round'
   const a = cour ? Math.sin(ph) * 6 : 0
   c.beginPath(); c.moveTo(-8, -10); c.lineTo(-8 + a, 0); c.moveTo(6, -10); c.lineTo(6 - a, 0); c.moveTo(8, -16); c.lineTo(12 - a, -4); c.moveTo(-10, -18); c.quadraticCurveTo(-24, -20, -22, -34); c.stroke()
+}
+function lémurien(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h, f = e.dir, ph = t * 0.3
+  c.save(); c.translate(x, y); c.scale(f, 1)
+  // queue annelée dressée
+  for (let i = 0; i < 9; i++) { const u = i / 8, qx = -10 - Math.sin(u * 2.4) * 9 - u * 2, qy = -12 - u * 22 + Math.sin(ph + u) * 1.5; c.fillStyle = i % 2 ? '#2a2a30' : '#dcdcdc'; cercle(c, qx, qy, 4.2 - u * 1.2) }
+  const a = Math.sin(ph) * 4
+  c.strokeStyle = '#8a8a92'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(-5, -8); c.lineTo(-5 + a, 0); c.moveTo(6, -8); c.lineTo(6 - a, 0); c.stroke()
+  c.fillStyle = '#9a9aa4'; ellipse(c, 0, -13, 12, 8); c.fillStyle = '#e8e8ec'; ellipse(c, 3, -10, 7, 5)
+  c.fillStyle = '#b4b4bc'; cercle(c, 11, -19, 7); c.fillStyle = '#f2f2f4'; ellipse(c, 14, -17, 4.5, 3.6)
+  c.fillStyle = '#1a1a20'; ellipse(c, 10, -21, 3.2, 2.4, 0.3); c.fillStyle = '#ffd24a'; cercle(c, 10.6, -21, 1.1); cercle(c, 18, -17.5, 1.5)
+  c.restore()
 }
 function serpent(c, e, t) {
   const x = e.x, y = e.y + e.h, f = e.dir
@@ -309,44 +344,67 @@ function panthère(c, b, t) {
 function projectile(c, p) { const [a, b2] = FRUITS[p.niv || 0]; c.fillStyle = a; cercle(c, p.x, p.y, 5 + (p.dmg > 1 ? 1 : 0)); c.fillStyle = b2; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
 
 // ----- interface -----
-function pastille(c, x, y, w, hh, txt, on) {
-  c.fillStyle = on ? '#ffd24a' : 'rgba(0,0,0,.35)'; c.beginPath(); c.roundRect(x, y, w, hh, 5); c.fill()
-  c.fillStyle = on ? '#6a3a08' : 'rgba(255,255,255,.55)'; c.font = 'bold 13px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, x + w / 2, y + hh / 2 + 1)
-}
 function texte(c, t, x, y, taille, col, align = 'left') {
   c.font = `bold ${taille}px ui-rounded, "Trebuchet MS", sans-serif`; c.textAlign = align; c.textBaseline = 'middle'
   c.lineWidth = 3; c.strokeStyle = 'rgba(30,18,6,.85)'; c.lineJoin = 'round'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y)
 }
+function pastilleFruit(c, x, y, niv) {
+  const [a, b2] = FRUITS[Math.max(0, Math.min(3, niv))]
+  c.fillStyle = a; ellipse(c, x, y + 8, 14, 11); ellipse(c, x, y - 4, 10, 9); ellipse(c, x, y - 13, 6, 6)
+  c.fillStyle = b2; ellipse(c, x - 4, y + 4, 5, 4); ellipse(c, x - 3, y - 6, 3.4, 3)
+  c.fillStyle = '#2f8e3a'; ellipse(c, x + 3, y - 19, 8, 3.2, -0.5)
+}
+function pièceEmpreinte(c, x, y) {
+  c.fillStyle = 'rgba(255,230,120,.4)'; ellipse(c, x, y, 17, 20); c.fillStyle = '#b8801a'; ellipse(c, x, y, 14, 17); c.fillStyle = '#f0c040'; ellipse(c, x, y, 11.5, 14.5)
+  c.fillStyle = '#9a6008'; ellipse(c, x, y + 3, 5, 6); for (let i = -2; i <= 1; i++) ellipse(c, x + i * 3 + 1.5, y - 5 - (i === -1 || i === 0 ? 1.5 : 0), 1.5, 3.2)
+}
+function chiffre(c, t, x, y, taille, align = 'left') {
+  c.font = `italic 900 ${taille}px Georgia, serif`; c.textAlign = align; c.textBaseline = 'middle'
+  c.lineWidth = 4; c.strokeStyle = 'rgba(70,30,0,.9)'; c.lineJoin = 'round'; c.strokeText(t, x, y); c.fillStyle = '#ffc830'; c.fillText(t, x, y)
+}
 function hud(c, s, ui) {
-  c.fillStyle = 'rgba(20,40,20,.35)'; c.beginPath(); c.roundRect(6, 6, 118, 22, 8); c.fill()
-  for (let i = 0; i < P.pvMax; i++) { c.globalAlpha = i < s.pv ? 1 : 0.28; banane(c, 20 + i * 21, 17, 0); c.globalAlpha = 1 }
-  mangue(c, 14, 40, 0, s.puissance); texte(c, `×${s.fruits}`, 26, 40, 13, '#fff')
-  if (s.couteau) couteau(c, 104, 40, 0)
-  texte(c, `♥ ${Math.max(0, s.vies)}`, 70, 40, 13, '#ff8a8a')
-  for (let i = 0; i < NB_LETTRES; i++) pastille(c, VUE_L / 2 - 66 + i * 23, 6, 21, 21, LETTRES[i], !!(s.lettres & (1 << i)))
-  texte(c, String(s.score).padStart(6, '0'), VUE_L - 10, 16, 16, '#fff', 'right')
+  // haut gauche : fruit + munitions
+  pastilleFruit(c, 30, 28, s.puissance); chiffre(c, String(s.fruits), 52, 36, 20)
+  if (s.couteau) couteau(c, 100, 32, 0)
+  // haut droite : pièce + total
+  pièceEmpreinte(c, VUE_L - 36, 28); chiffre(c, String(s.pièces % 100), VUE_L - 38, 46, 18, 'center')
+  // lettres (bulles) au centre
+  for (let i = 0; i < NB_LETTRES; i++) { const on = !!(s.lettres & (1 << i)), x = VUE_L / 2 - 66 + i * 23; c.fillStyle = on ? 'rgba(255,200,48,.95)' : 'rgba(10,50,45,.45)'; cercle(c, x + 10, 17, 10); c.strokeStyle = 'rgba(230,255,250,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x + 10, 17, 10, 0, 6.2832); c.stroke(); c.fillStyle = on ? '#6a3a08' : 'rgba(255,255,255,.5)'; c.font = 'bold 12px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(LETTRES[i], x + 10, 18) }
   const nc = s.stats.croquisTot
-  for (let i = 0; i < nc; i++) { c.fillStyle = s.croquis & (1 << i) ? '#f6ecd0' : 'rgba(0,0,0,.35)'; c.fillRect(VUE_L - 22 - i * 18, 30, 12, 15); c.strokeStyle = '#8a6a40'; c.lineWidth = 1; c.strokeRect(VUE_L - 22 - i * 18, 30, 12, 15) }
-  pièce(c, VUE_L - 62, 58, 0); texte(c, `${s.pièces % 100}/100`, VUE_L - 10, 58, 12, '#ffe066', 'right')
+  for (let i = 0; i < nc; i++) { c.fillStyle = s.croquis & (1 << i) ? '#f6ecd0' : 'rgba(0,0,0,.35)'; c.fillRect(VUE_L / 2 - 33 + i * 18, 34, 12, 14); c.strokeStyle = '#8a6a40'; c.lineWidth = 1; c.strokeRect(VUE_L / 2 - 33 + i * 18, 34, 12, 14) }
+  // bas gauche : portrait + barre de vie en liane (vert = santé, rouge = perdue)
+  const by = VUE_H - 18, bx = 66, bw = 250
+  c.fillStyle = '#1b4a26'; cercle(c, 36, VUE_H - 32, 26); c.fillStyle = '#3d8a3a'; cercle(c, 36, VUE_H - 32, 23)
+  c.fillStyle = CHEVEUX; ellipse(c, 33, VUE_H - 34, 16, 18); c.fillStyle = PEAU; ellipse(c, 37, VUE_H - 30, 11, 14)
+  c.fillStyle = CHEVEUX; c.beginPath(); c.moveTo(25, VUE_H - 40); c.quadraticCurveTo(36, VUE_H - 54, 50, VUE_H - 38); c.lineTo(46, VUE_H - 36); c.quadraticCurveTo(36, VUE_H - 44, 28, VUE_H - 34); c.closePath(); c.fill()
+  c.fillStyle = '#fff'; ellipse(c, 41, VUE_H - 32, 2.6, 2); c.fillStyle = '#2a1a0a'; cercle(c, 41.6, VUE_H - 32, 1.1)
+  const frac = Math.max(0, s.pv) / s.pvMax
+  c.lineCap = 'round'
+  c.strokeStyle = '#7a1414'; c.lineWidth = 8; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + bw, by); c.stroke()
+  if (frac > 0) { c.strokeStyle = '#2f9a3a'; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + bw * frac, by); c.stroke() }
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.5
+  for (let x = bx; x < bx + bw - 6; x += 9) { c.beginPath(); c.moveTo(x, by - 3); c.lineTo(x + 6, by + 3); c.stroke() }
+  // bas droite : feuille + vies
+  c.save(); c.translate(VUE_L - 40, VUE_H - 30); c.rotate(-0.4); c.fillStyle = '#2f8a3a'; ellipse(c, 0, 0, 30, 15); c.fillStyle = '#58b850'; ellipse(c, -4, -3, 22, 8); c.restore()
+  chiffre(c, String(Math.max(0, s.vies)), VUE_L - 38, VUE_H - 30, 22, 'center')
   if (s.conseil) {
     const m = `Terk : ${s.conseil.txt}`, w = Math.min(VUE_L - 40, 20 + m.length * 5.4)
-    c.fillStyle = 'rgba(255,248,220,.95)'; c.beginPath(); c.roundRect((VUE_L - w) / 2, VUE_H - 74, w, 24, 10); c.fill(); c.strokeStyle = '#8a5a20'; c.lineWidth = 2; c.stroke()
-    c.fillStyle = '#3a2410'; c.font = 'bold 11px ui-rounded, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m, VUE_L / 2, VUE_H - 62)
+    c.fillStyle = 'rgba(255,248,220,.95)'; c.beginPath(); c.roundRect((VUE_L - w) / 2, VUE_H - 84, w, 24, 10); c.fill(); c.strokeStyle = '#8a5a20'; c.lineWidth = 2; c.stroke()
+    c.fillStyle = '#3a2410'; c.font = 'bold 11px ui-rounded, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m, VUE_L / 2, VUE_H - 72)
   }
   if (s.boss && s.boss.vivant && s.arène && s.x > s.arène.x - 200) {
-    const w = 220, x = (VUE_L - w) / 2, y = VUE_H - 24
+    const w = 220, x = (VUE_L - w) / 2, y = 56
     c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.roundRect(x - 3, y - 3, w + 6, 16, 7); c.fill()
     c.fillStyle = '#e8453a'; c.beginPath(); c.roundRect(x, y, w * Math.max(0, s.boss.pv) / 8, 10, 5); c.fill()
-    texte(c, 'PANTHÈRE', VUE_L / 2, y - 10, 11, '#fff', 'center')
+    texte(c, 'PANTHÈRE', VUE_L / 2, y + 22, 11, '#fff', 'center')
   }
-  if (ui.aide) { texte(c, ui.aide, VUE_L / 2, VUE_H - 12, 11, '#fff', 'center') }
-  if (ui.avert) { c.fillStyle = 'rgba(255,210,74,.92)'; c.fillRect(0, 62, VUE_L, 20); c.fillStyle = '#4a2a00'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ui.avert, VUE_L / 2, 73) }
+  if (ui.aide) texte(c, ui.aide, VUE_L / 2, VUE_H - 40, 11, '#fff', 'center')
+  if (ui.avert) { c.fillStyle = 'rgba(255,210,74,.92)'; c.fillRect(0, 70, VUE_L, 20); c.fillStyle = '#4a2a00'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ui.avert, VUE_L / 2, 81) }
 }
 
-// ----- scène complète -----
 export function dessiner(c, s, cam, ui, fx) {
   const T = THÈMES[NIVEAUX[s.niv].thème], t = s.t
-  fond(c, s, cam)
+  fond(c, s, cam, t)
   c.save()
   const ox = Math.round(cam.x), oy = Math.round(cam.y)
   c.translate(-ox, -oy)
@@ -369,7 +427,7 @@ export function dessiner(c, s, cam, ui, fx) {
   for (const e of s.ennemis) {
     if (!vis(e.x - 40, e.w + 80)) continue
     if (!e.vivant) { c.globalAlpha = 1 - e.mortT / 40; c.save(); c.translate(0, -e.mortT * 0.8) }
-    if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else panthère(c, e, t)
+    if (e.type === 'lémurien') lémurien(c, e, t); else if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else panthère(c, e, t)
     if (!e.vivant) { c.restore(); c.globalAlpha = 1 }
   }
   for (const p of s.proj) projectile(c, p)
