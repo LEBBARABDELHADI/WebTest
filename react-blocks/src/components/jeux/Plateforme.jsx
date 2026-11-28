@@ -11,7 +11,7 @@ import * as audio from '../../lib/jeux/audio'
 const INTRO = 100
 const PAS = 1000 / 60
 const SFX = { saut: 'saut', pièce: 'piece', bloc: 'bloc', coup: 'coup', brique: 'brique', écrase: 'ecrase', rapetisse: 'degat', mort: 'mort', agrandir: 'agrandir', bonus: 'piece', point: 'point', vie: 'vie', secret: 'secret', atterrit: 'atterrit', victoire_mat: 'victoire_mat' }
-const AIDES = { clavier: 'FLECHES : BOUGER   ESPACE : SAUTER   MAJ : COURIR', tactile: 'CROIX : BOUGER   A : SAUTER   B : COURIR', manette: 'STICK : BOUGER   A : SAUTER   X : COURIR' }
+const AIDES = { clavier: 'FLECHES:BOUGER ESPACE:SAUTER MAJ:COURIR', tactile: 'CROIX:BOUGER A:SAUTER B:COURIR', manette: 'STICK:BOUGER A:SAUTER X:COURIR' }
 const GB = { fond: '#0f380f', moyen: '#306230', clair: '#8bac0f', pâle: '#9bbc0f' }
 
 const pref = (k, déf) => { try { const v = localStorage.getItem(k); return v === null ? déf : v } catch { return déf } }
@@ -73,7 +73,7 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
       pause: () => pauseFnRef.current(!pauseRef.current),
       plein: () => basculerRef.current(),
       muet: () => { const v = !audio.estMuet(); audio.régler(v); setVol(x => ({ ...x, muet: v })) },
-      geste: () => { audio.activer(); essayerPleinÉcran(); if (J.intro > 0 && J.intro < INTRO - 20) J.intro = 0 },
+      geste: () => { audio.activer(); essayerPleinÉcran(); if (J.intro > 0 && J.intro <= INTRO - 15) J.intro = 0 },
       caché: () => pauseFnRef.current(true),
       bloqué: () => pauseRef.current || !!finRef.current,
       manette: (ok, id) => { setManette(ok ? id : null); montrer(ok ? 'Manette connectée' : 'Manette déconnectée — jeu en pause'); if (!ok) pauseFnRef.current(true) },
@@ -104,9 +104,14 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
     const changerPlein = () => { if (!document.fullscreenElement && réel.current) { réel.current = false; setPlein(false); try { localStorage.setItem('react-blocs-jeux-grand', '0') } catch { /* ignore */ } } ajuster() }
     document.addEventListener('fullscreenchange', changerPlein)
 
+    const déverrouiller = () => { audio.activer(); if (audio.actif()) for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.removeEventListener(t, déverrouiller, true) }
+    for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(t, déverrouiller, true)
+    const sondeSon = setInterval(() => { J.sonOk = audio.actif() }, 300)
+
     const pasLogique = () => {
       const s = J.s
-      if (J.intro > 0) { J.intro--; if (J.intro > 0) return }
+      if (J.intro > 20) { J.intro--; return }          // l'introduction attend un geste : il déverrouille aussi le son du navigateur
+      if (J.intro > 0) return
       if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; audio.musique(true, niveau) }
       const e = entrées.lire()
       if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
@@ -144,12 +149,13 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
       }
       const s = J.s
       const aide = niveau === 0 && s.statut === 'jeu' && s.temps < 420 && J.intro === 0 ? AIDES[J.appareil || 'clavier'] : null
-      const ui = { intro: J.intro, aide, iris: J.iris ? { r: J.iris.r, cx: J.iris.cx ?? Math.round(s.x + 5 - J.cam.x), cy: J.iris.cy ?? Math.round(s.y - J.cam.y) } : null }
+      const avert = J.intro === 0 && s.statut === 'jeu' && !audio.estMuet() && !J.sonOk ? 'SON INACTIF : TOUCHE L\'ECRAN' : (J.intro === 0 && s.temps < 240 && audio.estMuet() ? 'SON COUPE : TOUCHE M' : null)
+      const ui = { intro: J.intro, aide, avert, iris: J.iris ? { r: J.iris.r, cx: J.iris.cx ?? Math.round(s.x + 5 - J.cam.x), cy: J.iris.cy ?? Math.round(s.y - J.cam.y) } : null }
       J.rendu.dessiner(g, s, J.cam, J.fx, now, ui)
     }
     J.id = requestAnimationFrame(boucle)
     return () => {
-      cancelAnimationFrame(J.id); obs.disconnect(); window.removeEventListener('resize', ajuster); entrées.détacher(); audio.musique(false)
+      cancelAnimationFrame(J.id); clearInterval(sondeSon); for (const t of ['pointerup', 'touchend', 'click', 'keydown']) window.removeEventListener(t, déverrouiller, true); obs.disconnect(); window.removeEventListener('resize', ajuster); entrées.détacher(); audio.musique(false)
       orient?.removeEventListener?.('change', surOrient); document.removeEventListener('fullscreenchange', changerPlein)
       jeu.current = null; if (import.meta.env.DEV) delete window.__jeu
     }
@@ -191,7 +197,7 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
   const ligneCritère = (ok, txt) => <div style={{ display: 'flex', gap: 8, justifyContent: 'center', opacity: ok ? 1 : .75 }}><span aria-hidden="true">{ok ? '★' : '☆'}</span><span>{txt}</span><span className="sr-only" style={{ position: 'absolute', left: -9999 }}>{ok ? 'obtenue' : 'manquante'}</span></div>
 
   return (
-    <div ref={conteneur} onPointerDown={() => { audio.activer(); essayerPleinÉcran() }} style={plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', overscrollBehavior: 'none', touchAction: 'none' } : {}}>
+    <div ref={conteneur} onPointerDown={() => { audio.activer(); essayerPleinÉcran(); if (jeu.current && jeu.current.intro > 0 && jeu.current.intro <= INTRO - 15) jeu.current.intro = 0 }} style={plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', overscrollBehavior: 'none', touchAction: 'none' } : {}}>
       <div ref={zone} style={{ position: 'relative', width: plein ? '100vw' : '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', height: plein ? '100dvh' : 'auto' }}>
         <div style={{ position: 'relative', lineHeight: 0, border: plein ? 'none' : `3px solid ${GB.moyen}`, background: '#000' }}>
           <canvas ref={cv} width={VUE_L} height={VUE_H} onDoubleClick={basculerPlein} role="img" aria-label={`Super Plombier, niveau ${niveau + 1} : ${NIVEAUX[niveau].nom}`} style={{ imageRendering: 'pixelated', display: 'block' }} />

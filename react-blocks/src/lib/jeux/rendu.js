@@ -105,6 +105,7 @@ export function créerRendu(niveau) {
 
   // dessine toute la scène ; `ui` : { intro, iris:{r,cx,cy}, étatPause }
   R.dessiner = (g, s, cam, fx, t, ui) => {
+    const tNow = t
     g.imageSmoothingEnabled = false
     g.save()
     const sx = fx.secousse > 0 ? Math.round((Math.random() - 0.5) * fx.secousse) : 0, sy = fx.secousse > 0 ? Math.round((Math.random() - 0.5) * fx.secousse) : 0
@@ -151,8 +152,9 @@ export function créerRendu(niveau) {
     if (fx.flash > 0) { g.globalAlpha = fx.flash / 14; g.fillStyle = '#fff'; g.fillRect(0, 0, VUE_L, VUE_H); g.globalAlpha = 1 }
     R.hud(g, s, t)
     if (ui.aide) dessinerTexte(g, ui.aide, VUE_L / 2, 128, O_CENTRE)
+    if (ui.avert && ((t / 500) | 0) % 4 !== 3) dessinerTexte(g, ui.avert, VUE_L / 2, 16, O_JAUNE)
     if (ui.iris) R.iris(g, ui.iris.r, ui.iris.cx, ui.iris.cy)
-    if (ui.intro > 0) R.intro(g, s, ui.intro)
+    if (ui.intro > 0) R.intro(g, s, ui.intro, tNow)
     if (s.statut === 'attente') R.attente(g, s)
   }
 
@@ -165,13 +167,13 @@ export function créerRendu(niveau) {
     dessin(g, 'icone_horloge', 0, 140, y); dessinerTexte(g, String(Math.floor(s.temps / 60)).padStart(3, '0'), 150, y + 1, O_BLANC)
     dessinerTexte(g, String(s.score).padStart(6, '0'), VUE_L - 46, y + 1, O_DROITE)
   }
-  R.intro = (g, s, k) => {
+  R.intro = (g, s, k, t = 0) => {
     const a = Math.min(1, k / 20)
     g.globalAlpha = a; g.fillStyle = atlas.coul.iris; g.fillRect(0, 0, VUE_L, VUE_H)
     dessinerTexte(g, 'NIVEAU ' + (s.niveau + 1), VUE_L / 2, 40, O_CENTRE)
     dessinerTexte(g, NIVEAUX[s.niveau].nom.toUpperCase(), VUE_L / 2, 58, O_GRAND)
     dessinerTexte(g, '★ TERMINE   ★ 80% DES PIECES   ★ SANS PERTE', VUE_L / 2, 92, O_CENTRE)
-    dessinerTexte(g, 'APPUIE SUR UNE TOUCHE', VUE_L / 2, 112, O_CENTRE)
+    if (((t / 450) | 0) % 2 === 0 || k > 20) dessinerTexte(g, 'APPUIE OU TOUCHE POUR JOUER', VUE_L / 2, 112, O_CENTRE)
     g.globalAlpha = 1
   }
   R.attente = (g, s) => {

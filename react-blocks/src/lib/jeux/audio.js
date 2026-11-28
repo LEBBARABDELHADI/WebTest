@@ -275,9 +275,13 @@ export function activer() {
       chargerPerso()
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    // iOS/Safari : le son ne sort que si le contexte est « déverrouillé » par un geste ; on joue un échantillon muet et on demande la catégorie « lecture » (ignore le commutateur silence).
+    if (!déverrouillé) { déverrouillé = true; try { navigator.audioSession.type = 'playback' } catch { /* non supporté */ } try { const t = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = t; src.connect(ctx.destination); src.start(0) } catch { /* ignore */ } }
     if (souhait && !lecteur && !suspendu) musique(souhait.marche, souhait.niveau)
   } catch { ctx = null; G = null }
 }
+let déverrouillé = false
+export const actif = () => !!(ctx && ctx.state === 'running')
 
 async function chargerPerso() {
   if (tentéPerso || !ctx) return
