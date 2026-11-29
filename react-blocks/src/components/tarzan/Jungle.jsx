@@ -11,14 +11,15 @@ import * as son from '../../lib/tarzan/son'
 const PAS = 1000 / 60
 const COUL = { fond: '#16361f', bord: '#ffd24a', texte: '#fff6d8', vert: '#3fae4a' }
 const AIDES = { clavier: '← → : COURIR   ESPACE : SAUTER   X : LANCER UN FRUIT   ↓ : PLONGEON', tactile: 'CROIX : COURIR   A : SAUTER   B : LANCER   ↓ : PLONGEON', manette: 'STICK : COURIR   A : SAUTER   X : LANCER   BAS : PLONGEON' }
-const SONS = ['noix', 'coup_feu', 'saut', 'atterrit', 'pièce', 'banane', 'couteau', 'couteau_coup', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
+const SONS = ['noix', 'coup_feu', 'saut', 'atterrit', 'pièce', 'banane', 'couteau', 'couteau_coup', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition', 'plouf', 'croc', 'libère', 'trompe', 'parle', 'tyro']
+const MÉLODIE = { marais: 3, captifs: 4 }   // mélodies propres aux niveaux du marais et de la nuit (les autres alternent entre les trois premières)
 const pref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } }
 
 function BoutonCoin({ lib, ico, onClick }) {
   return <button type="button" onClick={onClick} aria-label={lib} title={lib} style={{ width: 'max(30px, calc(var(--k, 1px) * 36))', height: 'max(28px, calc(var(--k, 1px) * 32))', padding: 0, border: `2px solid ${COUL.bord}`, borderRadius: 10, background: 'rgba(22,54,31,.72)', color: COUL.bord, fontSize: 'max(13px, calc(var(--k, 1px) * 15))', fontWeight: 800, cursor: 'pointer' }}>{ico}</button>
 }
 
-export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meilleur, onFin, onSuivant, onMenu }) {
+export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'normal', aSuivant, meilleur, onFin, onSuivant, onMenu }) {
   const zone = useRef(null), cv = useRef(null), cv3 = useRef(null), jeu = useRef(null)
   const [mode3d, setMode3d] = useState(() => pref('react-blocs-tarzan-3d', '1') === '1')
   const [fin, setFin] = useState(null), [pause, setPause] = useState(false), [prêt, setPrêt] = useState(false)
@@ -28,6 +29,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
   const [vol, setVol] = useState(() => ({ musique: son.volume('musique'), effets: son.volume('effets'), muet: son.estMuet() }))
   const [toast, setToast] = useState(''), [appareil, setAppareil] = useState('clavier')
   const pleinRef = useRef(plein), pauseRef = useRef(false), finRef = useRef(null), prêtRef = useRef(false), réel = useRef(false)
+  const apparenceRef = useRef(apparence)
   const surFin = useRef(onFin), basculerRef = useRef(() => {}), pauseFnRef = useRef(() => {}), démarrerRef = useRef(() => {})
 
   const montrer = t => { setToast(t); clearTimeout(montrer.id); montrer.id = setTimeout(() => setToast(''), 2600) }
@@ -46,6 +48,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     pauseRef.current = v; setPause(v); jeu.current?.entrées.vider()
     if (v) { son.suspendre(); son.sfx('pause') } else { son.reprendre() }
   }
+  useEffect(() => { apparenceRef.current = apparence; jeu.current?.r3?.régler({ apparence }) })
   useEffect(() => { surFin.current = onFin; pleinRef.current = plein; basculerRef.current = basculerPlein; pauseFnRef.current = définirPause })
 
   const recommencer = () => {
@@ -110,6 +113,9 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
           case 'touché': navigator.vibrate?.(40); J.fx.émettre(px, py - 24, 8, { dispersion: 6.28, vitesse: 2.5, c: '#ff6a4a', vie: 24 }); break
           case 'ennemi': for (const c of ['#9ad0ff', '#f0a0e8', '#a8f0c0']) J.fx.émettre(px + s.face * 30, py - 20, 3, { dispersion: 6.28, vitesse: 1.4, c, vie: 40, r: 10, g: -0.025 }); J.fx.émettre(px, py, 4, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
           case 'écrase': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
+          case 'plouf': J.fx.émettre(px, s.eau ?? py, 14, { angle: -Math.PI / 2, dispersion: 1.2, vitesse: 3.4, c: '#d8fff6', vie: 40, g: 0.16, r: 4 }); navigator.vibrate?.(30); break
+          case 'libère': J.fx.émettre(px + s.face * 30, py - 24, 16, { dispersion: 6.28, vitesse: 3, c: '#ffe08a', vie: 40, g: 0.02, r: 4 }); navigator.vibrate?.([30, 30, 60]); break
+          case 'trompe': J.fx.émettre(px, py, 14, { angle: -Math.PI / 2, dispersion: 1.4, vitesse: 3.2, c: '#cfe4ff', vie: 34, g: 0.05, r: 5 }); break
           case 'mort': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([40, 30, 40]); break
           case 'réapparition': recaler(J.cam, s); J.musiqueOn = false; break
           case 'victoire': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([30, 40, 60]); break
@@ -124,7 +130,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     const logique = () => {
       const s = J.s
       if (!prêtRef.current) return
-      if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, niveau, { eau: !!NIVEAUX[niveau].nage }) }
+      if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, MÉLODIE[NIVEAUX[niveau].id] ?? niveau, { eau: !!NIVEAUX[niveau].nage }) }
       const e = entrées.lire()
       if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
       const avantL = s.lettres
@@ -132,7 +138,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       if (s.lettres !== avantL) { const nouv = s.lettres & ~avantL; J.lettreFx = { i: Math.log2(nouv & -nouv), t0: s.t } }
       J.fx.maj(); majCaméra(J.cam, s)
       if ((s.statut === 'gagné' || s.statut === 'perdu') && !finRef.current) {
-        const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, pièces: s.pièces, diff, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau }
+        const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, pièces: s.pièces, diff, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau, niveauId: NIVEAUX[niveau].id }
         finRef.current = bilan
         setTimeout(() => { setFin(bilan); surFin.current?.(bilan) }, s.statut === 'gagné' ? 900 : 700)
       }
@@ -173,7 +179,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     const J = jeu.current; if (!J || !mode3d) return
     const r = créerRendu3D(cv3.current)
     if (!r) { setMode3d(false); montrer('WebGL indisponible : affichage 2D'); return }
-    J.r3 = r; if (J.taille3d) r.taille(...J.taille3d); else J.ajuster?.()
+    J.r3 = r; r.régler({ apparence: apparenceRef.current }); if (J.taille3d) r.taille(...J.taille3d); else J.ajuster?.()
     return () => { J.r3 = null; r.détruire() }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode3d, niveau])
@@ -268,6 +274,8 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
                   {ligne(fin.critères.terminé, 'Terminer le niveau')}
                   {ligne(fin.critères.lettres, `Trouver les lettres T-A-R-Z-A-N (${fin.nbLettres}/6)`)}
                   {ligne(fin.critères.croquis, `Retrouver les 4 morceaux du croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})${fin.croquisTot === 4 ? ' : débloque le niveau bonus' : ''}`)}
+                  {ligne(fin.critères.secrets, 'Ouvrir tous les trous cachés (plongeon)')}
+                  {ligne(fin.critères.pièces, 'Ramasser 90 % des pièces')}
                 </div>
               ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>

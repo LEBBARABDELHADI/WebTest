@@ -22,6 +22,7 @@ const TYPES = {
   rhino: { w: 64, h: 40, pv: 6, v: 0.8, points: 500 },
   chasseur: { w: 24, h: 46, pv: 4, v: 1.0, points: 400 },
   clayton: { w: 28, h: 50, pv: 14, v: 1.2, points: 5000 },
+  alligator: { w: 76, h: 24, pv: 3, v: 1.0, points: 350 },
 }
 const sg = v => (v > 0 ? 1 : v < 0 ? -1 : 0)
 const sec = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -39,23 +40,27 @@ export function nouvelÉtat(i, opt = {}) {
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
     pentes: n.pentes.map(([x0, y0, x1, y1, ch = 0]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext, chaîne: ch } }),
     cachettes: (n.cachettes || []).map(([x, y, contenu]) => ({ x, y, contenu, ouverte: false })),
+    eau: n.eau ?? null, tyroliennes: (n.tyroliennes || []).map(([x0, y0, x1, y1]) => ({ x0, y0, x1, y1, L: Math.hypot(x1 - x0, y1 - y0) })), tyro: -1, tyroCd: 0, tyroV: 0, tyroU: 0,
+    mobiles: (n.mobiles || []).map(([x0, y0, x1, y1, w, période, phase = 0, type = 'tronc']) => ({ x0, y0, x1, y1, w, période, phase, type, x: x0, y: y0, dx: 0, dy: 0, trompe: 0 })), surMobile: -1,
+    cages: (n.cages || []).map(([x, yPieds, qui]) => ({ x, y: yPieds - 46, w: 40, h: 46, qui, pv: 3, vivant: true, inv: 0, libéré: -999 })), libérés: 0,
+    figurants: (n.figurants || []).map(([type, x, y, face = 1, txt = '', rayon = 170]) => ({ type, x, y, face, txt, rayon, dit: false })),
     nage: !!n.nage, lances: 0, projE: [], grimpe: -1, grimpeCd: 0, grimpes: (n.grimpes || []).map(([x, y0, y1]) => ({ x, y0, y1 })), corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
     horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
-    ressorts: n.ressorts.map(([x, y]) => ({ x, y, w: 36, h: 14, t: 0 })),
+    ressorts: n.ressorts.map(([x, y, v]) => ({ x, y, w: 36, h: 14, t: 0, v })),
     caisses: n.caisses.map(([x, y, c]) => ({ x, y, w: 32, h: 32, contenu: c, vivant: true })),
     points: n.points.map(([x, y]) => ({ x, y, actif: false })),
-    objets: n.objets.map(([t, x, y, i2]) => ({ t, x, y, i: i2 ?? 0, pris: false })),
+    objets: n.objets.map(([t, x, y, i2]) => ({ t, x, y, i: i2 ?? 0, pris: false, init: true })), bananesInit: 0,
     ennemis: n.ennemis.map(([type, x, y, x0, x1]) => créerEnnemi(type, x, y, x0, x1)),
     proj: [], portes: [], boss: null, durs: [], arrivée: { ...n.arrivée }, arène: n.arène || null,
-    stats: { lettresTot: NB_LETTRES, croquisTot: 4, bananesTot: n.objets.filter(o => o[0] === 'b').length },
+    stats: { lettresTot: NB_LETTRES, croquisTot: 4, bananesTot: n.objets.filter(o => o[0] === 'b').length, captifsTot: (n.cages || []).length, cachettesTot: (n.cachettes || []).length },
   }
   if (n.boss) { const b = créerEnnemi(n.boss.type || 'panthère', n.boss.x, n.boss.y, n.boss.x0, n.boss.x1); b.boss = true; s.ennemis.push(b); s.boss = b }
   reconstruire(s)
   return s
 }
 
-function créerEnnemi(type, x, yPieds, x0, x1) {
+export function créerEnnemi(type, x, yPieds, x0, x1) {
   const d = TYPES[type]
   return { pvMax: d.pv, cd: 0, type, x: x - d.w / 2, y: yPieds - d.h, w: d.w, h: d.h, y0: yPieds - d.h, x0, x1, vx: 0, dir: -1, pv: d.pv, vivant: true, mortT: 0, étourdi: 0, t: Math.floor(x) % 60, état: 'rôde', ét: 0, vy: 0, inv: 0 }
 }
@@ -65,13 +70,14 @@ function reconstruire(s) {
   for (const r of s.solides) s.durs.push(r)
   for (const c of s.caisses) if (c.vivant) s.durs.push(c)
   for (const p of s.portes) s.durs.push(p)
+  for (const c of s.cages) if (c.vivant) s.durs.push(c)
 }
 
 const surface = (p, fx) => p.y0 + (p.y1 - p.y0) * (Math.max(p.x0, Math.min(p.x1, fx)) - p.x0) / (p.x1 - p.x0)
 
 function mourir(s) {
   if (s.statut !== 'jeu') return
-  s.statut = 'mort'; s.mortT = 0; s.vy = -9; s.vx = 0; s.liane = -1; s.état = 'air'; s.pente = null; s.slam = false
+  s.statut = 'mort'; s.mortT = 0; s.vy = -9; s.vx = 0; s.liane = -1; s.tyro = -1; s.corde = -1; s.grimpe = -1; s.surMobile = -1; s.état = 'air'; s.pente = null; s.slam = false
   s.vies--; s.morts++; s.ev.push('mort')
 }
 
@@ -79,6 +85,7 @@ function blesser(s, depuis) {
   if (s.inv > 0 || s.statut !== 'jeu') return
   s.pv--; s.inv = P.inv; s.ev.push('touché')
   if (s.liane >= 0) { s.liane = -1; s.lianeCd = P.lianeCd; s.état = 'air' }
+  if (s.tyro >= 0) { s.tyro = -1; s.tyroCd = 24; s.état = 'air' }
   s.pente = null; s.slam = false
   const dir = s.x + P.w / 2 < depuis ? -1 : 1
   s.vx = dir * 4.5; s.vy = -6; s.sol = false; s.état = 'air'
@@ -88,7 +95,7 @@ function blesser(s, depuis) {
 function ramasser(s, o) {
   o.pris = true
   switch (o.t) {
-    case 'b': s.pièces++; s.bananes++; s.score += 10; s.ev.push('pièce'); if (s.pièces % 100 === 0) { s.vies++; s.ev.push('vie') } break
+    case 'b': s.pièces++; s.bananes++; if (o.init) s.bananesInit++; s.score += 10; s.ev.push('pièce'); if (s.pièces % 100 === 0) { s.vies++; s.ev.push('vie') } break
     case 'f': s.fruits = Math.min(20, s.fruits + 3); s.puissance = Math.max(s.puissance, o.i || 0); s.score += 5; s.ev.push('fruit'); break
     case 'k': s.couteau = true; s.score += 100; s.ev.push('couteau'); break
     case 'j': s.lances = Math.min(9, s.lances + 4); s.score += 100; s.ev.push('couteau'); break
@@ -136,6 +143,10 @@ function déplacerY(s, dy) {
   if (dy >= 0 && s.dropT <= 0) {
     for (const b of s.branches) {
       if (s.x + P.w > b.x + 3 && s.x < b.x + b.w - 3 && avant <= b.y + 1 && s.y + s.h >= b.y) { s.y = b.y - s.h; s.sol = true }
+    }
+    for (let k = 0; k < s.mobiles.length; k++) {
+      const m = s.mobiles[k]   // la plate-forme a déjà bougé ce tour-ci : on tolère qu'elle ait traversé les pieds en montant
+      if (s.x + P.w > m.x + 3 && s.x < m.x + m.w - 3 && avant <= m.y + 1 + Math.max(0, -m.dy) && s.y + s.h >= m.y) { s.y = m.y - s.h; s.sol = true; s.surMobile = k }
     }
   }
   if (s.sol && dy > 0) s.vy = 0
@@ -191,10 +202,14 @@ export function pas(s, e) {
   if (s.cordeCd > 0) s.cordeCd--
   if (s.grimpeCd > 0) s.grimpeCd--
   if (s.dropT > 0) s.dropT--
+  if (s.tyroCd > 0) s.tyroCd--
+  if (s.conseil && s.t - s.conseil.t0 > 330) s.conseil = null
+  majMobiles(s)
   const dir = (e.droite ? 1 : 0) - (e.gauche ? 1 : 0)
   if (dir) s.face = dir
 
   if (s.liane >= 0) joueurLiane(s, e, dir, sautP)
+  else if (s.tyro >= 0) joueurTyro(s, e, dir, sautP)
   else if (s.corde >= 0) joueurCorde(s, e, dir, sautP)
   else if (s.grimpe >= 0) joueurGrimpe(s, e, dir, sautP)
   else if (s.nage) joueurNage(s, e, dir)
@@ -218,8 +233,10 @@ export function pas(s, e) {
     }
   }
   conseils(s)
+  figurantsMaj(s)
   hordeMaj(s)
   if (s.y > s.hauteur + 80) { mourir(s); s.ev.push('chute') }
+  if (s.eau !== null && s.statut === 'jeu' && s.y + s.h > s.eau + 6) { s.ev.push('plouf'); mourir(s) }
   majPointsEtRessorts(s)
   majObjets(s); majEnnemis(s); majProj(s); majProjE(s)
   but(s)
@@ -248,6 +265,7 @@ const CONSEILS = {
   couteau: 'Avec le couteau, appuie sur X tout près d’un ennemi pour le trancher.',
   porte: "La panthère charge ! Esquive-la en sautant et vise-la avec tes fruits.",
   point: 'Bien joué ! Si tu tombes, tu repartiras de ce totem.',
+  tyro: 'Tu glisses de plus en plus vite ! ← → freine ou accélère, Espace te lâche avec de l\'élan.',
 }
 function hordeMaj(s) {
   const H = s.horde; if (!H || s.statut !== 'jeu') return
@@ -256,7 +274,6 @@ function hordeMaj(s) {
 }
 function conseils(s) {
   if (s.diff >= 2) return
-  if (s.conseil && s.t - s.conseil.t0 > 330) s.conseil = null
   if (s.nage && !s.vus.nage && s.t > 40) { s.vus.nage = true; s.conseil = { txt: 'Nage avec ← → · Espace pour monter, ↓ pour descendre. Évite les crocodiles !', t0: s.t } }
   if (s.horde && !s.vus.course && s.t > 40) { s.vus.course = true; s.conseil = { txt: 'Le troupeau arrive ! Cours sans t\'arrêter et saute les obstacles !', t0: s.t } }
   for (const ev of s.ev) {
@@ -327,14 +344,26 @@ function joueurSol(s, e, dir, sautP) {
         s.état = 'liane'; s.vx = s.vy = 0; s.ev.push('liane'); break
       }
     }
-    if (s.liane < 0 && s.grimpeCd === 0) {
+    if (s.liane < 0 && s.tyroCd === 0) {
+      const hx = s.x + P.w / 2, hy = s.y + 4
+      for (let k = 0; k < s.tyroliennes.length; k++) {
+        const z = s.tyroliennes[k], xa = Math.min(z.x0, z.x1), xb = Math.max(z.x0, z.x1)
+        if (hx < xa || hx > xb) continue
+        const ly = z.y0 + (z.y1 - z.y0) * (hx - z.x0) / (z.x1 - z.x0)
+        if (Math.abs(hy - ly) < 17 && s.vy > -4) {
+          s.tyro = k; s.tyroU = Math.hypot(hx - z.x0, ly - z.y0); s.tyroV = Math.max(2.6, Math.abs(s.vx) * 0.8)
+          s.vx = s.vy = 0; s.état = 'tyro'; s.ev.push('tyro'); break
+        }
+      }
+    }
+    if (s.liane < 0 && s.tyro < 0 && s.grimpeCd === 0) {
       const fx = s.x + P.w / 2
       for (let k = 0; k < s.grimpes.length; k++) {
         const g = s.grimpes[k]
         if (Math.abs(fx - g.x) < 16 && s.y + s.h > g.y0 + 12 && s.y < g.y1 - 10) { s.grimpe = k; s.x = g.x - P.w / 2; s.vx = s.vy = 0; s.état = 'grimpe'; s.ev.push('liane'); break }
       }
     }
-    if (s.liane < 0 && s.cordeCd === 0) {
+    if (s.liane < 0 && s.tyro < 0 && s.cordeCd === 0) {
       const hx = s.x + P.w / 2, hy = s.y + 4
       for (let k = 0; k < s.cordes.length; k++) {
         const c = s.cordes[k]
@@ -342,6 +371,54 @@ function joueurSol(s, e, dir, sautP) {
       }
     }
   }
+}
+
+// plates-formes mobiles (troncs, radeaux, Tantor) : va-et-vient sinusoïdal ; le héros posé dessus suit le mouvement
+function majMobiles(s) {
+  for (const m of s.mobiles) {
+    const px = m.x, py = m.y, u = 0.5 - 0.5 * Math.cos(((s.t + m.phase * m.période) / m.période) * 2 * Math.PI)
+    m.x = m.x0 + (m.x1 - m.x0) * u; m.y = m.y0 + (m.y1 - m.y0) * u; m.dx = m.x - px; m.dy = m.y - py
+    if (m.trompe > 0) m.trompe--
+  }
+  if (s.surMobile < 0) return
+  const m = s.mobiles[s.surMobile]
+  const dessus = s.statut === 'jeu' && s.sol && s.liane < 0 && s.corde < 0 && s.grimpe < 0 && s.tyro < 0 && s.x + P.w > m.x - m.dx + 3 && s.x < m.x - m.dx + m.w - 3 && Math.abs(s.y + s.h - (m.y - m.dy)) < 4
+  if (dessus) { déplacerX(s, m.dx); s.y = m.y - s.h; s.sol = true } else s.surMobile = -1
+}
+
+// tyrolienne : câble incliné, on glisse du haut vers le bas de plus en plus vite ; ←/→ pour freiner ou accélérer, saut pour lâcher
+function joueurTyro(s, e, dir, sautP) {
+  const z = s.tyroliennes[s.tyro], ux = (z.x1 - z.x0) / z.L, uy = (z.y1 - z.y0) / z.L
+  s.tyroV = Math.min(9, s.tyroV + 0.3 * Math.max(0.05, uy) + (dir === (ux > 0 ? 1 : -1) ? 0.04 : dir ? -0.07 : 0))
+  s.tyroV = Math.max(1.4, s.tyroV * 0.9985)
+  s.tyroU += s.tyroV
+  const fin = s.tyroU >= z.L, u = Math.min(s.tyroU, z.L)
+  s.x = z.x0 + ux * u - P.w / 2; s.y = z.y0 + uy * u - 6
+  s.vx = ux * s.tyroV; s.vy = uy * s.tyroV; s.face = ux >= 0 ? 1 : -1; s.état = 'tyro'; s.sol = false
+  if (sautP || e.bas || fin) {
+    s.vx = ux * s.tyroV; s.vy = uy * s.tyroV - (sautP ? 5.5 : 0)
+    s.tyro = -1; s.tyroCd = 14; s.état = 'air'; s.ev.push(sautP ? 'saut' : 'lâche')
+    s.vy = Math.max(-P.vmax, Math.min(P.vmax, s.vy))
+  }
+}
+
+// personnages du film : ils parlent quand le héros s'approche (les conseils de Terk disparaissent en difficile)
+export const NOMS = { kala: 'Kala', terk: 'Terk', tantor: 'Tantor', jane: 'Jane', porter: 'Professeur Porter', clayton: 'Clayton' }
+function figurantsMaj(s) {
+  if (s.statut !== 'jeu') return
+  const px = s.x + P.w / 2
+  for (const f of s.figurants) {
+    if (f.dit || !f.txt || Math.abs(px - f.x) > f.rayon) continue
+    if (f.type === 'terk' && s.diff >= 2) continue
+    f.dit = true; s.conseil = { txt: f.txt, t0: s.t, qui: NOMS[f.type] || '' }; s.ev.push('parle')
+  }
+}
+
+// cages de captifs : un plongeon, trois fruits ou une lance les brisent ; la sortie reste fermée tant qu'il en reste
+function frapperCage(s, c, dégât = 1) {
+  if (!c.vivant || c.inv > 0) return
+  c.pv -= dégât; c.inv = 8; s.ev.push('caisse')
+  if (c.pv <= 0) { c.vivant = false; c.libéré = s.t; s.libérés++; s.score += 1000; s.ev.push('libère'); reconstruire(s) }
 }
 
 // corde horizontale : on s'y suspend en sautant dessus et on se déplace à la force des bras
@@ -403,6 +480,11 @@ function plongeonImpact(s) {
     for (let i = 0; i < n; i++) s.objets.push({ t: sorte, x: k.x + (i - (n - 1) / 2) * 20, y: k.y - 30 - (i % 2) * 14, i: sorte === 'c' ? Number(k.contenu[1]) : sorte === 'f' ? 2 : 0, pris: false })
   }
   for (const c of s.caisses) if (c.vivant && Math.abs(c.x + c.w / 2 - cx) < 60 && Math.abs(c.y + c.h - py) < 40) casserCaisse(s, c)
+  for (const c of s.cages) if (c.vivant && Math.abs(c.x + c.w / 2 - cx) < 70 && Math.abs(c.y + c.h - py) < 40) frapperCage(s, c, 3)
+  // Tantor : un plongeon sur son dos et il lance le héros en l'air d'un coup de trompe
+  if (s.surMobile >= 0 && s.mobiles[s.surMobile].type === 'tantor') {
+    const m = s.mobiles[s.surMobile]; m.trompe = 28; s.vy = -19; s.sol = false; s.surMobile = -1; s.pente = null; s.ev.push('ressort'); s.ev.push('trompe')
+  }
   for (const en of s.ennemis) if (en.vivant && en.type !== 'oiseau' && Math.abs(en.x + en.w / 2 - cx) < 70 && Math.abs(en.y + en.h - py) < 30) toucherEnnemi(s, en, 2)
 }
 
@@ -455,6 +537,7 @@ function toucherEnnemi(s, en, dégât) {
 
 function majEnnemis(s) {
   const px = s.x + P.w / 2
+  for (const c of s.cages) if (c.inv > 0) c.inv--
   for (const en of s.ennemis) {
     if (!en.vivant) { if (en.mortT < 40) en.mortT++; continue }
     if (en.inv > 0) en.inv--
@@ -504,6 +587,17 @@ function majEnnemis(s) {
           en.x += en.dir * d.v * vit
           if (en.x < en.x0) { en.x = en.x0; en.dir = 1 } else if (en.x + en.w > en.x1) { en.x = en.x1 - en.w; en.dir = -1 }
           if (àPortée && en.cd === 0) { en.état = 'vise'; en.ét = 0 }
+        }
+      } else if (en.type === 'alligator') {
+        // patrouille à fleur d'eau ; mâchoires ouvertes quand le héros passe au-dessus, puis bondit
+        if (en.état === 'bondit') { en.vy += 0.5; en.y += en.vy; en.x += en.dir * 1.4; if (en.y >= en.y0) { en.y = en.y0; en.état = 'rôde'; en.ét = 0; en.cd = 70 } }
+        else if (en.état === 'prépare') { if (++en.ét > 20 / vit) { en.état = 'bondit'; en.vy = -10.5; s.ev.push('croc') } }
+        else {
+          if (en.cd > 0) en.cd--
+          en.x += en.dir * d.v * vit
+          if (en.x < en.x0) { en.x = en.x0; en.dir = 1 } else if (en.x + en.w > en.x1) { en.x = en.x1 - en.w; en.dir = -1 }
+          const dx = px - (en.x + en.w / 2), haut = en.y - (s.y + s.h)
+          if (s.statut === 'jeu' && en.cd === 0 && Math.abs(dx) < 80 && haut > -12 && haut < 150) { en.état = 'prépare'; en.ét = 0; en.dir = dx >= 0 ? 1 : -1 }
         }
       } else if (en.type === 'oiseau') {
         en.vx = en.dir * d.v; en.x += en.vx; en.y = en.y0 + Math.sin(en.t / 22) * 34
@@ -598,7 +692,7 @@ function majProj(s) {
     p.t++; p.x += p.vx; p.y += p.vy; p.vy += p.g ?? 0.22
     if (p.t > (p.lance ? 70 : 110) || p.y > s.hauteur) { p.vivant = false; continue }
     for (const r of s.durs) {
-      if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { p.vivant = false; if (r.contenu !== undefined) casserCaisse(s, r); break }
+      if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { p.vivant = false; if (r.contenu !== undefined) casserCaisse(s, r); else if (r.qui !== undefined) frapperCage(s, r, p.dmg || 1); break }
     }
     if (!p.vivant) continue
     for (const en of s.ennemis) {
@@ -617,16 +711,23 @@ function but(s) {
   if (s.statut !== 'jeu') return
   if (s.boss && s.boss.vivant) return
   const a = s.arrivée
+  if (s.cages.some(c => c.vivant)) {
+    if (s.x + P.w > a.x - 60 && !s.vus.cages) { s.vus.cages = true; s.conseil = { txt: `Libère tous les captifs avant de partir (${s.libérés}/${s.stats.captifsTot}) !`, t0: s.t, qui: 'Terk' } }
+    return
+  }
   if (s.x < a.x + a.l && s.x + P.w > a.x && s.y < a.y + a.h && s.y + s.h > a.y) {
     s.statut = 'gagné'; s.étoiles = étoiles(s); s.ev.push('victoire')
   }
 }
 
+// critères de complétion d'un niveau : les trois premiers donnent les étoiles, les cinq ensemble donnent le « 100 % »
 export function critères(s) {
   return {
     terminé: s.statut === 'gagné',
     lettres: s.lettres === (1 << NB_LETTRES) - 1,
     croquis: s.croquis === (1 << s.stats.croquisTot) - 1,
+    secrets: s.cachettes.every(k => k.ouverte),
+    pièces: s.bananesInit >= Math.ceil(0.9 * s.stats.bananesTot),
   }
 }
 export function étoiles(s) { const c = critères(s); return (c.terminé ? 1 : 0) + (c.terminé && c.lettres ? 1 : 0) + (c.terminé && c.croquis ? 1 : 0) }
@@ -641,7 +742,7 @@ export function recaler(c, s) {
 }
 export function majCaméra(c, s) {
   if (s.statut === 'mort' && s.mortT > 8) return c
-  const cible = s.x + P.w / 2 + s.face * 70 + (s.état === 'glisse' ? s.vx * 14 : 0) - VUE_L / 2
+  const cible = s.x + P.w / 2 + s.face * 70 + (s.état === 'glisse' || s.état === 'tyro' ? s.vx * 14 : 0) - VUE_L / 2
   c.x += (borne(cible, 0, s.largeur - VUE_L) - c.x) * 0.1
   const cy = borne(s.y - 190, 0, s.hauteur - VUE_H)
   c.y += (cy - c.y) * (s.sol || s.liane >= 0 ? 0.09 : 0.05)

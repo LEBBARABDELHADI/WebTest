@@ -4,11 +4,12 @@
 // Repère : x moteur → X, y moteur (vers le bas) → −Y. Tout est généré par code (aucun modèle ni texture externe).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { P } from './moteur.js'
+import { P, NOMS } from './moteur.js'
 import { NIVEAUX, LETTRES } from './niveaux.js'
 import { créerTexturesRéalistes, décorPeint } from './textures3d.js'
 import { matériauMoussu, géoMassif, uvBoîte, uvÉchelle, touffe, palmier } from './decor3d.js'
 import { créerHéros3D, animerHéros3D } from './heros3d.js'
+import { modèleGorille, animerGorille, modèleÉléphant, animerÉléphant, modèleCage, modèleCâble, modèleTente, modèleTorche, animerTorche } from './acteurs3d.js'
 
 // les textures peintes coûtent quelques dizaines de millisecondes : générées une fois par session
 let texturesRéalistes = null
@@ -20,6 +21,8 @@ const AMB = [
   { fond: 0x4a3a6a, brouillard: 0x6a4a6a, soleil: 0xffc0a0, ciel: ['#3a2f66', '#e58a72'], feuillage: 0x3f6a48, loin: 0x3a2a50 },
   { fond: 0x0e5a6a, brouillard: 0x1a7a80, soleil: 0xc8fff0, ciel: ['#0b4f63', '#3aa89c'], feuillage: 0x1f7a60, loin: 0x0f4a52 },
   { fond: 0x3a3a50, brouillard: 0x4a4458, soleil: 0xffd0a0, ciel: ['#3a3a5a', '#a87a5a'], feuillage: 0x3a6040, loin: 0x2a2a38 },
+  { fond: 0x6a7a44, brouillard: 0x889a58, soleil: 0xf0e8a8, ciel: ['#46562c', '#c2ca8a'], feuillage: 0x4a6a28, loin: 0x3a4a28, expo: 1.2 },                                  // marais brumeux
+  { fond: 0x0b1226, brouillard: 0x16204a, soleil: 0x9ab4ff, ciel: ['#060a1a', '#2a3a72'], feuillage: 0x1c3a3a, loin: 0x0d1630, nuit: true, expo: 1.6, hémi: 1.2, sol: 1.3, contre: 0.45, hémiCouleur: 0x8090e0, solCouleur: 0x101830 },   // nuit
 ]
 
 // ---------- textures générées (basse définition, filtrage « au plus proche » comme sur PlayStation) ----------
@@ -136,8 +139,8 @@ function modèleAnimal(type) {
     const bras = membre(9, 9, 2.4, tenue); bras.haut.position.set(2, 40, 5); g.add(bras.haut); anim.bras = bras
     const fusil = new THREE.Mesh(new THREE.BoxGeometry(26, 2.5, 2.5), lambert(0x3a2a1a)); fusil.position.set(8, -10, 0); bras.bas.add(fusil)
     anim.humain = true
-  } else if (type === 'croco') {
-    const vert = lambert(0x7a9a2a), clair = lambert(0xc8d870)
+  } else if (type === 'croco' || type === 'alligator') {
+    const gat = type === 'alligator', vert = lambert(gat ? 0x5a6a2a : 0x7a9a2a), clair = lambert(gat ? 0xa8b060 : 0xc8d870)
     const c = boule(34, vert, 1, 0.32, 0.45); c.position.y = 12; g.add(c)
     const v = boule(28, clair, 1, 0.18, 0.4); v.position.y = 8; g.add(v)
     const m1 = new THREE.Mesh(new THREE.BoxGeometry(30, 5, 12), vert); m1.position.set(40, 14, 0); g.add(m1)
@@ -153,7 +156,7 @@ function animerAnimal(m, e, t) {
   if (a.queue) a.queue.rotation.z = Math.sin(ph * 0.5) * 0.2
   if (a.ailes) a.ailes.forEach(({ p, sz }) => { p.rotation.x = sz * Math.sin(t / (e.état === 'pique' ? 2 : 4)) * 0.9 })
   if (a.corps) a.corps.rotation.x = Math.sin(t / 8) * 0.15
-  if (a.mâchoire) a.mâchoire.rotation.z = -Math.abs(Math.sin(t / 20)) * 0.3
+  if (a.mâchoire) a.mâchoire.rotation.z = e.type === 'alligator' && (e.état === 'prépare' || e.état === 'bondit') ? -0.95 : -Math.abs(Math.sin(t / 20)) * 0.3
   if (a.humain) { poser(a.bras, e.état === 'vise' ? 1.57 : e.état === 'charge' ? 2.6 : 0.4, 0.1); if (e.état === 'vise') a.pattes.forEach(p => poser(p, 0, 0)) }
   if (a.yeux) a.yeux.forEach(o => o.material.color.setHex(e.état === 'prépare' || e.état === 'charge' ? 0xff3a2a : 0xffd23a))
 }
@@ -187,6 +190,7 @@ export function créerRendu3D(canvas) {
   const soleil = new THREE.DirectionalLight(0xfff2c0, 2.1); soleil.position.set(-300, 600, 500); scène.add(soleil); scène.add(soleil.target)
   let monde = null, dyn = null, niv = -1, étatPrécédent = null
   const vue = { recul: 380, hauteur: 50, gros: 0 }   // cadrage de la caméra (le gros plan sert aux captures de test)
+  let apparence = 'normal'
   let tarzan = créerHéros3D(false); scène.add(tarzan.racine)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; scène.add(ombre)
   const lianeMat = lambert(0x2f8a38)
@@ -219,8 +223,9 @@ export function créerRendu3D(canvas) {
     monde = new THREE.Group(); scène.add(monde)
     const n = NIVEAUX[s.niv], A = AMB[n.thème] || AMB[0], TR = réalistes()
     scène.background = new THREE.Color(A.fond)
-    scène.fog = new THREE.FogExp2(A.brouillard, n.nage ? 0.0013 : 0.00085)
-    hémi.color.setHex(n.nage ? 0xa0fff0 : 0xd8f0d0); soleil.color.setHex(A.soleil)
+    scène.fog = new THREE.FogExp2(A.brouillard, n.nage ? 0.0013 : n.thème === 5 ? 0.0012 : n.thème === 6 ? 0.0011 : 0.00085)
+    hémi.color.setHex(n.nage ? 0xa0fff0 : A.hémiCouleur ?? 0xd8f0d0); hémi.groundColor.setHex(A.solCouleur ?? 0x2a3420); soleil.color.setHex(A.soleil)
+    renderer.toneMappingExposure = A.expo ?? 1.25; hémi.intensity = A.hémi ?? 1.35; soleil.intensity = A.sol ?? 2.1; contre.intensity = A.contre ?? 0.55
     const R = alea(s.niv * 101 + 7), bas = s.hauteur + 260
     // matériaux partagés (indispensable pour la fusion des maillages)
     const moussuRoche = matériauMoussu(TR.mousse, n.nage ? TR.roche : TR.rocheSombre)
@@ -309,7 +314,18 @@ export function créerRendu3D(canvas) {
     for (let k = 0; k < 8; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(70, 46), palmeMat); f.position.set(0, 78, 0); f.rotation.set(-0.9, (k / 8) * Math.PI * 2, 0); f.translateZ(18); cab.add(f) }
     const porte = new THREE.Mesh(new THREE.PlaneGeometry(26, 40), new THREE.MeshBasicMaterial({ color: 0x3a2410 })); porte.position.set(0, 20, 25.5); cab.add(porte); cab.userData.porte = porte
     monde.add(cab); monde.userData.cabane = cab
-    // eau
+    // eau mortelle (rivière de Tantor, marais) : surface semi-transparente, rides qui défilent, nénuphars
+    if (s.eau !== null) {
+      const marais = n.thème === 5, largeur = s.largeur + 1600
+      const eau = new THREE.Mesh(new THREE.PlaneGeometry(largeur, 700), new THREE.MeshLambertMaterial({ color: marais ? 0x3b5a2c : 0x2a8a96, transparent: true, opacity: marais ? 0.92 : 0.8, depthWrite: false }))
+      eau.rotation.x = -Math.PI / 2; eau.position.set(s.largeur / 2, -s.eau, 0); eau.name = 'eau'; monde.add(eau)
+      const rides = texture(64, 32, (g, l, h) => { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.2; const Q = alea(5); for (let i = 0; i < 9; i++) { const x = Q() * l, y = Q() * h, w = 6 + Q() * 12; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 2.5, x + w, y); g.stroke() } })
+      rides.repeat.set(largeur / 150, 700 / 150); const ridesMat = new THREE.MeshBasicMaterial({ map: rides, transparent: true, opacity: marais ? 0.35 : 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })
+      const surface = new THREE.Mesh(new THREE.PlaneGeometry(largeur, 700), ridesMat); surface.rotation.x = -Math.PI / 2; surface.position.set(s.largeur / 2, -s.eau + 0.6, 0); surface.name = 'rides'; monde.add(surface)
+      monde.userData.rides = rides
+      if (marais) { const pad = lambert(0x3f7a35, { side: THREE.DoubleSide }); for (let k = 0; k < 120; k++) { const d = new THREE.Mesh(new THREE.CircleGeometry(8 + R() * 9, 9), pad); d.rotation.x = -Math.PI / 2; d.position.set(R() * s.largeur, -s.eau + 1.2, -70 + R() * 190); monde.add(d) } }
+    }
+    // eau (niveau à la nage)
     if (n.nage) { const surf = new THREE.Mesh(new THREE.PlaneGeometry(s.largeur + 1200, 600), new THREE.MeshBasicMaterial({ color: 0x3ac8c0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })); surf.rotation.x = Math.PI / 2; surf.position.set(s.largeur / 2, -40, 0); monde.add(surf) }
     fusionner(monde)
     niv = s.niv
@@ -361,7 +377,10 @@ export function créerRendu3D(canvas) {
     for (const e of s.ennemis) { const md = modèleAnimal(e.type); g.add(md.g); enn.push(md) }
     const caisseMat = new THREE.MeshLambertMaterial({ map: tex.caisse })
     for (const c of s.caisses) { const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, 32), caisseMat); m.position.set(c.x + c.w / 2, -(c.y + c.h / 2), 0); g.add(m); cais.push(m) }
-    for (const r of s.ressorts) { const m = boule(r.w / 2, lambert(0x58c050), 1, 0.3, 0.9); m.position.set(r.x + r.w / 2, -r.y - 4, 0); g.add(m); ress.push(m) }
+    for (const r of s.ressorts) {
+      if (r.v === 'tente') { const m = modèleTente(); m.position.set(r.x + r.w / 2, -(r.y + 14), 0); m.userData.tente = true; g.add(m); ress.push(m); continue }
+      const m = boule(r.w / 2, lambert(0x58c050), 1, 0.3, 0.9); m.position.set(r.x + r.w / 2, -r.y - 4, 0); g.add(m); ress.push(m)
+    }
     for (const p of s.points) {
       const t = new THREE.Group(); t.position.set(p.x, -p.y, -12)
       const mât = cylindre(5, 6, 50, lambert(0x5a3a1c)); mât.position.y = 25; t.add(mât)
@@ -372,7 +391,34 @@ export function créerRendu3D(canvas) {
     if (s.horde) for (let k = 0; k < 14; k++) { const md = modèleGnou(); md.g.scale.setScalar(1 - k * 0.025); g.add(md.g); gnous.push(md) }
     const trous = s.cachettes.map(k => { const m = new THREE.Mesh(new THREE.CircleGeometry(24, 10), new THREE.MeshBasicMaterial({ color: 0x1a120a, transparent: true, opacity: 0.55 })); m.rotation.x = -Math.PI / 2; m.scale.y = 0.55; m.position.set(k.x, -k.y + 1.5, 10); g.add(m); return m })
     const portes = []
-    dyn = { piècesT, trous, g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP }
+    // plates-formes mobiles : troncs flottants ou Tantor
+    const matTronc = new THREE.MeshLambertMaterial({ map: réalistes().écorce })
+    const mobs = s.mobiles.map(m => {
+      if (m.type === 'tantor') { const md = modèleÉléphant({ échelle: m.w / 88 }); g.add(md.g); return { ...md, type: 'tantor', dir: 1 } }
+      const grp = new THREE.Group(), r = 11.5
+      const tronc = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(r, r, m.w, 14), m.w / 110, 1), matTronc); tronc.rotation.z = Math.PI / 2; grp.add(tronc)
+      for (const sx of [-1, 1]) { const bout = new THREE.Mesh(new THREE.CircleGeometry(r * 0.96, 14), lambert(0xc9a46a)); bout.position.x = sx * (m.w / 2 + 0.3); bout.rotation.y = sx * Math.PI / 2; grp.add(bout) }
+      g.add(grp); return { g: grp, type: 'tronc', dir: 1 }
+    })
+    // cages de captifs
+    const cages = s.cages.map(c => {
+      const o = c.qui === 'kala' ? { pelage: 0x3a3532, échelle: 0.62 } : c.qui === 'terk' ? { pelage: 0x55555e, visage: 0x7a6a60, échelle: 0.5 } : { pelage: 0x3d3630, échelle: 0.55 }
+      const md = modèleCage(o); md.g.scale.setScalar(0.86); g.add(md.g); return { ...md, dir: 0 }
+    })
+    // personnages du film qui parlent à l'approche du héros
+    const étatFictif = f => ({ état: 'debout', statut: 'jeu', vx: 0, vy: 0, x: f.x, y: -44, t: 0, face: f.face, sol: true, slam: false, ω: 0, θ: 0, pente: null, mortT: 0, couteau: false, lances: 0, h: 44, jeune: false, inv: 0, niv: 0, anim: { saut: -999, atterri: -999, vAtterri: 0, lancer: -999, typeLancer: 'fruit', touché: -999, impact: -999 } })
+    const figs = s.figurants.map(f => {
+      if (f.type === 'jane' || f.type === 'porter' || f.type === 'clayton') { const H = créerHéros3D(false, f.type); g.add(H.racine); return { f, H, st: étatFictif(f) } }
+      if (f.type === 'kala' || f.type === 'terk') { const md = modèleGorille(f.type === 'kala' ? { pelage: 0x3a3532, échelle: 1 } : { pelage: 0x55555e, visage: 0x7a6a60, échelle: 0.78 }); g.add(md.g); return { f, md } }
+      if (f.type === 'tantor') { const md = modèleÉléphant({ échelle: 0.9 }); g.add(md.g); return { f, éléphant: md } }
+      return { f }
+    })
+    // tyroliennes : câble, poteaux et poignée qui suit le héros
+    const câbles = s.tyroliennes.map(z => { const c = modèleCâble(z, tex.rond); g.add(c.g); c.u = 0; return c })
+    // torches de la nuit
+    const torches = []
+    if (NIVEAUX[s.niv].thème === 6) for (const r of s.solides) if (r.w >= 300) for (let x = r.x + 160; x < r.x + r.w - 60; x += 360) { const m = modèleTorche(tex.rond); m.g.position.set(x, -r.y, -50); g.add(m.g); torches.push(m) }
+    dyn = { piècesT, trous, g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP, mobs, cages, figs, câbles, torches }
   }
 
   const zéro = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -382,6 +428,7 @@ export function créerRendu3D(canvas) {
     for (const r of s.solides) if (x >= r.x && x <= r.x + r.w && r.y >= s.y + s.h - 2) y = Math.min(y, r.y)
     for (const b of s.branches) if (x >= b.x && x <= b.x + b.w && b.y >= s.y + s.h - 2) y = Math.min(y, b.y)
     for (const p of s.pentes) if (x >= p.x0 && x <= p.x1) { const sy = p.y0 + (p.y1 - p.y0) * (x - p.x0) / (p.x1 - p.x0); if (sy >= s.y + s.h - 4) y = Math.min(y, sy) }
+    for (const m of s.mobiles) if (x >= m.x && x <= m.x + m.w && m.y >= s.y + s.h - 4) y = Math.min(y, m.y)
     return y
   }
 
@@ -394,10 +441,11 @@ export function créerRendu3D(canvas) {
     else { caméra.position.set(cx, cy + vue.hauteur, vue.recul); caméra.lookAt(cx, cy + 2, 0) }
     soleil.position.set(cx - 300, cy + 600, 500); soleil.target.position.set(cx, cy, 0)
     // héros : modèle adulte ou enfant selon le niveau ; placé avant d'être animé (les cheveux et le pagne suivent la gravité réelle)
-    if (tarzan.enfant !== !!s.jeune) { scène.remove(tarzan.racine); vider(tarzan.racine); tarzan = créerHéros3D(!!s.jeune); scène.add(tarzan.racine) }
+    const variante = apparence === 'doré' ? 'doré' : null
+    if (tarzan.enfant !== !!s.jeune || tarzan.variante !== variante) { scène.remove(tarzan.racine); vider(tarzan.racine); tarzan = créerHéros3D(!!s.jeune, variante); scène.add(tarzan.racine) }
     const H = tarzan
     H.racine.scale.setScalar(H.D.échelle * s.h / (H.enfant ? 36 : 44))
-    if (s.état === 'liane' || s.état === 'corde') {
+    if (s.état === 'liane' || s.état === 'corde' || s.état === 'tyro') {
       // la main tenant la liane reste exactement au point d'accroche ; le corps pend dessous
       H.racine.position.set(s.x + P.w / 2, -(s.y + 8), 0); H.corps.position.y = -H.handHaut
       H.balance.rotation.z = s.état === 'liane' ? s.θ * 0.9 : 0
@@ -445,12 +493,57 @@ export function créerRendu3D(canvas) {
     s.caisses.forEach((c, i) => { if (dyn.cais[i]) dyn.cais[i].visible = c.vivant })
     s.ressorts.forEach((r, i) => { if (dyn.ress[i]) dyn.ress[i].scale.y = r.t > 0 ? 0.15 + 0.15 * (1 - r.t / 14) : 0.3 })
     s.points.forEach((p, i) => { const tt = dyn.tot[i]; if (tt) tt.lueur.material.opacity = p.actif ? 0.45 + 0.2 * Math.sin(t / 8) : 0 })
+    s.ressorts.forEach((r, i) => { const m = dyn.ress[i]; if (m && m.userData.tente) m.scale.y = r.t > 0 ? 0.55 + 0.45 * (1 - r.t / 14) : 1 })
+    // plates-formes mobiles : troncs qui flottent, Tantor qui marche (et lève la trompe quand il lance le héros)
+    s.mobiles.forEach((m, k) => {
+      const md = dyn.mobs[k]; if (!md) return
+      if (Math.abs(m.dx) > 0.05) md.dir = m.dx > 0 ? 1 : -1
+      if (md.type === 'tantor') {
+        md.g.position.set(m.x + m.w / 2, -m.y, 0); md.g.rotation.y = md.dir > 0 ? -0.22 : Math.PI + 0.22
+        animerÉléphant(md, t, { marche: Math.abs(m.dx) > 0.25, trompe: m.trompe > 0 ? Math.sin(Math.PI * (1 - m.trompe / 28)) : 0 })
+      } else { md.g.position.set(m.x + m.w / 2, -(m.y + 11.5) + Math.sin(t / 24 + k * 2) * 0.9, 0); md.g.rotation.z = Math.sin(t / 31 + k) * 0.015 }
+    })
+    if (monde.userData.rides) { monde.userData.rides.offset.x = (t * 0.0009) % 1; monde.userData.rides.offset.y = (t * 0.0004) % 1 }
+    // tyroliennes : la poignée suit le héros pendant la glissade, puis remonte au départ
+    s.tyroliennes.forEach((z, k) => {
+      const c = dyn.câbles[k]; if (!c) return
+      if (s.tyro === k) c.u = s.tyroU; else c.u = Math.max(0, c.u - 10)
+      c.poignée.position.set(z.x0 + c.ux * c.u, -z.y0 + c.uy * c.u + 3, 0)
+    })
+    // cages : barreaux qui tombent et captif qui s'enfuit en sautant de joie
+    s.cages.forEach((c, k) => {
+      const md = dyn.cages[k]; if (!md) return
+      md.g.position.set(c.x + c.w / 2, -(c.y + c.h), 0)
+      const a = s.t - c.libéré
+      if (c.vivant) { md.cadre.visible = true; md.captif.g.visible = true; animerGorille(md.captif, 'assis', t + k * 17) }
+      else {
+        if (!md.dir) md.dir = Math.sign(c.x + c.w / 2 - (s.x + P.w / 2)) || 1
+        md.cadre.visible = a < 40; md.cadre.position.y = -a * a * 0.05; md.cadre.rotation.z = a * 0.03 * md.dir
+        md.captif.g.visible = a < 300; md.captif.g.position.x = Math.max(0, a - 36) * 1.5 * md.dir; md.captif.g.rotation.y = md.dir > 0 ? -0.2 : Math.PI + 0.2
+        animerGorille(md.captif, a < 36 ? 'joie' : 'marche', t, { vitesse: 1.7 })
+      }
+    })
+    // personnages du film
+    dyn.figs.forEach(F => {
+      const f = F.f, px = s.x + P.w / 2, près = Math.abs(px - f.x) < f.rayon * 1.25, face = près ? (px >= f.x ? 1 : -1) : f.face
+      const parle = !!s.conseil && s.conseil.qui === (NOMS[f.type] || '') && s.t - s.conseil.t0 < 330
+      if (F.H) {
+        const st = F.st; st.t = s.t; st.face = face; st.x = f.x; st.état = parle ? 'parle' : près && f.type === 'jane' ? 'salue' : 'debout'
+        F.H.parle = parle ? 1 : 0; F.H.racine.position.set(f.x, -f.y, -10); F.H.racine.scale.setScalar(F.H.D.échelle); animerHéros3D(F.H, st, t)
+      } else if (F.md) {
+        F.md.g.position.set(f.x, -f.y, -10); F.md.g.rotation.y = face > 0 ? -0.35 : Math.PI + 0.35
+        animerGorille(F.md, parle ? 'parle' : près ? 'salue' : 'repos', t + f.x * 0.37)
+      } else if (F.éléphant) {
+        F.éléphant.g.position.set(f.x, -f.y + 66, -10); F.éléphant.g.rotation.y = face > 0 ? -0.3 : Math.PI + 0.3; animerÉléphant(F.éléphant, t, { trompe: parle ? 0.4 : 0 })
+      }
+    })
+    dyn.torches.forEach((m, k) => animerTorche(m, t, k * 3.1))
     // ennemis
     s.ennemis.forEach((e, i) => {
       const md = dyn.enn[i]; if (!md) return
       md.g.visible = e.vivant || e.mortT < 40
-      md.g.position.set(e.x + e.w / 2, -(e.y + e.h) + (e.vivant ? 0 : e.mortT * 0.8), e.type === 'croco' || e.type === 'oiseau' || e.type === 'aigle' || e.type === 'toucan' ? 0 : 6)
-      if (e.type === 'oiseau' || e.type === 'aigle' || e.type === 'croco' || e.type === 'toucan') md.g.position.y = -(e.y + e.h / 2) - 10
+      md.g.position.set(e.x + e.w / 2, -(e.y + e.h) + (e.vivant ? 0 : e.mortT * 0.8), e.type === 'croco' || e.type === 'alligator' || e.type === 'oiseau' || e.type === 'aigle' || e.type === 'toucan' ? 0 : 6)
+      if (e.type === 'oiseau' || e.type === 'aigle' || e.type === 'croco' || e.type === 'alligator' || e.type === 'toucan') md.g.position.y = -(e.y + e.h / 2) - 10
       md.g.rotation.set(0, e.dir > 0 ? -0.35 : Math.PI + 0.35, e.type === 'aigle' && e.état === 'pique' ? -0.6 : 0)
       md.g.scale.setScalar(e.vivant ? (e.étourdi > 0 && e.type !== 'panthère' ? 0.92 : 1) : Math.max(0.01, 1 - e.mortT / 40))
       animerAnimal(md, e, t)
@@ -500,5 +593,5 @@ export function créerRendu3D(canvas) {
     vider(tarzan.racine); for (const t of Object.values(tex)) t.dispose()
     renderer.dispose()
   }
-  return { vue, scène, dessiner, taille, détruire, info: () => ({ ...renderer.info.render, géométries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) }
+  return { vue, scène, dessiner, taille, détruire, régler: o => { if (o.apparence !== undefined) apparence = o.apparence }, info: () => ({ ...renderer.info.render, géométries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) }
 }

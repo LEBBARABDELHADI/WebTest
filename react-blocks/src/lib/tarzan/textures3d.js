@@ -152,6 +152,10 @@ export function décorPeint(ambiance, profondeur, graine) {
   if (profondeur === 0) {
     const dg = g.createLinearGradient(0, 0, 0, h); dg.addColorStop(0, ciel0); dg.addColorStop(0.55, ciel1); dg.addColorStop(1, ciel0)
     g.fillStyle = dg; g.fillRect(0, 0, l, h)
+    if (ambiance.nuit) {   // ciel étoilé et lune
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,230,${0.35 + R() * 0.65})`; const r = 0.6 + R() * 1.5; g.fillRect(R() * l, R() * h * 0.6, r, r) }
+      const lune = g.createRadialGradient(l * 0.7, 80, 4, l * 0.7, 80, 70); lune.addColorStop(0, 'rgba(240,245,255,1)'); lune.addColorStop(0.25, 'rgba(220,230,255,.85)'); lune.addColorStop(1, 'rgba(160,180,255,0)'); g.fillStyle = lune; g.fillRect(l * 0.7 - 80, 0, 160, 170)
+    }
     // troncs lointains dans la brume, voûte de feuillage, lumière qui filtre
     for (let i = 0; i < 26; i++) {
       const x = R() * l, w = 10 + R() * 34, a = 0.18 + R() * 0.22

@@ -14,7 +14,7 @@
     "test:iam": "node --test outils/iam/moteur.test.mjs outils/iam/croisement.test.mjs",
     "test:jenkins": "node --test outils/jenkins/contenu.test.mjs",
     "test:jeux": "node --test outils/jeux/moteur.test.mjs",
-    "test:tarzan": "node --test outils/tarzan/moteur.test.mjs"
+    "test:tarzan": "node --test outils/tarzan/moteur.test.mjs outils/tarzan/progression.test.mjs"
   },
   "dependencies": {
     "jmespath": "0.16.0",

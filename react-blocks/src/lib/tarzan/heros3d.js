@@ -45,6 +45,13 @@ const ENFANT = {
   mèches: 12, longMèche: [2.6, 2.8, 2.8, 2.4], épMèche: 0.8, mècheAvant: 4.5,
   échelle: 1.0, peau: 0xc8885c,
 }
+// Variantes : le même squelette et les mêmes animations servent aux humains du film (Jane, le professeur Porter, Clayton) et au costume doré
+const VARIANTES = {
+  doré: { tarzan: true, peau: 0xe3b24a, cheveux: 0xf1d070, bandeau: 0xffe590, éclat: true },
+  jane: { échelle: 0.93, large: 0.86, peau: 0xe9b890, cheveux: 0x6b3a1c, mèches: 11, haut: 0xf2ead4, bas: 0x8c7a52, bottes: 0x4a3322, manches: 'courtes', chapeau: 'paille', ceinture: 0x6a4a2a },
+  porter: { échelle: 0.9, large: 1.1, ventre: 1.3, peau: 0xe6bb98, cheveux: 0xece9e2, mèches: 0, chauve: true, haut: 0x9b8b66, bas: 0x6a5a40, bottes: 0x3a2a1c, manches: 'longues', lunettes: true, moustache: 0xece9e2, ceinture: 0x4a3a28 },
+  clayton: { échelle: 1.08, large: 1.08, peau: 0xe0aa80, cheveux: 0x2a1a10, mèches: 0, haut: 0x7b5a2e, bas: 0x4a3a28, bottes: 0x2a1c12, manches: 'longues', chapeau: 'feutre', moustache: 0x2a1a10, ceinture: 0x2a1c12 },
+}
 const COUL = { cheveux: 0x4a2414, cuir: 0x6b4526, liane: 0x55652a, cordon: 0x3a2616, dent: 0xe8e0c8, iris: 0x24160e, blancOeil: 0xab9f8d, bouche: 0x3c1a12, lèvres: 0xa8664e, sourcils: 0x3a1c10 }
 
 // ---------- géométrie ----------
@@ -161,8 +168,22 @@ function matériau(spéculaire, brillance, liseré) {
 }
 
 // ---------- construction ----------
-export function créerHéros3D(enfant = false) {
-  const D = enfant ? ENFANT : ADULTE, R = D.R
+const mulProfil = (T, k) => T.map(r => r.map((v, j) => (j === 1 || j === 2) ? v * k : v))
+// torse d'une variante : plus étroit ou plus large, avec un ventre rond au besoin
+function torseVariante(T, V) {
+  const lg = V.large ?? 1, ventre = V.ventre ?? 1, y0 = T[0][0]
+  return T.map(([y, a, b, dx]) => [y, a * (0.5 + 0.5 * lg) * (1 + (ventre - 1) * Math.exp(-(((y - y0 - 6.5) / 3.2) ** 2))), b * lg, dx])
+}
+export function créerHéros3D(enfant = false, variante = null) {
+  const V = variante ? VARIANTES[variante] : null, habillé = !!V && !V.tarzan
+  const base = enfant ? ENFANT : ADULTE
+  const D = !V ? base : {
+    ...base, peau: V.peau ?? base.peau, échelle: base.échelle * (V.échelle ?? 1), mèches: V.mèches ?? base.mèches,
+    torse: V.large || V.ventre ? torseVariante(base.torse, V) : base.torse,
+    profilBras: V.large ? mulProfil(base.profilBras, 0.5 + 0.5 * V.large) : base.profilBras, profilJambe: V.large ? mulProfil(base.profilJambe, 0.5 + 0.5 * V.large) : base.profilJambe,
+  }
+  const COL = { ...COUL, cheveux: V?.cheveux ?? COUL.cheveux, liane: V?.bandeau ?? COUL.liane }
+  const R = D.R
   const racine = new THREE.Group(), balance = new THREE.Group(), orient = new THREE.Group()
   racine.add(balance); balance.add(orient)
   const os = []
@@ -212,6 +233,9 @@ export function créerHéros3D(enfant = false) {
   const peau = [], cheveux = []
   const cPeau = new THREE.Color(D.peau)
   const teinte = (base, f) => (v, c) => { c.copy(base); f(v, c) }
+  // vêtements des variantes (chemisier ou gilet, pantalon, bottes) : couleur par région du corps
+  const cHaut = new THREE.Color(V?.haut ?? 0), cBas = new THREE.Color(V?.bas ?? 0), cBottes = new THREE.Color(V?.bottes ?? 0)
+  const toile = (c, v, k) => { c.lerp(k, 1); c.multiplyScalar(0.94 + 0.06 * Math.sin(v.x * 7 + v.y * 5 + v.z * 3)) }
 
   // torse (bassin → cou → base de la tête)
   {
@@ -225,6 +249,10 @@ export function créerHéros3D(enfant = false) {
         const ombre = f * av * (0.13 * Math.exp(-(((v.y - yPec) / 0.75) ** 2)) * lisse(0.6, 2.2, Math.abs(v.z)) + 0.07 * Math.exp(-((v.z / 0.75) ** 2)) * lisse(yV - 2.5, yV, v.y) * lisse(yPec + 3, yPec + 1.5, v.y))
           + f * ar * 0.08 * Math.exp(-((v.z / 0.8) ** 2)) * lisse(yV - 3, yV + 2, v.y)
         c.multiplyScalar((1 + 0.05 * lisse(yV, yP + 3, v.y) - 0.04 * lisse(yP + 4, yCou, v.y) * lisse(0, -2, v.x)) * (1 - ombre))
+        if (habillé) {   // chemisier ou gilet jusqu'au cou, pantalon sous la ceinture
+          const haut = lisse(yCou + 0.6, yCou - 1.2, v.y) * (1 - lisse(D.ceinture - 0.4, D.ceinture + 0.6, -v.y) * 0), bas = lisse(D.ceinture + 0.3, D.ceinture - 0.7, v.y)
+          const tissu = new THREE.Color().copy(cHaut).lerp(cBas, bas); toile(tissu, v, tissu); c.lerp(tissu, Math.max(haut, bas))
+        }
       }),
       poids: v => chaîne(v.y, [0, yV, yP, yCou, yT], [i(bassin), i(ventre), i(poitrine), i(cou), i(tête)], [1.3, 1.5, 0.7, 0.6]),
     }))
@@ -233,9 +261,10 @@ export function créerHéros3D(enfant = false) {
   for (const b of [brasP, brasL]) {
     const pE = P(b.ép), s = b.sens
     const g = tube(affiner(D.profilBras.map(([dy, a, c, dx, dz]) => [pE.y + dy, a, c, dx, dz * s]), 0.8), { n: 14, ox: pE.x, oz: pE.z })
-    peau.push(habiller(g, { couleur: D.peau, poids: v => chaîne(pE.y - v.y, [0, D.bras, D.bras + D.avantBras], [i(b.ép), i(b.coude), i(b.main)], [1.1, 0.55]) }))
+    const manche = habillé ? (v, c) => { c.set(D.peau); const l = pE.y - v.y, fin = V.manches === 'longues' ? D.bras + D.avantBras - 0.6 : D.bras * 0.55; const k = 1 - lisse(fin - 0.5, fin + 0.5, l); if (k > 0) { const t = new THREE.Color().copy(cHaut); toile(t, v, t); c.lerp(t, k) } } : D.peau
+    peau.push(habiller(g, { couleur: manche, poids: v => chaîne(pE.y - v.y, [0, D.bras, D.bras + D.avantBras], [i(b.ép), i(b.coude), i(b.main)], [1.1, 0.55]) }))
     const pC = P(b.coude), pM = P(b.main)
-    peau.push(habiller(ellipsoïde(D.rCoude, D.rCoude, D.rCoude * 0.95, 10, 8), { couleur: D.peau, os: i(b.coude), m: transfo(pC.x - 0.2, pC.y, pC.z) }))
+    peau.push(habiller(ellipsoïde(D.rCoude, D.rCoude, D.rCoude * 0.95, 10, 8), { couleur: habillé && V.manches === 'longues' ? cHaut : D.peau, os: i(b.coude), m: transfo(pC.x - 0.2, pC.y, pC.z) }))
     // main : paume, doigts repliés, pouce (paume tournée vers la cuisse)
     const L = D.main, mains = teinte(cPeau, (v, c) => c.multiplyScalar(0.94))
     peau.push(habiller(ellipsoïde(L * 0.2, L * 0.29, L * 0.1), { couleur: mains, os: i(b.main), m: transfo(pM.x + 0.1, pM.y - L * 0.27, pM.z) }))
@@ -246,15 +275,16 @@ export function créerHéros3D(enfant = false) {
   for (const j of [jambeP, jambeL]) {
     const pH = P(j.h)
     const g = tube(affiner(D.profilJambe.map(([dy, a, c, dx, dz]) => [pH.y + dy, a, c, dx, dz * j.sens]), 0.9), { n: 14, ox: pH.x, oz: pH.z })
-    peau.push(habiller(g, { couleur: D.peau, poids: v => chaîne(pH.y - v.y, [0, D.cuisse, D.cuisse + D.tibia], [i(j.h), i(j.genou), i(j.cheville)], [1.2, 0.6]) }))
+    const pantalon = habillé ? (v, c) => { const l = pH.y - v.y, bot = lisse(D.cuisse + D.tibia - 6.5, D.cuisse + D.tibia - 5.5, l); c.copy(cBas); toile(c, v, c); c.lerp(cBottes, bot) } : D.peau
+    peau.push(habiller(g, { couleur: pantalon, poids: v => chaîne(pH.y - v.y, [0, D.cuisse, D.cuisse + D.tibia], [i(j.h), i(j.genou), i(j.cheville)], [1.2, 0.6]) }))
     const pG = P(j.genou), pC = P(j.cheville), L = D.pied, s = D.sol
-    peau.push(habiller(ellipsoïde(D.rGenou, D.rGenou * 1.1, D.rGenou * 0.95, 10, 8), { couleur: D.peau, os: i(j.genou), m: transfo(pG.x + 0.35, pG.y, pG.z) }))
+    peau.push(habiller(ellipsoïde(D.rGenou, D.rGenou * 1.1, D.rGenou * 0.95, 10, 8), { couleur: habillé ? cBas : D.peau, os: i(j.genou), m: transfo(pG.x + 0.35, pG.y, pG.z) }))
     const pied = déformée(new THREE.SphereGeometry(1, 14, 10), v => {
       const d = v.clone(); let y = -0.55 * s + d.y * 0.62 * s
       if (d.y > 0) y -= 0.45 * s * d.y * lisse(-0.2, 0.9, d.x)          // cou-de-pied qui descend vers les orteils
       v.set(0.25 * L + d.x * 0.5 * L, Math.max(y, -s), d.z * L * 0.17 * (d.x > 0.2 ? 1.08 : 0.9))
     })
-    peau.push(habiller(pied, { couleur: teinte(cPeau, (v, c) => c.multiplyScalar(0.8 + 0.2 * lisse(-s, -s * 0.3, v.y - pC.y))), os: i(j.cheville), m: transfo(pC.x, pC.y, pC.z) }))
+    peau.push(habiller(pied, { couleur: habillé ? teinte(cBottes, (v, c) => c.multiplyScalar(0.8 + 0.2 * lisse(-s, -s * 0.3, v.y - pC.y))) : teinte(cPeau, (v, c) => c.multiplyScalar(0.8 + 0.2 * lisse(-s, -s * 0.3, v.y - pC.y))), os: i(j.cheville), m: transfo(pC.x, pC.y, pC.z) }))
   }
   // tête : crâne et visage d'une seule pièce, arcade, nez, yeux enfoncés, sourcils, bouche
   {
@@ -282,19 +312,39 @@ export function créerHéros3D(enfant = false) {
     peau.push(habiller(fond, { couleur: COUL.bouche, os: i(bouche), m: transfo(pT.x + bouche.position.x, pT.y + bouche.position.y, 0) }))
     peau.push(habiller(ellipsoïde(0.06 * R, 0.045 * R, 0.23 * R, 10, 6), { couleur: COUL.lèvres, os: i(tête), m: new THREE.Matrix4().multiplyMatrices(mT, transfo(pBouche.x - 0.025 * R, pBouche.y + 0.065 * R, 0)) }))
     peau.push(habiller(ellipsoïde(0.065 * R, 0.05 * R, 0.2 * R, 10, 6), { couleur: COUL.lèvres, os: i(lèvre), m: transfo(pT.x + lèvre.position.x, pT.y + lèvre.position.y, 0) }))
-    // bandeau de liane noué autour de la tête
+    // bandeau de liane noué autour de la tête (Tarzan seulement)
     const tour = []
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; !habillé && k < 40; k++) {
       const θ = k / 40 * DEUX_PI, dy = lerp(0.14, 0.47, (1 + Math.cos(θ)) / 2) ** 1, c = Math.sqrt(1 - dy * dy), d = new V3(Math.cos(θ) * c, dy, Math.sin(θ) * c)
       tour.push(formeTête(d, R, enfant, new V3()).multiplyScalar(Math.max(1.02, épaisseurCheveux(d).k + 0.01)).add(C))
     }
+    if (!habillé) {
     const bandeau = prête(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tour, true), 60, 0.085 * R, 6, true))
-    peau.push(habiller(bandeau, { couleur: teinte(new THREE.Color(COUL.liane), (v, c) => c.multiplyScalar(0.8 + 0.2 * Math.sin(v.x * 11 + v.z * 7) ** 2)), os: i(tête), m: mT }))
+    peau.push(habiller(bandeau, { couleur: teinte(new THREE.Color(COL.liane), (v, c) => c.multiplyScalar(0.8 + 0.2 * Math.sin(v.x * 11 + v.z * 7) ** 2)), os: i(tête), m: mT }))
     const nœud = surf(-0.72, 0.18, -0.68, 1.12)
-    for (const [dy, rz] of [[-0.25 * R, 0.5], [-0.75 * R, 0.25]]) peau.push(habiller(ellipsoïde(0.1 * R, 0.32 * R, 0.07 * R, 8, 6), { couleur: COUL.liane, os: i(tête), m: new THREE.Matrix4().multiplyMatrices(mT, transfo(nœud.x - 0.1 * R, nœud.y + dy, nœud.z, 0, 0, rz)) }))
+    for (const [dy, rz] of [[-0.25 * R, 0.5], [-0.75 * R, 0.25]]) peau.push(habiller(ellipsoïde(0.1 * R, 0.32 * R, 0.07 * R, 8, 6), { couleur: COL.liane, os: i(tête), m: new THREE.Matrix4().multiplyMatrices(mT, transfo(nœud.x - 0.1 * R, nœud.y + dy, nœud.z, 0, 0, rz)) }))
+    }
+    if (habillé) {
+      const sur = (g, couleur) => peau.push(habiller(g, { couleur, os: i(tête), m: mT }))
+      if (V.lunettes) {   // petites lunettes rondes
+        for (const sz of [1, -1]) {
+          const t = prête(new THREE.TorusGeometry(0.2 * R, 0.024 * R, 6, 18)); t.applyMatrix4(transfo(0, 0, 0, 0, Math.PI / 2, 0)); t.translate(pYeux.x + 0.07 * R, pYeux.y, sz * pYeux.z * 1.02)
+          sur(t, 0xc8b060)
+        }
+        const pont = prête(new THREE.CylinderGeometry(0.02 * R, 0.02 * R, 0.34 * R, 5)); pont.applyMatrix4(transfo(0, 0, 0, Math.PI / 2, 0, 0)); pont.translate(pYeux.x + 0.08 * R, pYeux.y + 0.03 * R, 0); sur(pont, 0xc8b060)
+      }
+      if (V.moustache) { const m = ellipsoïde(0.085 * R, 0.05 * R, 0.24 * R, 10, 6); m.translate(pBouche.x + 0.06 * R, pBouche.y + 0.15 * R, 0); sur(m, V.moustache) }
+      if (V.chapeau) {   // chapeau de paille (Jane) ou feutre (Clayton) : surface de révolution posée sur le crâne
+        const large = V.chapeau === 'paille' ? 1.95 : 1.55, haut = V.chapeau === 'paille' ? 0.62 : 0.72
+        const pts = [[0.001, haut], [0.45, haut - 0.02], [0.85, haut - 0.14], [1.0, haut - 0.4], [1.02, 0.1], [1.15, 0.05], [large * 0.8, 0.03], [large, 0.0], [large, -0.05], [large * 0.8, -0.06], [1.0, -0.03], [0.001, -0.03]].reverse().map(([r, y]) => new THREE.Vector2(r * R, y * R))   // de bas en haut : normales vers l'extérieur
+        const hg = prête(new THREE.LatheGeometry(pts, 30)); hg.scale(1.0, 1, 0.94)
+        const paille = new THREE.Color(V.chapeau === 'paille' ? 0xd9c07a : 0x3d2c1c), ruban = new THREE.Color(V.chapeau === 'paille' ? 0x7a3b2a : 0x17100a)
+        peau.push(habiller(hg, { couleur: teinte(paille, (v, c) => { if (v.y > 0.02 * R && v.y < 0.2 * R && Math.hypot(v.x, v.z) < 1.1 * R) c.copy(ruban); else c.multiplyScalar(0.92 + 0.08 * Math.sin(v.x * 9 + v.z * 7)) }), os: i(tête), m: new THREE.Matrix4().multiplyMatrices(mT, transfo(C.x - 0.1 * R, C.y + 0.52 * R, 0, 0, 0, 0.1)) }))
+      }
+    }
   }
-  // collier à dent et bracelet de cuir
-  {
+  // collier à dent et bracelet de cuir (Tarzan seulement)
+  if (!habillé) {
     const yN = P(cou).y - 0.5, creux = 2.2 * R / 3.5, pts = []
     for (let k = 0; k < 24; k++) {
       const θ = k / 24 * DEUX_PI, y = yN - creux * Math.max(0, Math.cos(θ)) ** 1.6, [a, b, dx] = profil(y)
@@ -308,8 +358,14 @@ export function créerHéros3D(enfant = false) {
     const bracelet = tube([[pM.y + 2.2, r[1] + 0.32, r[2] + 0.32, 0, 0], [pM.y + 0.9, r[1] + 0.25, r[2] + 0.25, 0, 0]], { n: 12, ox: pM.x, oz: pM.z, haut: false, bas: false })
     peau.push(habiller(bracelet, { couleur: COUL.cuir, os: i(brasP.coude) }))
   }
+  // ceinture (humains habillés)
+  if (habillé) {
+    const [a, b, dx] = profil(yC)
+    peau.push(habiller(tube([[yC + 0.55, a + 0.2, b + 0.18, dx, 0], [yC - 0.55, a + 0.24, b + 0.22, dx, 0]], { n: 24, haut: false, bas: false }), { couleur: V.ceinture ?? 0x4a3a28, os: i(bassin) }))
+    peau.push(habiller(prête(new THREE.BoxGeometry(0.5, 1.1, 1.5)), { couleur: 0xc8b060, os: i(bassin), m: transfo(dx + a + 0.45, yC, 0) }))
+  }
   // ceinture et pagne (deux pans de cuir aux bords déchirés)
-  {
+  if (!habillé) {
     const [a, b, dx] = profil(yC)
     const ceinture = tube([[yC + 0.55, a + 0.22, b + 0.2, dx, 0], [yC - 0.55, a + 0.28, b + 0.26, dx, 0]], { n: 24, haut: false, bas: false })
     const cuir = teinte(new THREE.Color(COUL.cuir), (v, c) => c.multiplyScalar(0.82 + 0.18 * Math.sin(v.x * 3.1 + v.y * 5.3 + v.z * 2.3) ** 2))
@@ -329,8 +385,8 @@ export function créerHéros3D(enfant = false) {
   // chevelure : calotte (la partie hors de la lisière rentre sous la peau) + mèches ondulées
   {
     const pT = P(tête), mT = transfo(pT.x, pT.y, pT.z)
-    const coul = new THREE.Color(COUL.cheveux)
-    const calotte = déformée(new THREE.SphereGeometry(1, 30, 22), v => { const d = v.clone().normalize(); formeTête(d, R, enfant, v).multiplyScalar(épaisseurCheveux(d).k).add(C) })
+    const coul = new THREE.Color(COL.cheveux)
+    const calotte = déformée(new THREE.SphereGeometry(1, 30, 22), v => { const d = v.clone().normalize(); const k = épaisseurCheveux(d).k; formeTête(d, R, enfant, v).multiplyScalar(V?.chauve ? lerp(k, 0.86, lisse(0.1, 0.4, d.y) * lisse(-0.6, 0.2, d.x + 0.35)) : k).add(C) })
     cheveux.push(habiller(calotte, { couleur: teinte(coul, (v, c) => c.multiplyScalar(0.9 + 0.2 * Math.sin(v.x * 5 + v.z * 8) ** 2)), os: i(tête), m: mT }))
     for (const mè of mèches) {
       const pR = P(mè.segs[0].os), L = mè.long.reduce((a, b) => a + b, 0), bornes = [0]
@@ -349,7 +405,8 @@ export function créerHéros3D(enfant = false) {
     }
   }
   // fusion : deux maillages pour tout le personnage (peau/accessoires, cheveux)
-  const mPeau = new THREE.SkinnedMesh(mergeGeometries(peau, false), matériau(0x2a1c12, 16, '0.30, 0.26, 0.17'))
+  const mPeau = new THREE.SkinnedMesh(mergeGeometries(peau, false), V?.éclat ? matériau(0xfff0b0, 70, '0.55, 0.42, 0.12') : matériau(0x2a1c12, 16, '0.30, 0.26, 0.17'))
+  if (V?.éclat) mPeau.material.emissive = new THREE.Color(0x3a2a06)
   const mCheveux = new THREE.SkinnedMesh(mergeGeometries(cheveux, false), matériau(0x4a3626, 30, '0.22, 0.17, 0.11'))
   for (const g of [...peau, ...cheveux]) g.dispose()
   for (const m of [mPeau, mCheveux]) { m.frustumCulled = false; orient.add(m); m.bind(squelette, new THREE.Matrix4()) }
@@ -368,9 +425,9 @@ export function créerHéros3D(enfant = false) {
   const poings = [brasP, brasL].map(b => [b.main, 0.1, -D.main * 0.82])
   const yÉpaule = P(brasP.ép).y
   const H = {
-    enfant, D, racine, balance, orient, corps, bassin, ventre, poitrine, cou, tête, bouche, lèvre, yeux, brasP, brasL, jambeP, jambeL, pans: [{ os: panAvant, os2: panAvant2, sens: 1 }, { os: panArrière, os2: panArrière2, sens: -1 }], mèches, couteau, carquois, squelette,
+    enfant, variante, habillé, D, racine, balance, orient, corps, bassin, ventre, poitrine, cou, tête, bouche, lèvre, yeux, brasP, brasL, jambeP, jambeL, pans: [{ os: panAvant, os2: panAvant2, sens: 1 }, { os: panArrière, os2: panArrière2, sens: -1 }], mèches, couteau, carquois, squelette,
     yBassin: yHanche + D.bassinDY, handHaut: yÉpaule + D.bras + D.avantBras + D.main * 0.42, pieds, poings,
-    yLèvre: lèvre.position.y, pose: null, lacet: -0.45, dernierT: null, dernierX: 0, dernierY: 0, immobile: 0, vx: 0, vy: 0, phase: 0, victoire: 0, clin: 120, face: 1, t: 0,
+    yLèvre: lèvre.position.y, pose: null, parle: 0, lacet: -0.45, dernierT: null, dernierX: 0, dernierY: 0, immobile: 0, vx: 0, vy: 0, phase: 0, victoire: 0, clin: 120, face: 1, t: 0,
   }
   return H
 }
@@ -454,6 +511,19 @@ function poseCible(H, s, t) {
       ePz: Math.PI - 0.1 + k * 0.3, eLz: Math.PI - 0.1 - k * 0.3, cP: 0.15 + Math.max(0, k) * 0.45, cL: 0.15 + Math.max(0, -k) * 0.45, ePx: 0.2, eLx: 0.2,
       hPz: 0.35 + k * 0.2, gP: 0.6, hLz: 0.2 - k * 0.2, gL: 0.7, kP: 0.4, kL: 0.4 })
     vitesse = 0.4
+  } else if (e === 'tyro') {
+    // suspendu par les deux mains à la poignée, les jambes traînent derrière
+    const k = Math.sin(t * 0.09)
+    Object.assign(p, { sol: 0, plP: 0, plL: 0, lean: 0.06, cou: -0.12, ePz: Math.PI - 0.1, eLz: Math.PI - 0.22, cP: 0.08, cL: 0.14, ePx: 0.2, eLx: 0.2,
+      hPz: -0.32 + k * 0.05, gP: 0.75, hLz: -0.12 - k * 0.05, gL: 1.0, kP: 0.5, kL: 0.5, hPx: 0.08, hLx: 0.08 })
+    vitesse = 0.3
+  } else if (e === 'debout' || e === 'salue' || e === 'parle' || e === 'marche-lente') {
+    // humains debout : respiration, salut de la main, gestes en parlant
+    const r = Math.sin(t / 30)
+    Object.assign(p, { lean: 0.03, dos: 0.02 + r * 0.012, vol: r * 0.12, ePz: 0.08, ePx: 0.13, cP: 0.25, eLz: -0.08, eLx: 0.13, cL: 0.25, hPz: 0.03, gP: 0.04, hLz: -0.03, gL: 0.04 })
+    if (e === 'salue') { const w = Math.sin(t * 0.28); Object.assign(p, { ePz: 2.55 + w * 0.2, ePx: 0.35, cP: 0.7 + w * 0.5, bouche: 0.2 }) }
+    if (e === 'parle') Object.assign(p, { ePz: 0.5 + Math.sin(t * 0.13) * 0.35, cP: 1.0 + Math.sin(t * 0.17) * 0.3, eLz: 0.25, cL: 0.7, tête: Math.sin(t * 0.09) * 0.06 })
+    vitesse = 0.22
   } else if (e === 'grimpe') {
     const k = Math.sin(s.y * 0.18)
     Object.assign(p, { sol: 0, plP: 0, plL: 0, lean: 0.1, cou: -0.2, ePz: Math.PI - 0.5 + k * 0.45, cP: 0.7 - k * 0.35, eLz: Math.PI - 0.5 - k * 0.45, cL: 0.7 + k * 0.35, ePx: 0.4, eLx: 0.4,
@@ -485,7 +555,7 @@ function poseCible(H, s, t) {
   } else if (e === 'court' && s.sol && s.vx * s.face < -1.2) {   // dérapage : demi-tour à pleine vitesse
     Object.assign(p, { lean: 0.42, dos: 0.1, cou: 0.4, hPz: 1.05, gP: 1.25, hLz: 0.15, gL: 0.95, plP: 1, plL: 0.6, ePz: 1.4, cP: 0.6, eLz: 0.9, cL: 0.8, ePx: 0.35, eLx: 0.35 })
     vitesse = 0.35
-  } else if (e === 'court' && sp > (enfant ? 0.5 : 0.62)) {
+  } else if (e === 'court' && sp > (enfant ? 0.5 : 0.62) && !H.habillé) {
     galop(p, H.phase, enfant); vitesse = 0.4
   } else if (e === 'court') {
     bipède(p, H.phase, sp); vitesse = 0.35
@@ -558,8 +628,9 @@ function appliquer(H, p) {
   // la cheville garde le pied à plat sur le sol pendant l'appui (pl), sinon elle suit le tibia
   jp.h.rotation.set(-p.hPx, 0, p.hPz); jp.genou.rotation.set(0, 0, -p.gP); jp.cheville.rotation.set(0, 0, p.kP - p.plP * (p.hPz - p.lean - p.gP))
   jl.h.rotation.set(p.hLx, 0, p.hLz); jl.genou.rotation.set(0, 0, -p.gL); jl.cheville.rotation.set(0, 0, p.kL - p.plL * (p.hLz - p.lean - p.gL))
-  H.bouche.scale.set(1, 1 + p.bouche * 2.4, 1 + p.bouche * 0.15)
-  H.lèvre.position.y = H.yLèvre - p.bouche * 0.2 * H.D.R
+  const ouv = p.bouche + (H.parle ? H.parle * (0.35 + 0.35 * Math.sin(H.t * 0.55)) : 0)
+  H.bouche.scale.set(1, 1 + ouv * 2.4, 1 + ouv * 0.15)
+  H.lèvre.position.y = H.yLèvre - ouv * 0.2 * H.D.R
   // appuis : le point le plus bas (talon, orteils, et poings s'ils servent d'appui) touche exactement le sol
   if (p.sol > 0.001) {
     let pied = Infinity, poing = Infinity
@@ -650,7 +721,7 @@ export function animerHéros3D(H, s, t) {
   const visé = e === 'grimpe' ? Math.PI / 2 + (s.face > 0 ? -0.35 : 0.35)
     : e === 'glisse' ? (s.face > 0 ? -1.15 : Math.PI + 1.15)
       : e === 'nage' ? (s.face > 0 ? -0.2 : Math.PI + 0.2)
-        : (e === 'liane' || e === 'corde') ? (s.face > 0 ? -0.6 : Math.PI + 0.6)
+        : (e === 'liane' || e === 'corde' || e === 'tyro') ? (s.face > 0 ? -0.6 : Math.PI + 0.6)
           : (s.face > 0 ? -0.45 : Math.PI + 0.45)
   H.lacet = mêmeTour(H.lacet, visé); H.lacet += (visé - H.lacet) * (dt > 0 ? 1 - Math.pow(0.75, dt) : 0)
   H.orient.rotation.y = H.lacet

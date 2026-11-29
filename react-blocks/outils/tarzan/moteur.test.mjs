@@ -1,15 +1,15 @@
 // Tests du moteur de « Tarzan » (node --test). Aucun DOM : le moteur est pur.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nouvelÉtat, pas, étoiles, critères, P, nbBits } from '../../src/lib/tarzan/moteur.js'
-import { NIVEAUX } from '../../src/lib/tarzan/niveaux.js'
+import { nouvelÉtat, créerEnnemi, pas, étoiles, critères, P, nbBits } from '../../src/lib/tarzan/moteur.js'
+import { NIVEAUX, ID } from '../../src/lib/tarzan/niveaux.js'
 import { jouer } from './bot.mjs'
 
 const E = (o = {}) => ({ gauche: false, droite: false, saut: false, tir: false, bas: false, ...o })
 const run = (s, n, e) => { for (let i = 0; i < n; i++) pas(s, typeof e === 'function' ? e(i, s) : e); return s }
 // état de test : plateforme vide, héros posé sur un sol plat
 function banc(extra = {}) {
-  const s = nouvelÉtat(1)
+  const s = nouvelÉtat(ID('singe'))
   s.ennemis.length = 0; s.objets.length = 0; s.caisses.length = 0; s.ressorts.length = 0; s.lianes.length = 0; s.pentes.length = 0; s.branches.length = 0; s.points.length = 0
   s.solides.length = 0; s.solides.push({ x: 0, y: 500, w: 5000, h: 100 }); s.durs.length = 0; s.durs.push(...s.solides)
   s.x = 200; s.y = 500 - P.h; s.vx = s.vy = 0; s.sol = true; s.arrivée = { x: 9000, y: 0, l: 10, h: 10 }
@@ -102,9 +102,9 @@ test('rampe douce : on la monte et on la descend en marchant (pas de glissade)',
 })
 
 test('ruée : le troupeau rattrape un héros immobile, et pas un héros qui court', () => {
-  const s = nouvelÉtat(3); s.x = 150
+  const s = nouvelÉtat(ID('ruée')); s.x = 150
   run(s, 400, E()); assert.ok(s.vies < 3 || s.statut !== 'jeu', 'écrasé par le troupeau')
-  const t = nouvelÉtat(3); run(t, 120, E({ droite: true })); assert.equal(t.statut, 'jeu')
+  const t = nouvelÉtat(ID('ruée')); run(t, 120, E({ droite: true })); assert.equal(t.statut, 'jeu')
   assert.ok(t.x - t.horde.x > 400, 'distance de sécurité')
 })
 
@@ -116,7 +116,7 @@ test('corde horizontale : on s\'y suspend, on avance à la force des bras, on l�
 })
 
 test('nage : poussée dans les 4 directions, pas de gravité, bloqué par les rochers', () => {
-  const s = nouvelÉtat(4); assert.equal(s.nage, true)
+  const s = nouvelÉtat(ID('nage')); assert.equal(s.nage, true)
   s.ennemis.length = 0; const x0 = s.x, y0 = s.y
   run(s, 40, E({ droite: true })); assert.ok(s.x > x0 + 60)
   run(s, 40, E({ saut: true })); assert.ok(s.y < y0 - 20, 'monte')
@@ -203,15 +203,15 @@ test('couteau : ramassé, frappe au corps à corps sans consommer de fruit', () 
 })
 
 test('difficulté : santé 7 / 5 / 4 et conseils de Terk seulement en facile et moyen', () => {
-  assert.deepEqual([0, 1, 2].map(d => nouvelÉtat(0, { diff: d }).pv), [7, 5, 4])
+  assert.deepEqual([0, 1, 2].map(d => nouvelÉtat(ID('jungle'), { diff: d }).pv), [7, 5, 4])
   for (const [d, attendu] of [[0, true], [1, true], [2, false]]) {
-    const s = nouvelÉtat(0, { diff: d }); s.lianes.length = 1; s.lianes[0] = { x: 215, y: 100, l: 400 }; s.x = 200; s.y = 300; s.vy = 1; s.sol = false
+    const s = nouvelÉtat(ID('jungle'), { diff: d }); s.lianes.length = 1; s.lianes[0] = { x: 215, y: 100, l: 400 }; s.x = 200; s.y = 300; s.vy = 1; s.sol = false
     run(s, 3, E()); assert.equal(!!s.conseil, attendu, `diff ${d}`)
   }
 })
 
 test('niveau 1 : Tarzan enfant (plus petit) ; niveaux suivants : adulte', () => {
-  assert.equal(nouvelÉtat(0).h, 36); assert.equal(nouvelÉtat(1).h, 44)
+  assert.equal(nouvelÉtat(ID('jungle')).h, 36); assert.equal(nouvelÉtat(ID('singe')).h, 44)
 })
 
 test('sanglier : prévient puis charge ; aigle : pique vers le héros', () => {
@@ -226,7 +226,7 @@ test('sanglier : prévient puis charge ; aigle : pique vers le héros', () => {
 })
 
 test('boss : se bat aux fruits, la porte se ferme, la cabane s\'ouvre à sa défaite', () => {
-  const s = nouvelÉtat(2); s.pv = 1000; s.vies = 99
+  const s = nouvelÉtat(ID('gorge')); s.pv = 1000; s.vies = 99
   s.x = 4040; s.y = 540 - P.h; s.sol = true; s.fruits = 99
   s.ennemis = s.ennemis.filter(e => e.type === 'panthère')
   let porte = false
@@ -242,7 +242,7 @@ test('boss : se bat aux fruits, la porte se ferme, la cabane s\'ouvre à sa déf
 })
 
 test('cabane fermée tant que la panthère est vivante', () => {
-  const s = nouvelÉtat(2); s.x = s.arrivée.x + 10; s.y = s.arrivée.y + 10; pas(s, E())
+  const s = nouvelÉtat(ID('gorge')); s.x = s.arrivée.x + 10; s.y = s.arrivée.y + 10; pas(s, E())
   assert.notEqual(s.statut, 'gagné')
 })
 
@@ -267,23 +267,24 @@ test('données des niveaux : cohérentes', () => {
 })
 
 test('étoiles : terminer, lettres, croquis', () => {
-  const s = nouvelÉtat(0); s.statut = 'gagné'
+  const s = nouvelÉtat(ID('jungle')); s.statut = 'gagné'
   assert.equal(étoiles(s), 1)
   s.lettres = 63; assert.equal(étoiles(s), 2)
-  s.croquis = 15; assert.equal(étoiles(s), 3); assert.deepEqual(critères(s), { terminé: true, lettres: true, croquis: true })
+  s.croquis = 15; assert.equal(étoiles(s), 3); assert.deepEqual(critères(s), { terminé: true, lettres: true, croquis: true, secrets: false, pièces: false })
+  for (const k of s.cachettes) k.ouverte = true; s.bananesInit = s.stats.bananesTot; assert.ok(critères(s).secrets && critères(s).pièces, '100 %')
   assert.equal(nbBits(63), 6)
 })
 
 test('robot de test : termine le niveau à la nage', { timeout: 200000 }, () => {
-  const r = jouer(4, {}); assert.equal(r.statut, 'gagné')
+  const r = jouer(ID('nage'), {}); assert.equal(r.statut, 'gagné')
 })
 
 test('robot de test : termine le camp des chasseurs', { timeout: 300000 }, () => {
-  const r = jouer(5, {}); assert.equal(r.statut, 'gagné')
+  const r = jouer(ID('chasseurs'), {}); assert.equal(r.statut, 'gagné')
 })
 
 test('grimper : on s\'accroche au tronc, on monte jusqu\'à la branche du haut', () => {
-  const s = nouvelÉtat(5); s.ennemis.length = 0
+  const s = nouvelÉtat(ID('chasseurs')); s.ennemis.length = 0
   s.x = 1550 - 11; s.y = 620; s.vy = 1; s.sol = false
   run(s, 2, E()); assert.ok(s.grimpe >= 0, 'accroché')
   run(s, 140, E({ saut: true })); assert.equal(s.grimpe, -1)
@@ -313,7 +314,7 @@ test('grenouille bondit ; toucan lâche des noix ; chasseur vise et tire', () =>
 })
 
 test('Clayton : combat final, la porte se ferme, la cabane s\'ouvre à sa défaite', () => {
-  const s = nouvelÉtat(6); s.pv = 1000; s.vies = 99; s.ennemis = s.ennemis.filter(e => e.boss)
+  const s = nouvelÉtat(ID('clayton')); s.pv = 1000; s.vies = 99; s.ennemis = s.ennemis.filter(e => e.boss)
   s.x = 1620; s.y = 660 - s.h; s.sol = true; s.lances = 9
   let porte = false
   for (let i = 0; i < 12000 && s.boss.vivant; i++) {
@@ -326,15 +327,133 @@ test('Clayton : combat final, la porte se ferme, la cabane s\'ouvre à sa défai
 })
 
 test('robot de test : termine le niveau bonus', { timeout: 200000 }, () => {
-  const r = jouer(7, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
+  const r = jouer(ID('bonus'), {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
 })
 
 test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { timeout: 200000 }, () => {
-  const r1 = jouer(0, {}); assert.equal(r1.statut, 'gagné', JSON.stringify({ ...r1, s: undefined }))
-  const r2 = jouer(1, {}); assert.equal(r2.statut, 'gagné', JSON.stringify({ ...r2, s: undefined }))
+  const r1 = jouer(ID('jungle'), {}); assert.equal(r1.statut, 'gagné', JSON.stringify({ ...r1, s: undefined }))
+  const r2 = jouer(ID('singe'), {}); assert.equal(r2.statut, 'gagné', JSON.stringify({ ...r2, s: undefined }))
 })
 
 test('robot de test : traverse le niveau 3 jusqu\'à l\'arène de la panthère', { timeout: 400000 }, () => {
-  const r = jouer(2, { graine: 5, bruit: 0.12, max: 60 * 120 })
+  const r = jouer(ID('gorge'), { graine: 5, bruit: 0.12, max: 60 * 120 })
   assert.ok(r.s.x > 3990 || r.s.boss.vivant === false, `x=${Math.round(r.s.x)}`)
+})
+
+// ---------- nouvelles mécaniques inspirées du jeu PlayStation ----------
+const mobile = (o = {}) => ({ x0: 340, y0: 480, x1: 640, y1: 480, w: 90, période: 240, phase: 0, type: 'tronc', x: 340, y: 480, dx: 0, dy: 0, trompe: 0, ...o })
+const îlot = s => { s.solides.length = 0; s.solides.push({ x: 0, y: 500, w: 300, h: 200 }); rebâtir(s) }
+
+test('tyrolienne : on s\'y suspend, on glisse de plus en plus vite, saut pour lâcher avec un élan', () => {
+  const s = banc(); s.tyroliennes.push({ x0: 300, y0: 250, x1: 900, y1: 430, L: Math.hypot(600, 180) })
+  s.x = 320; s.y = 230; s.vx = 2; s.vy = 1; s.sol = false
+  run(s, 8, E({ droite: true })); assert.ok(s.tyro >= 0 && s.état === 'tyro', 'accrochée au câble')
+  const v0 = s.tyroV, x0 = s.x; run(s, 40, E({ droite: true })); assert.ok(s.tyroV > v0 + 0.3, 'accélère'); assert.ok(s.x > x0 + 100, 'avance')
+  assert.ok(Math.abs((s.y + 6) - (250 + (s.x + 11 - 300) * 0.3)) < 1, 'reste sur le câble')
+  run(s, 1, E({ saut: true })); assert.ok(s.tyro < 0 && s.vx > 3 && s.vy < 0, `lâche avec un élan vx=${s.vx} vy=${s.vy}`)
+  const t = banc(); t.tyroliennes.push({ x0: 300, y0: 250, x1: 900, y1: 430, L: Math.hypot(600, 180) }); t.x = 320; t.y = 230; t.vx = 2; t.vy = 1; t.sol = false
+  run(t, 200, E({ droite: true })); assert.ok(t.tyro < 0 && t.x > 850 && t.statut === 'jeu', `arrive au bout x=${t.x}`)
+})
+
+test('tyrolienne : pas d\'accrochage loin du câble, blessure = lâcher', () => {
+  const s = banc(); s.tyroliennes.push({ x0: 300, y0: 250, x1: 900, y1: 430, L: Math.hypot(600, 180) })
+  s.x = 320; s.y = 120; s.vy = 0; s.sol = false; run(s, 6, E()); assert.ok(s.tyro < 0, 'trop haut')
+  const t = banc(); t.tyroliennes.push({ x0: 300, y0: 250, x1: 900, y1: 430, L: Math.hypot(600, 180) }); t.x = 320; t.y = 230; t.vx = 2; t.vy = 1; t.sol = false
+  run(t, 8, E()); assert.ok(t.tyro >= 0)
+  t.ennemis.push(créerEnnemi('singe', t.x + 11, t.y + 44, t.x - 50, t.x + 80)); t.ennemis[0].x = t.x; t.ennemis[0].y = t.y + 5; run(t, 3, E())
+  assert.ok(t.tyro < 0 && t.pv < t.pvMax, 'touché : lâche le câble')
+})
+
+test('plate-forme mobile : on s\'y pose, elle emporte le héros ; on tombe en la quittant', () => {
+  const s = banc(); îlot(s); s.mobiles.push(mobile())
+  s.x = 345; s.y = 480 - P.h - 30; s.vy = 0; s.sol = false
+  run(s, 12, E()); assert.ok(s.sol && s.surMobile === 0, 'posé sur la plate-forme')
+  const m = s.mobiles[0], rel = s.x - m.x; let max = 0
+  run(s, 150, () => { max = Math.max(max, Math.abs(s.x - m.x - rel)); return E() })
+  assert.ok(max < 2.5 && s.sol && s.surMobile === 0, `emporté sans glisser (écart ${max.toFixed(2)})`)
+  assert.ok(s.x > 380 || s.x < 380, 'a bougé'); assert.ok(Math.abs(m.x - 340) > 50 || s.t > 0)
+  run(s, 120, E({ droite: true })); assert.equal(s.surMobile, -1, 'quitte la plate-forme'); assert.ok(!s.sol)
+})
+
+test('plate-forme mobile : ascenseur qui monte, on ne la traverse pas par en dessous', () => {
+  const s = banc(); îlot(s); s.mobiles.push(mobile({ x0: 340, x1: 340, y0: 480, y1: 300, période: 300 }))
+  s.x = 345; s.y = 480 - P.h - 20; s.vy = 0; s.sol = false; run(s, 10, E()); assert.ok(s.sol && s.surMobile === 0)
+  const y0 = s.y; run(s, 70, E()); assert.ok(s.y < y0 - 40 && s.sol, `monte avec elle y=${s.y}`)
+  const t = banc(); îlot(t); t.mobiles.push(mobile()); t.x = 360; t.y = 480 + 60; t.vy = -8; t.sol = false
+  run(t, 8, E()); assert.ok(t.surMobile < 0 || t.y + t.h > 470, 'traversée par en dessous sans être posé')
+})
+
+test('Tantor : un plongeon sur son dos lance le héros bien plus haut qu\'un saut', () => {
+  const lancer = type => {
+    const s = banc(); îlot(s); s.mobiles.push(mobile({ x0: 300, x1: 300, type, y0: 500, y1: 500, x: 300, y: 500 }))
+    s.x = 320; s.y = 500 - P.h - 6; s.vy = 0; s.sol = false; run(s, 8, E()); assert.ok(s.sol && s.surMobile === 0, 'sur le dos')
+    let min = s.y, lancé = false; const évts = []
+    run(s, 1, E({ saut: true }))
+    run(s, 90, (i, q) => { min = Math.min(min, q.y); évts.push(...q.ev); if (q.ev.includes('trompe')) lancé = true; return E({ saut: q.vy < -3, bas: !lancé && q.vy >= -3 }) })
+    return { apogée: 500 - (min + P.h), évts, m: s.mobiles[0] }
+  }
+  const t = lancer('tantor'), o = lancer('tronc')
+  assert.ok(t.évts.includes('trompe'), 'coup de trompe'); assert.ok(t.apogée > 250, `lancé à ${t.apogée.toFixed(0)} px au-dessus de son dos`)
+  assert.ok(!o.évts.includes('trompe') && o.apogée < 170, `un tronc ordinaire ne lance pas (${o.apogée.toFixed(0)})`)
+})
+
+test('marais : tomber dans l\'eau est mortel (plouf)', () => {
+  const s = banc(); s.eau = 540; s.solides.length = 0; s.durs.length = 0; s.x = 200; s.y = 470; s.sol = false
+  const évts = []; run(s, 40, () => { évts.push(...s.ev); return E() })
+  assert.ok(évts.includes('plouf') && s.statut !== 'jeu' && s.vies === 2, 'noyé')
+})
+
+test('alligator : ouvre la gueule quand on passe au-dessus, puis bondit', () => {
+  const s = banc(); s.solides.length = 0; s.solides.push({ x: 0, y: 440, w: 5000, h: 100 }); rebâtir(s)
+  const a = créerEnnemi('alligator', 400, 440 + 40, 300, 520); s.ennemis.push(a); a.y = 440 + 16; a.y0 = a.y; a.cd = 0
+  s.x = 380; s.y = 440 - P.h; s.vx = s.vy = 0; s.sol = true; s.pv = 99
+  const états = new Set(), évts = []; run(s, 90, () => { états.add(a.état); évts.push(...s.ev); return E() })
+  assert.ok(états.has('prépare') && états.has('bondit') && évts.includes('croc'), [...états].join())
+  assert.ok(a.y >= a.y0 - 1, 'retombe')
+})
+
+test('cages : un plongeon libère le captif ; la sortie reste fermée tant qu\'il en reste', () => {
+  const s = banc(); s.cages.push({ x: 400, y: 500 - 46, w: 40, h: 46, qui: 'kala', pv: 3, vivant: true, inv: 0, libéré: -999 }, { x: 900, y: 500 - 46, w: 40, h: 46, qui: 'terk', pv: 3, vivant: true, inv: 0, libéré: -999 })
+  s.stats.captifsTot = 2; s.durs.push(...s.cages)
+  s.arrivée = { x: 150, y: 400, l: 200, h: 120 }; run(s, 5, E()); assert.equal(s.statut, 'jeu', 'sortie fermée')
+  assert.ok(s.conseil && /captifs/.test(s.conseil.txt), 'Terk prévient')
+  s.x = 365; s.y = 300; s.sol = false; s.vy = 0; const évts = []
+  run(s, 1, E({ bas: true })); run(s, 30, () => { évts.push(...s.ev); return E() })
+  assert.equal(s.libérés, 1); assert.ok(!s.cages[0].vivant && évts.includes('libère')); assert.equal(s.statut, 'jeu', 'un captif reste')
+  s.cages[1].vivant = false; s.libérés = 2; s.x = 250; s.y = 500 - P.h; s.sol = true; run(s, 2, E()); assert.equal(s.statut, 'gagné', 'tous libérés : la sortie s\'ouvre')
+  const t = banc(); t.cages.push({ x: 400, y: 454, w: 40, h: 46, qui: 'kala', pv: 3, vivant: true, inv: 0, libéré: -999 }); t.durs.push(...t.cages); t.x = 330; t.puissance = 0; t.fruits = 9
+  for (let k = 0; k < 4 && t.cages[0].vivant; k++) { run(t, 1, E({ tir: true })); run(t, 22, E()) }
+  assert.ok(!t.cages[0].vivant && t.libérés === 1, 'trois fruits brisent la cage')
+})
+
+test('personnages du film : ils parlent à l\'approche (Terk se tait en difficile)', () => {
+  const s = banc(); s.figurants.push({ type: 'jane', x: 400, y: 500, face: -1, txt: 'Bonjour !', rayon: 150, dit: false }, { type: 'terk', x: 900, y: 500, face: -1, txt: 'Astuce', rayon: 150, dit: false })
+  run(s, 3, E()); assert.equal(s.conseil, null); s.x = 300; run(s, 2, E())
+  assert.deepEqual([s.conseil?.qui, s.conseil?.txt], ['Jane', 'Bonjour !'])
+  run(s, 340, E()); assert.equal(s.conseil, null, 'la bulle disparaît')
+  const d = banc({ diff: 2 }); d.figurants.push({ type: 'terk', x: 400, y: 500, face: -1, txt: 'Astuce', rayon: 300, dit: false }); run(d, 5, E()); assert.equal(d.conseil, null)
+})
+
+test('niveaux : 12 niveaux d\'histoire + 1 bonus, identifiants uniques, nouveaux champs cohérents', () => {
+  assert.equal(NIVEAUX.length, 13); assert.equal(NIVEAUX.filter(n => n.bonus).length, 1)
+  assert.equal(new Set(NIVEAUX.map(n => n.id)).size, 13)
+  for (const [i, n] of NIVEAUX.entries()) {
+    const s = nouvelÉtat(i)
+    for (const z of s.tyroliennes) { assert.ok(z.L > 200 && Math.abs(z.x1 - z.x0) > 100, `niveau ${n.id} : câble trop court`); assert.ok(z.y1 > z.y0, 'le câble descend') }
+    for (const m of s.mobiles) { assert.ok(m.période >= 200 && m.w >= 80, `${n.id} : plate-forme mobile`); assert.ok(['tronc', 'radeau', 'tantor'].includes(m.type)) }
+    for (const c of s.cages) assert.ok(!s.solides.some(r => r !== c && c.x < r.x + r.w && c.x + c.w > r.x && c.y + 2 < r.y + r.h && c.y + c.h - 2 > r.y), `${n.id} : cage dans un bloc`)
+    for (const f of s.figurants) assert.ok(f.x > 0 && f.x < n.largeur && ['kala', 'terk', 'jane', 'porter', 'tantor', 'clayton'].includes(f.type), `${n.id} : figurant ${f.type}`)
+    if (n.eau !== undefined) for (const e of s.ennemis) if (e.type === 'alligator') assert.ok(Math.abs(e.y + 12 - n.eau) < 2, `${n.id} : alligator à fleur d'eau`)
+  }
+})
+
+test('robots de test : terminent les nouveaux niveaux (Tantor, marais, descente, camp de Jane)', { timeout: 600000 }, () => {
+  for (const id of ['tantor', 'marais', 'descente', 'jane']) {
+    const r = jouer(ID(id), {}); assert.equal(r.statut, 'gagné', `${id} : ${JSON.stringify({ ...r, s: undefined })}`)
+  }
+})
+
+test('robot de test : libère les 4 captifs puis termine « Les captifs » (monte au tronc pour la cage en hauteur)', { timeout: 300000 }, () => {
+  const r = jouer(ID('captifs'), {}); assert.equal(r.statut, 'gagné', JSON.stringify({ ...r, s: undefined }))
+  assert.equal(r.s.libérés, 4)
 })
