@@ -205,3 +205,20 @@ test('parties au hasard : toujours terminées, jamais d\'incohérence (duo et é
     const { état } = rejouer(journal); assert.deepEqual(état, s, 'rejouer redonne exactement l\'état'); assert.equal(appliquer(s, ['f']), null)
   }
 })
+
+test('début de partie : tout ce qui vient de l\'extérieur est vérifié', () => {
+  const bon = débutDePartie({ mode: 'duo', code: 'VERIF' }), bonC = débutDePartie({ mode: 'classique', code: 'VERIC' })
+  assert.doesNotThrow(() => nouvelÉtat(bon)); assert.doesNotThrow(() => nouvelÉtat(bonC))
+  const refuse = (d, msg) => assert.throws(() => nouvelÉtat(d), undefined, msg)
+  refuse(null, 'null'); refuse({ ...bon, mode: 'autre' }, 'mode'); refuse({ ...bon, code: 42 }, 'code'); refuse({ ...bon, code: 'X'.repeat(50) }, 'code trop long')
+  refuse({ ...bon, mots: bon.mots.slice(1) }, '24 mots'); refuse({ ...bon, mots: bon.mots.map((m, i) => (i ? m : { x: 1 })) }, 'mot objet'); refuse({ ...bon, mots: bon.mots.map((m, i) => (i ? m : '')) }, 'mot vide')
+  refuse({ ...bon, mots: bon.mots.map((m, i) => (i ? m : 'x'.repeat(31))) }, 'mot trop long')
+  refuse({ ...bon, A: bon.A.slice(1) + 'Z' }, 'clé A avec une lettre inconnue'); refuse({ ...bon, B: 42 }, 'clé B'); refuse({ ...bon, jetons: 0 }, 'jetons'); refuse({ ...bon, jetons: 1.5 }, 'jetons décimaux'); refuse({ ...bon, jetons: '9' }, 'jetons texte')
+  refuse({ ...bonC, clé: bonC.clé.slice(1) + 'V' }, 'clé équipes avec V'); refuse({ ...bonC, début: 'X' }, 'équipe de début')
+  // les noms douteux sont remplacés, jamais affichés tels quels
+  assert.deepEqual(nouvelÉtat({ ...bon, noms: { A: { x: 1 }, B: '   ' } }).noms, { A: 'Joueur 1', B: 'Joueur 2' })
+  assert.equal(nouvelÉtat({ ...bon, noms: { A: 'x'.repeat(40), B: 'Zoé' } }).noms.A.length, 14)
+  assert.deepEqual(nouvelÉtat({ ...bonC, noms: null }).noms, { R: 'Rouge', B: 'Bleu' })
+  assert.throws(() => rejouer([{ ...bon, A: 'Z'.repeat(25) }]))
+})
+

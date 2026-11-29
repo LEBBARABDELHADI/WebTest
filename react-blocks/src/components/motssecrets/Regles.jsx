@@ -49,6 +49,14 @@ export default function Regles({ T, onFermer }) {
           <li>Pour deviner, on touche un mot puis on <b>valide</b> : impossible de se tromper d'un coup de doigt.</li>
         </ul>
 
+        <h2 style={titre}>📱 Chacun son téléphone (duo en ligne)</h2>
+        <ul style={liste}>
+          <li>Joueur 1 crée la partie et partage le <b>code</b> (ou le lien d'invitation) ; Joueur 2 le saisit dans « Rejoindre une partie ».</li>
+          <li>Chacun voit <b>sa propre carte secrète</b> sur son écran, en permanence quand c'est à lui de donner l'indice ; elle reste cachée pour l'autre.</li>
+          <li>Les coups de l'un apparaissent tout de suite chez l'autre. Si la connexion coupe, la partie reprend toute seule au retour du réseau.</li>
+          <li>Les échanges passent par des relais publics gratuits et sont chiffrés avec le code de la partie.</li>
+        </ul>
+
         <h2 style={titre}>✍️ Donner un bon indice</h2>
         <ul style={liste}>
           <li>Un seul mot, sans espace.</li>

@@ -3,6 +3,7 @@ import Icon from '../Icon'
 import { grotesk, serif } from '../../lib/theme'
 import { compteurs, rejouer, vérifierIndice, vueCartes } from '../../lib/motssecrets/moteur'
 import Plateau, { BoutonSecret } from './Plateau'
+import { bloc, bouton } from './styles'
 
 // Écran de partie de « Mots secrets ».
 //  • Un seul téléphone (moi = null) : le téléphone passe de main en main. Un écran de passage cache tout avant chaque rôle, la carte
@@ -13,12 +14,6 @@ const autreJoueur = j => (j === 'A' ? 'B' : 'A')
 const autreÉquipe = é => (é === 'R' ? 'B' : 'R')
 const SYMBOLE_RÉSULTAT = { ok: '✓', gagné: '✓', passant: '✕', autre: '✕', piège: '☠', fin: '⏹' }
 const nomÉquipe = é => `l'équipe ${ÉQUIPE[é].nom.toLowerCase()}`
-
-const bouton = (T, primaire = true, extra = null) => ({
-  minHeight: 52, padding: '0 18px', borderRadius: 14, fontWeight: 800, fontSize: 16, cursor: 'pointer', fontFamily: grotesk, boxSizing: 'border-box',
-  border: primaire ? 'none' : `1.5px solid ${T.border}`, background: primaire ? T.accent : T.surface, color: primaire ? T.accentText : T.text, ...extra,
-})
-const bloc = T => ({ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, padding: '10px 12px', boxSizing: 'border-box' })
 
 // Phrase décrivant le dernier événement (résultat d'une tentative) : { ton: 'bien' | 'mal' | 'neutre', texte }
 function résultat(s) {
@@ -127,11 +122,31 @@ function Consigne({ T, emoji, titre, détail }) {
   )
 }
 
-function BandeauIndice({ s, T, qui }) {
+function BandeauRésultat({ T, r }) {
+  const c = COULEUR_TON(T, r.ton)
+  return <div data-dernier role="status" style={{ padding: '8px 12px', borderRadius: 10, background: c.fond, color: c.texte, fontSize: 14, fontWeight: 700 }}>{r.texte}</div>
+}
+
+// État de la liaison en ligne (relais joignables, partenaire présent)
+function Liaison({ T, liaison, rôle, fin }) {
+  const hors = liaison.relaisPrêts === 0
+  if (fin && !hors) return null
+  const texte = hors ? 'Hors ligne : reconnexion en cours…' : liaison.partenaire ? 'En ligne avec ton partenaire' : 'Ton partenaire n\'est pas connecté pour le moment'
+  const couleur = hors ? T.danger : liaison.partenaire ? '#2f9e5e' : '#f0a839'
+  return (
+    <div data-liaison role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 12px', borderRadius: 10, border: `1px solid ${T.border}`, background: T.surface, fontSize: 13 }}>
+      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: couleur, flexShrink: 0 }} />
+      <span style={{ fontWeight: 700 }}>{texte}</span>
+      <span style={{ color: T.textMuted, marginLeft: 'auto' }}>{rôle} · relais {liaison.relaisPrêts}/{liaison.relaisTotal}</span>
+    </div>
+  )
+}
+
+function BandeauIndice({ s, T, libellé }) {
   return (
     <div data-bandeau style={{ ...bloc(T), display: 'flex', alignItems: 'center', gap: 12, background: T.accentSoft }}>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 12, color: T.textMuted }}>Indice de {qui}</div>
+        <div style={{ fontSize: 12, color: T.textMuted }}>{libellé}</div>
         <div data-indice style={{ fontSize: 'clamp(22px, 7vw, 30px)', fontWeight: 900, letterSpacing: '.04em', fontFamily: grotesk, overflowWrap: 'anywhere', lineHeight: 1.1 }}>{s.indice.mot}</div>
       </div>
       <div aria-label={s.indice.n ? `${s.indice.n} mot${s.indice.n > 1 ? 's' : ''} visé${s.indice.n > 1 ? 's' : ''}` : 'Nombre de mots illimité'} style={{ minWidth: 52, textAlign: 'center', padding: '6px 10px', borderRadius: 12, background: T.accent, color: T.accentText, fontWeight: 900, fontSize: 24, fontFamily: grotesk }}>{s.indice.n || '∞'}</div>
@@ -173,14 +188,13 @@ function FormulaireIndice({ s, T, onDonner }) {
   )
 }
 
-function Historique({ s, T }) {
+function Historique({ s, T, nom }) {
   const tours = []
   for (const h of s.historique) {
     if (h.t === 'i') tours.push({ tour: h.tour, qui: h.qui, mot: h.mot, n: h.n, actions: [] })
     else if (tours.length) tours[tours.length - 1].actions.push(h)
   }
   if (!tours.length) return null
-  const nom = qui => (s.mode === 'duo' ? s.noms[qui] : `Équipe ${ÉQUIPE[qui].nom.toLowerCase()}`)
   return (
     <details data-historique style={{ ...bloc(T), fontSize: 14 }}>
       <summary style={{ cursor: 'pointer', fontWeight: 700, minHeight: 28, display: 'flex', alignItems: 'center' }}>Historique ({tours.length} tour{tours.length > 1 ? 's' : ''})</summary>
@@ -198,7 +212,7 @@ function Historique({ s, T }) {
   )
 }
 
-function PanneauFin({ s, T, onRejouer, onQuitter }) {
+function PanneauFin({ s, T, moi, suite, onRejouer, onSuivre, onQuitter }) {
   let titre, détail, emoji, ok
   const piègeMot = s.dernier?.res === 'piège' ? s.mots[s.dernier.i].toUpperCase() : ''
   if (s.mode === 'duo') {
@@ -217,8 +231,10 @@ function PanneauFin({ s, T, onRejouer, onQuitter }) {
       <h2 style={{ margin: 0, fontFamily: serif, fontStyle: 'italic', fontWeight: 600, fontSize: 'clamp(24px, 6.5vw, 30px)' }}>{titre}</h2>
       <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.5 }}>{détail}</p>
       <p style={{ margin: 0, fontSize: 12.5, opacity: 0.85 }}>La grille montre maintenant toutes les cartes secrètes.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 4 }}>
-        <button type="button" data-action="rejouer" onClick={onRejouer} style={bouton(T)}>Rejouer</button>
+      {moi === 'B' && !suite && <p data-attente style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>Ton partenaire peut lancer une nouvelle partie : elle t'attendra ici.</p>}
+      <div style={{ display: 'grid', gridTemplateColumns: moi === 'B' && !suite ? '1fr' : '1fr 1fr', gap: 10, marginTop: 4 }}>
+        {moi !== 'B' && <button type="button" data-action="rejouer" onClick={onRejouer} style={bouton(T)}>Rejouer</button>}
+        {moi === 'B' && suite && <button type="button" data-action="suivre" onClick={onSuivre} style={bouton(T)}>Rejoindre la nouvelle partie</button>}
         <button type="button" data-action="menu" onClick={onQuitter} style={bouton(T, false)}>Menu</button>
       </div>
     </section>
@@ -227,18 +243,19 @@ function PanneauFin({ s, T, onRejouer, onQuitter }) {
 
 // ---------- écran de jeu (une phase) ----------
 // Remonté à chaque changement de tour, de phase ou de tentative : la sélection et la carte maintenue repartent de zéro.
-function EcranJeu({ s, T, moi, onÉvénement, onRejouer, onQuitter }) {
+function EcranJeu({ s, T, moi, suite, onÉvénement, onRejouer, onSuivre, onQuitter }) {
   const [tenu, setTenu] = useState(false)
+  const [cléVisible, setCléVisible] = useState(() => !!moi && moi === s.donneur)       // en ligne : on voit sa carte quand on donne l'indice, on peut l'afficher sinon
   const [sélection, setSélection] = useState(null)
   const duo = s.mode === 'duo'
   const espion = duo ? s.donneur : s.équipe
   const devineur = duo ? autreJoueur(s.donneur) : s.équipe
   const peutAgir = !moi || (s.phase === 'indice' ? moi === espion : moi === devineur)
-  const nom = j => (duo ? s.noms[j] : `L'équipe ${ÉQUIPE[j].nom.toLowerCase()}`)
+  const nom = j => (!duo ? `L'équipe ${ÉQUIPE[j].nom.toLowerCase()}` : moi ? (j === moi ? 'Toi' : 'Ton partenaire') : s.noms[j])
 
   let voir = null
   if (s.fin) voir = 'tout'
-  else if (moi) voir = moi
+  else if (moi) voir = cléVisible ? moi : null
   else if (s.phase === 'indice' && tenu) voir = duo ? s.donneur : 'équipes'
   const cartes = vueCartes(s, voir).map(c => (duo && !s.fin && s.phase === 'devine' && c.marques.includes(s.donneur) ? { ...c, bloquée: true } : c))
   const choisir = i => setSélection(p => (p === i ? null : i))
@@ -247,18 +264,24 @@ function EcranJeu({ s, T, moi, onÉvénement, onRejouer, onQuitter }) {
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <Statut s={s} T={T} />
-      {s.fin ? <PanneauFin s={s} T={T} onRejouer={onRejouer} onQuitter={onQuitter} /> : s.phase === 'indice' ? (
-        <Consigne T={T} emoji="🕵️" titre={peutAgir ? `${nom(espion)} : donne un indice` : `${nom(espion)} cherche un indice…`}
-          détail={!peutAgir ? 'Sa carte secrète est cachée pour toi : patiente.' : moi ? 'Tu vois ta carte secrète sur la grille.' : duo ? `${nom(devineur)}, détourne le regard.` : 'Les autres joueurs ne regardent pas l\'écran.'} />
+      {s.fin ? <PanneauFin s={s} T={T} moi={moi} suite={suite} onRejouer={onRejouer} onSuivre={onSuivre} onQuitter={onQuitter} /> : s.phase === 'indice' ? (
+        <>
+          {moi && dernier && <BandeauRésultat T={T} r={dernier} />}
+          <Consigne T={T} emoji="🕵️" titre={moi ? (peutAgir ? 'À toi : donne un indice' : 'Ton partenaire cherche un indice…') : peutAgir ? `${nom(espion)} : donne un indice` : `${nom(espion)} cherche un indice…`}
+            détail={!peutAgir ? 'Patiente un instant : l\'indice arrive.' : moi ? 'Ta carte secrète est affichée sur la grille.' : duo ? `${nom(devineur)}, détourne le regard.` : 'Les autres joueurs ne regardent pas l\'écran.'} />
+        </>
       ) : (
         <>
-          <BandeauIndice s={s} T={T} qui={duo ? nom(espion) : nom(espion).replace(/^L'/, 'l\'')} />
-          {s.dernier && s.dernier.res !== 'fin' && dernier && (() => { const c = COULEUR_TON(T, dernier.ton); return <div data-dernier role="status" style={{ padding: '8px 12px', borderRadius: 10, background: c.fond, color: c.texte, fontSize: 14, fontWeight: 700 }}>{dernier.texte}</div> })()}
-          <Consigne T={T} emoji="🔎" titre={peutAgir ? `${nom(devineur)} : touche un mot` : `${nom(devineur)} cherche…`}
+          <BandeauIndice s={s} T={T} libellé={moi ? (moi === espion ? 'Ton indice' : 'Indice de ton partenaire') : `Indice de ${duo ? nom(espion) : nom(espion).replace(/^L'/, 'l\'')}`} />
+          {s.dernier && s.dernier.res !== 'fin' && dernier && <BandeauRésultat T={T} r={dernier} />}
+          <Consigne T={T} emoji="🔎" titre={moi ? (peutAgir ? 'À toi : touche un mot' : 'Ton partenaire cherche…') : peutAgir ? `${nom(devineur)} : touche un mot` : `${nom(devineur)} cherche…`}
             détail={peutAgir ? (!duo && s.indice.n ? `Il reste ${s.indice.n + 1 - s.essais} essai${s.indice.n + 1 - s.essais > 1 ? 's' : ''} au plus. Touche un mot, puis valide.` : 'Touche un mot, puis valide ton choix.') : 'Tu vois les mots se révéler en direct.'} />
         </>
       )}
       <Plateau cartes={cartes} mode={s.mode} sélection={sélection} onChoisir={!s.fin && s.phase === 'devine' && peutAgir ? choisir : null} />
+      {moi && !s.fin && (
+        <button type="button" data-action="basculer-clé" aria-pressed={cléVisible} onClick={() => setCléVisible(v => !v)} style={{ ...bouton(T, false), minHeight: 46, fontSize: 14 }}>{cléVisible ? '🙈 Masquer ma carte secrète' : '👁️ Voir ma carte secrète'}</button>
+      )}
       {!s.fin && s.phase === 'indice' && peutAgir && (
         <>
           {!moi && <BoutonSecret voir={tenu} onVoir={setTenu} T={T} libellé={duo ? 'Maintiens pour voir ta carte secrète' : 'Maintiens pour voir la clé'} />}
@@ -280,12 +303,12 @@ function EcranJeu({ s, T, moi, onÉvénement, onRejouer, onQuitter }) {
           )}
         </div>
       )}
-      <Historique s={s} T={T} />
+      <Historique s={s} T={T} nom={j => (s.mode === 'duo' ? nom(j) : `Équipe ${ÉQUIPE[j].nom.toLowerCase()}`)} />
     </div>
   )
 }
 
-export default function Partie({ journal, T, onÉvénement, onQuitter, onRejouer, onRègles, moi = null }) {
+export default function Partie({ journal, T, onÉvénement, onQuitter, onRejouer, onSuivre, onRègles, moi = null, liaison = null, suite = null }) {
   const s = useMemo(() => rejouer(journal).état, [journal])
   const [passé, setPassé] = useState(null)        // dernier écran de passage validé (« tour-phase ») : après un rechargement, on repasse par l'écran de passage
   const clé = `${s.tour}-${s.phase}`
@@ -310,7 +333,7 @@ export default function Partie({ journal, T, onÉvénement, onQuitter, onRejouer
       : <Portail T={T} emoji="🧑‍🤝‍🧑" titre={`Passe le téléphone à l'équipe ${nom(devineur)}`} indice={s.indice}
           texte="Discutez ensemble, puis choisissez un mot. L'espion ne dit plus rien !" bouton="Voir la grille" onContinuer={() => setPassé(clé)} />
   } else {
-    contenu = <EcranJeu key={`${s.tour}-${s.phase}-${s.essais}-${s.fin ? 'fin' : ''}`} s={s} T={T} moi={moi} onÉvénement={onÉvénement} onRejouer={onRejouer} onQuitter={onQuitter} />
+    contenu = <EcranJeu key={`${s.tour}-${s.phase}-${s.essais}-${s.fin ? 'fin' : ''}`} s={s} T={T} moi={moi} suite={suite} onÉvénement={onÉvénement} onRejouer={onRejouer} onSuivre={onSuivre} onQuitter={onQuitter} />
   }
 
   return (
@@ -321,6 +344,7 @@ export default function Partie({ journal, T, onÉvénement, onQuitter, onRejouer
           <span style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 18 }}>🕵️ Mots secrets</span>
           <button type="button" data-action="règles" onClick={onRègles} aria-label="Règles du jeu" style={{ minWidth: 36, minHeight: 36, borderRadius: 18, border: `1.5px solid ${T.border}`, background: T.surface, color: T.text, fontWeight: 800, fontSize: 16, cursor: 'pointer' }}>?</button>
         </div>
+        {moi && liaison && <Liaison T={T} liaison={liaison} rôle={`Tu es ${s.noms[moi]}`} fin={!!s.fin} />}
         {contenu}
       </div>
     </div>

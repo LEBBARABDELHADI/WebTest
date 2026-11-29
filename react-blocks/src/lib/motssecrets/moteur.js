@@ -60,17 +60,22 @@ export function débutDePartie({ mode = 'duo', code, jetons = JETONS.normal, nom
 
 // ---------- état d'une partie ----------
 const vide = () => Array(TAILLE).fill(false)
+// Un début de partie peut venir d'un autre téléphone ou d'une sauvegarde abîmée : tout est vérifié (types, longueurs, alphabets) avant d'être utilisé.
+const cléOk = (k, alphabet) => typeof k === 'string' && k.length === TAILLE && [...k].every(c => alphabet.includes(c))
+const nomOk = (n, défaut) => (typeof n === 'string' && n.trim() ? n.trim().slice(0, 14) : défaut)
 export function nouvelÉtat(d) {
-  if (!d || (d.mode !== 'duo' && d.mode !== 'classique') || !Array.isArray(d.mots) || d.mots.length !== TAILLE) throw new Error('début de partie invalide')
+  if (!d || (d.mode !== 'duo' && d.mode !== 'classique') || typeof d.code !== 'string' || d.code.length > 12) throw new Error('début de partie invalide')
+  if (!Array.isArray(d.mots) || d.mots.length !== TAILLE || !d.mots.every(m => typeof m === 'string' && m.length > 0 && m.length <= 30)) throw new Error('mots invalides')
   if (d.mode === 'duo') {
-    if (typeof d.A !== 'string' || typeof d.B !== 'string' || d.A.length !== TAILLE || d.B.length !== TAILLE) throw new Error('clés invalides')
+    if (!cléOk(d.A, 'VNX') || !cléOk(d.B, 'VNX')) throw new Error('clés invalides')
+    if (!Number.isInteger(d.jetons) || d.jetons < 1 || d.jetons > 30) throw new Error('jetons invalides')
     const agentsTotal = [...d.A].filter((c, i) => c === 'V' || d.B[i] === 'V').length
-    return { mode: 'duo', code: d.code, mots: d.mots, clés: { A: d.A, B: d.B }, noms: d.noms, donneur: 'A', phase: 'indice', indice: null, essais: 0, vertes: vide(), passants: { A: vide(), B: vide() },
+    return { mode: 'duo', code: d.code, mots: d.mots, clés: { A: d.A, B: d.B }, noms: { A: nomOk(d.noms?.A, 'Joueur 1'), B: nomOk(d.noms?.B, 'Joueur 2') }, donneur: 'A', phase: 'indice', indice: null, essais: 0, vertes: vide(), passants: { A: vide(), B: vide() },
       jetons: d.jetons, jetonsMax: d.jetons, tour: 1, agentsTotal, historique: [], dernier: null, fin: null }
   }
-  if (typeof d.clé !== 'string' || d.clé.length !== TAILLE || (d.début !== 'R' && d.début !== 'B')) throw new Error('clé invalide')
+  if (!cléOk(d.clé, 'RBNX') || (d.début !== 'R' && d.début !== 'B')) throw new Error('clé invalide')
   const reste = { R: [...d.clé].filter(c => c === 'R').length, B: [...d.clé].filter(c => c === 'B').length }
-  return { mode: 'classique', code: d.code, mots: d.mots, clé: d.clé, noms: d.noms, équipe: d.début, début: d.début, phase: 'indice', indice: null, essais: 0, révélées: vide(), reste, tour: 1, historique: [], dernier: null, fin: null }
+  return { mode: 'classique', code: d.code, mots: d.mots, clé: d.clé, noms: { R: nomOk(d.noms?.R, 'Rouge'), B: nomOk(d.noms?.B, 'Bleu') }, équipe: d.début, début: d.début, phase: 'indice', indice: null, essais: 0, révélées: vide(), reste, tour: 1, historique: [], dernier: null, fin: null }
 }
 
 const autreJoueur = j => (j === 'A' ? 'B' : 'A')    // duo : Joueur 1 (A) / Joueur 2 (B)

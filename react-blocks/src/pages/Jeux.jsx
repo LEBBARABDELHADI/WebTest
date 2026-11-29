@@ -53,8 +53,8 @@ export default function Jeux() {
     },
     {
       id: 'mots', to: `/jeux/${espace}/mots`, emoji: '🕵️', nom: 'Mots secrets', accroche: 'Jeu d\'indices à deux ou en équipes',
-      détail: 'Un indice d\'un seul mot pour faire trouver les agents cachés sur la grille, sans toucher le piège. Sur un seul téléphone.',
-      stats: mots.parties ? `🏆 ${mots.victoires} victoire${mots.victoires > 1 ? 's' : ''} · ${mots.parties} partie${mots.parties > 1 ? 's' : ''}` : 'Duo ou Rouge contre Bleu',
+      détail: 'Un indice d\'un seul mot pour faire trouver les agents cachés, sans toucher le piège. Sur un seul téléphone, ou chacun sur le sien.',
+      stats: mots.parties ? `🏆 ${mots.victoires} victoire${mots.victoires > 1 ? 's' : ''} · ${mots.parties} partie${mots.parties > 1 ? 's' : ''}` : 'Duo, en ligne ou en équipes',
       style: { background: 'linear-gradient(135deg, #1c2541, #3a506b)', color: '#fff', border: '3px solid rgba(255,255,255,.22)' },
       pastille: { background: '#f0a839', color: '#2b1c05' },
     },
