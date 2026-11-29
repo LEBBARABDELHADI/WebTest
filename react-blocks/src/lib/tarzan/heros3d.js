@@ -718,11 +718,12 @@ export function animerHéros3D(H, s, t) {
   H.yeux.scale.y = H.clin < 0 ? 0.15 : 1
   // orientation : trois quarts face caméra, de dos pour grimper, de profil pour nager, de côté pour « surfer »
   const e = s.état
-  const visé = e === 'grimpe' ? Math.PI / 2 + (s.face > 0 ? -0.35 : 0.35)
+  let visé = e === 'grimpe' ? Math.PI / 2 + (s.face > 0 ? -0.35 : 0.35)
     : e === 'glisse' ? (s.face > 0 ? -1.15 : Math.PI + 1.15)
       : e === 'nage' ? (s.face > 0 ? -0.2 : Math.PI + 0.2)
         : (e === 'liane' || e === 'corde' || e === 'tyro') ? (s.face > 0 ? -0.6 : Math.PI + 0.6)
           : (s.face > 0 ? -0.45 : Math.PI + 0.45)
+  if (H.lacetFixe !== undefined) visé = H.lacetFixe   // orientation imposée (séquences animées : de face, de dos…)
   H.lacet = mêmeTour(H.lacet, visé); H.lacet += (visé - H.lacet) * (dt > 0 ? 1 - Math.pow(0.75, dt) : 0)
   H.orient.rotation.y = H.lacet
   secondaire(H, P0, dt)

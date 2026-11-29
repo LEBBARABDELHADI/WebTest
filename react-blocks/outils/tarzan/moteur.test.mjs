@@ -12,6 +12,7 @@ function banc(extra = {}) {
   const s = nouvelÉtat(ID('singe'))
   s.ennemis.length = 0; s.objets.length = 0; s.caisses.length = 0; s.ressorts.length = 0; s.lianes.length = 0; s.pentes.length = 0; s.branches.length = 0; s.points.length = 0
   s.solides.length = 0; s.solides.push({ x: 0, y: 500, w: 5000, h: 100 }); s.durs.length = 0; s.durs.push(...s.solides)
+  s.h = P.h; s.jeune = false   // le banc d'essai est un héros adulte, quel que soit le niveau de départ
   s.x = 200; s.y = 500 - P.h; s.vx = s.vy = 0; s.sol = true; s.arrivée = { x: 9000, y: 0, l: 10, h: 10 }
   return Object.assign(s, extra)
 }
@@ -210,8 +211,8 @@ test('difficulté : santé 7 / 5 / 4 et conseils de Terk seulement en facile et 
   }
 })
 
-test('niveau 1 : Tarzan enfant (plus petit) ; niveaux suivants : adulte', () => {
-  assert.equal(nouvelÉtat(ID('jungle')).h, 36); assert.equal(nouvelÉtat(ID('singe')).h, 44)
+test('niveaux 1 à 3 : Tarzan enfant (plus petit) ; ensuite adulte', () => {
+  assert.equal(nouvelÉtat(ID('jungle')).h, 36); assert.equal(nouvelÉtat(ID('singe')).h, 36); assert.equal(nouvelÉtat(ID('tantor')).h, 36); assert.equal(nouvelÉtat(ID('gorge')).h, 44)
 })
 
 test('sanglier : prévient puis charge ; aigle : pique vers le héros', () => {

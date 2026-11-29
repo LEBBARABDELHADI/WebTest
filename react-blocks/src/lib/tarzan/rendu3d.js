@@ -15,7 +15,7 @@ import { modèleGorille, animerGorille, modèleÉléphant, animerÉléphant, mod
 let texturesRéalistes = null
 const réalistes = () => texturesRéalistes || (texturesRéalistes = créerTexturesRéalistes())
 
-const AMB = [
+export const AMB = [
   { fond: 0x235a4a, brouillard: 0x2f6c5c, soleil: 0xfff2c0, ciel: ['#1f5a4a', '#7ab8a0'], feuillage: 0x2a6438, loin: 0x17463a },
   { fond: 0xd08a50, brouillard: 0xd89a60, soleil: 0xffe0a0, ciel: ['#e8904a', '#fbe1a0'], feuillage: 0x6a8a2a, loin: 0x8a5a3a },
   { fond: 0x4a3a6a, brouillard: 0x6a4a6a, soleil: 0xffc0a0, ciel: ['#3a2f66', '#e58a72'], feuillage: 0x3f6a48, loin: 0x3a2a50 },
@@ -74,7 +74,7 @@ function membre(l1, l2, r, mat) {
 const poser = (m, a1, a2) => { m.haut.rotation.z = a1; m.bas.rotation.z = a2 }
 
 // ---------- animaux (volumes simples, couleurs de la jungle) ----------
-function modèleAnimal(type) {
+export function modèleAnimal(type) {
   const g = new THREE.Group(), anim = {}
   const pattes = (mat, pos, l = 12, r = 2.6) => pos.map(([x, z]) => { const m = membre(l * 0.5, l * 0.5, r, mat); m.haut.position.set(x, l, z); g.add(m.haut); return m })
   if (type === 'singe' || type === 'lémurien') {
@@ -150,7 +150,7 @@ function modèleAnimal(type) {
   }
   return { g, anim }
 }
-function animerAnimal(m, e, t) {
+export function animerAnimal(m, e, t) {
   const a = m.anim, ph = t * 0.3
   if (a.pattes) a.pattes.forEach((p, i) => poser(p, Math.sin(ph * (e.état === 'charge' ? 2 : 1) + i * Math.PI) * 0.5, 0.2))
   if (a.queue) a.queue.rotation.z = Math.sin(ph * 0.5) * 0.2
@@ -161,7 +161,7 @@ function animerAnimal(m, e, t) {
   if (a.yeux) a.yeux.forEach(o => o.material.color.setHex(e.état === 'prépare' || e.état === 'charge' ? 0xff3a2a : 0xffd23a))
 }
 
-function modèleGnou() {
+export function modèleGnou() {
   const g = new THREE.Group(), p = lambert(0xa87a6a), s = lambert(0x8a6050)
   const c = boule(40, p, 1, 0.62, 0.62); c.position.y = 46; g.add(c)
   const t = boule(20, p, 1, 1, 0.9); t.position.set(36, 58, 0); g.add(t)

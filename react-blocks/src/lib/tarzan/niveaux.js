@@ -64,7 +64,7 @@ const niveau1 = {
 
 const niveau2 = {
   id: 'singe',
-  récit: 'Pour être accepté par les siens, Tarzan veut prouver qu\'il se déplace dans les arbres aussi bien qu\'un singe.', nom: 'Être un singe', sous: 'Troncs géants, lianes et cordes', thème: 1, largeur: 6200, hauteur: 900, début: [110, 760], par: 150,
+  récit: 'Pour être accepté par les siens, Tarzan veut prouver qu\'il se déplace dans les arbres aussi bien qu\'un singe.', nom: 'Être un singe', sous: 'Troncs géants, lianes et cordes', thème: 1, jeune: true, largeur: 6200, hauteur: 900, début: [110, 760], par: 150,
   solides: [[0, 760, 500, 300], [1600, 380, 240, 540], [2200, 420, 260, 500], [2840, 400, 200, 520], [3600, 760, 800, 300], [4700, 700, 300, 300], [5400, 500, 800, 500], [4100, 724, 50, 36]],
   branches: [[1100, 380, 150], [2520, 250, 120], [3300, 560, 120], [5100, 560, 130]],
   pentes: [...tronc([[500, 760], [800, 740], [1050, 660], [1250, 545], [1400, 450], [1600, 380]]), ...tronc([[3040, 400], [3200, 422], [3350, 500], [3480, 625], [3600, 760]]), ...tronc([[5000, 700], [5150, 690], [5260, 620], [5360, 530], [5400, 500]])],

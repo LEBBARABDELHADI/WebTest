@@ -2,11 +2,13 @@ import { useCallback, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import Jungle from '../components/tarzan/Jungle'
+import Cinema from '../components/tarzan/Cinema'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { NIVEAUX, ID } from '../lib/tarzan/niveaux'
-import { CLÉ, VERSION, CRITÈRES, SUCCÈS, NIVEAUX_NORMAUX, migrer, profilVide, appliquerFin, débloqué, pourcentage, pourcentageTotal } from '../lib/tarzan/progression'
+import { CLÉ, VERSION, CRITÈRES, SUCCÈS, NIVEAUX_NORMAUX, migrer, profilVide, appliquerFin, débloqué, pourcentage, pourcentageTotal, séquenceOuverte } from '../lib/tarzan/progression'
+import { SÉQUENCES, ORDRE_CINÉMA } from '../lib/tarzan/sequences'
 
 const VERT = '#2f8e3a', OR = '#ffd24a'
 
@@ -37,11 +39,18 @@ export default function Tarzan() {
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
   const [profil, setProfil] = useState(lire)
+  const [introFaite, setIntroFaite] = useState({})   // niveaux dont la séquence d'introduction a été jouée ou passée pendant cette visite
   const paramN = params.get('niveau'), n = Math.max(0, Math.min(NIVEAUX.length - 1, /^\d+$/.test(paramN || '') ? parseInt(paramN, 10) - 1 : Math.max(0, ID(paramN || ''))))
   const jouer = params.get('jeu') === 'jungle'
+  const cinéma = SÉQUENCES[params.get('cinema')] ? params.get('cinema') : null
   const niveaux = profil.niveaux || {}
   const diff = profil.diff ?? 1
   const ouvert = i => débloqué(niveaux, i)
+  const idNiveau = NIVEAUX[n].id
+  const intro = jouer && !cinéma && !profil.sansCinéma && !!SÉQUENCES[idNiveau] && !profil.vus?.[idNiveau] && !introFaite[idNiveau]
+  const marquerVu = id => { setIntroFaite(x => ({ ...x, [id]: true })); setProfil(p => { const nv = { ...p, vus: { ...(p.vus || {}), [id]: true } }; écrire(nv); return nv }) }
+  const réglerCinéma = v => setProfil(p => { const nv = { ...p, sansCinéma: !v }; écrire(nv); return nv })
+  const kicker = id => { const i = NIVEAUX.findIndex(q => q.id === id); return i < 0 ? (id === 'fin' ? 'FIN' : 'SECRET') : NIVEAUX[i].bonus ? 'NIVEAU BONUS' : `NIVEAU ${i + 1}` }
   const changerDiff = d => setProfil(p => { const nv = { ...p, diff: d }; écrire(nv); return nv })
   const fin = useCallback(b => {
     setProfil(p => { const nv = appliquerFin(p, b, new Date().toISOString().slice(0, 10)); écrire(nv); return nv })
@@ -58,15 +67,19 @@ export default function Tarzan() {
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 70px' }}>
       <div style={{ maxWidth: 880, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-          {jouer
+          {jouer || cinéma
             ? <button type="button" onClick={menu} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, background: 'none', border: 'none', cursor: 'pointer' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Mes niveaux</button>
             : <Link to={foyer.accueil} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, textDecoration: 'none' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Accueil</Link>}
           <BoutonIcone icon={mode === 'sombre' ? 'soleil' : 'lune'} title={mode === 'sombre' ? 'Thème clair' : 'Thème sombre'} onClick={basculer} />
         </div>
-        <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 12px', lineHeight: 1.1 }}>🌴 {jouer ? `Tarzan · ${NIVEAUX[n].nom}` : 'Tarzan'}</h1>
+        <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 12px', lineHeight: 1.1 }}>🌴 {cinéma ? `Tarzan · ${SÉQUENCES[cinéma].titre}` : jouer ? `Tarzan · ${NIVEAUX[n].nom}` : 'Tarzan'}</h1>
         {profil.avertissement && !jouer && <div role="alert" style={{ ...carte, borderColor: '#d97706', fontSize: 13 }}>Ta sauvegarde n'a pas pu être lue. Elle n'a pas été supprimée : une copie est conservée dans ce navigateur (clé « {CLÉ}.sauvegarde »).</div>}
-        {jouer ? (
-          <Jungle key={n} niveau={n} diff={diff} pièces0={profil.pièces || 0} apparence={profil.secret ? profil.apparence : 'normal'} aSuivant={n < NIVEAUX.length - 1 && !NIVEAUX[n + 1].bonus} meilleur={niveaux[NIVEAUX[n].id]} onFin={fin} onSuivant={() => lancer(n + 1)} onMenu={menu} />
+        {cinéma ? (
+          <Cinema key={cinéma} id={cinéma} kicker={kicker(cinéma)} onFin={menu} />
+        ) : jouer && intro ? (
+          <Cinema key={'intro-' + idNiveau} id={idNiveau} auto kicker={kicker(idNiveau)} onFin={() => marquerVu(idNiveau)} />
+        ) : jouer ? (
+          <Jungle key={n} niveau={n} diff={diff} pièces0={profil.pièces || 0} apparence={profil.secret ? profil.apparence : 'normal'} aSuivant={n < NIVEAUX.length - 1 && !NIVEAUX[n + 1].bonus} meilleur={niveaux[NIVEAUX[n].id]} onFin={fin} onSuivant={() => lancer(n + 1)} onMenu={menu} onFinale={() => setParams({ cinema: 'fin' })} />
         ) : (
           <>
             <div style={{ ...carte, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -111,6 +124,26 @@ export default function Tarzan() {
                   </div>
                 )
               })}
+            </div>
+            <h2 style={titre}>Cinéma</h2>
+            <div style={carte}>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, marginBottom: 12 }}>
+                <input type="checkbox" checked={!profil.sansCinéma} onChange={e => réglerCinéma(e.target.checked)} style={{ accentColor: VERT, width: 18, height: 18 }} />
+                Jouer la séquence animée avant chaque nouveau niveau
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+                {ORDRE_CINÉMA.map(id => {
+                  const ok = séquenceOuverte(profil, id), nv = NIVEAUX.find(q => q.id === id)
+                  const indice = nv ? `Trouve les 6 lettres T-A-R-Z-A-N dans « ${nv.nom} »` : id === 'fin' ? 'Termine « Face à Clayton »' : 'Réussis le jeu à 100 %'
+                  return (
+                    <button key={id} type="button" disabled={!ok} data-sequence={id} onClick={() => setParams({ cinema: id })} aria-label={ok ? `Regarder la séquence ${SÉQUENCES[id].titre}` : `Séquence verrouillée : ${indice}`}
+                      style={{ textAlign: 'left', padding: 12, borderRadius: 12, border: `1px solid ${T.border}`, background: ok ? 'transparent' : T.surface, color: T.text, opacity: ok ? 1 : 0.55, cursor: ok ? 'pointer' : 'not-allowed', minHeight: 64 }}>
+                      <div style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 14 }}>{ok ? '▶ ' : '🔒 '}{SÉQUENCES[id].titre}</div>
+                      <div style={{ fontSize: 12, color: T.textMuted, marginTop: 2 }}>{ok ? kicker(id) : indice}</div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
             {profil.secret && (
               <>

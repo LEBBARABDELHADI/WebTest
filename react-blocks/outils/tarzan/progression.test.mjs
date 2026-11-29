@@ -1,8 +1,9 @@
 // Tests de la progression de « Tarzan » (node --test) : migration de la sauvegarde, pourcentages, déblocages, secret à 100 %.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { migrer, appliquerFin, pourcentage, pourcentageTotal, débloqué, séquenceDébloquée, secretDébloqué, CRITÈRES, profilVide } from '../../src/lib/tarzan/progression.js'
+import { migrer, appliquerFin, pourcentage, pourcentageTotal, débloqué, séquenceDébloquée, séquenceOuverte, secretDébloqué, CRITÈRES, profilVide } from '../../src/lib/tarzan/progression.js'
 import { NIVEAUX, ID } from '../../src/lib/tarzan/niveaux.js'
+import { SÉQUENCES, ORDRE_CINÉMA, duréeSéquence } from '../../src/lib/tarzan/sequences.js'
 
 const bilan = (id, o = {}) => ({ statut: 'gagné', score: 1000, lettres: 63, croquis: 15, nbLettres: 6, nbCroquis: 4, croquisTot: 4, bananes: 30, pièces: 30, diff: 1, temps: 3000, étoiles: 3, morts: 0, ennemis: 2, niveau: ID(id),
   critères: { terminé: true, lettres: true, croquis: true, secrets: true, pièces: true }, ...o })
@@ -57,4 +58,21 @@ test('100 % : tous les critères de tous les niveaux débloquent le secret et le
   p = appliquerFin(p, bilan('bonus'), '2026-12-04')
   assert.equal(pourcentageTotal(p.niveaux), 100); assert.ok(p.secret && p.succès.cent)
   assert.equal(CRITÈRES.length, 5)
+})
+
+test('cinéma : une séquence par niveau + fin + secret, déblocage par les 6 lettres', () => {
+  for (const n of NIVEAUX) assert.ok(SÉQUENCES[n.id], `séquence manquante pour ${n.id}`)
+  assert.ok(SÉQUENCES.fin && SÉQUENCES.secret); assert.equal(ORDRE_CINÉMA.length, NIVEAUX.length + 2); assert.equal(new Set(ORDRE_CINÉMA).size, ORDRE_CINÉMA.length)
+  for (const [id, sq] of Object.entries(SÉQUENCES)) {
+    assert.ok(sq.titre && sq.plans.length >= 2 && duréeSéquence(id) > 6 && duréeSéquence(id) < 30, `${id} : durée ${duréeSéquence(id)} s`)
+    for (const p of sq.plans) {
+      assert.ok(p.d >= 2.5 && p.d <= 5 && p.cam.length >= 6 && p.t && p.t.length < 125, `${id} : plan trop court, trop long ou texte trop long (${p.t?.length})`)
+      for (const [qui, K] of Object.entries(p.a)) assert.ok(sq.acteurs[qui], `${id} : acteur « ${qui} » non déclaré`)
+    }
+    for (const [qui, spec] of Object.entries(sq.acteurs)) assert.ok(sq.plans.some(p => p.a[qui]), `${id} : acteur « ${qui} » jamais utilisé`)
+  }
+  const p = migrer({ version: 1, niveaux: { 0: { étoiles: 3, crit: { terminé: true, lettres: true } }, 1: { étoiles: 1, crit: { terminé: true } } } })
+  assert.equal(séquenceOuverte(p, 'jungle'), true); assert.equal(séquenceOuverte(p, 'singe'), false); assert.equal(séquenceOuverte(p, 'fin'), false); assert.equal(séquenceOuverte(p, 'secret'), false)
+  const q = appliquerFin(profilVide(), { statut: 'gagné', score: 1, lettres: 63, croquis: 0, nbLettres: 6, nbCroquis: 0, croquisTot: 4, bananes: 0, pièces: 0, diff: 1, temps: 1, étoiles: 2, morts: 0, ennemis: 0, niveau: ID('clayton'), critères: { terminé: true, lettres: true, croquis: false, secrets: false, pièces: false } }, '2026-12-05')
+  assert.equal(séquenceOuverte(q, 'fin'), true, 'la fin s\'ouvre après Clayton'); assert.equal(séquenceOuverte(q, 'clayton'), true)
 })

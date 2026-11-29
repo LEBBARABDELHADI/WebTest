@@ -43,6 +43,8 @@ export const pourcentageTotal = niveaux => {
 export const secretDébloqué = niveaux => NIVEAUX.every(n => pourcentage(niveaux?.[n.id]) === 100)
 // une séquence du « cinéma » se débloque en trouvant les 6 lettres T-A-R-Z-A-N du niveau
 export const séquenceDébloquée = entrée => !!entrée?.crit?.lettres
+// la séquence d'un niveau se rejoue une fois ses 6 lettres trouvées ; la fin une fois « Face à Clayton » terminé ; la séquence secrète avec le 100 %
+export const séquenceOuverte = (profil, id) => id === 'fin' ? (profil?.niveaux?.clayton?.étoiles || 0) > 0 : id === 'secret' ? !!profil?.secret : séquenceDébloquée(profil?.niveaux?.[id])
 export const croquisComplet = niveaux => Object.values(niveaux || {}).some(x => x.crit?.croquis)
 
 // niveau jouable ? le premier toujours, puis chacun dès que le précédent est terminé ; le bonus avec un croquis complet.

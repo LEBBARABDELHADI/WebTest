@@ -19,7 +19,7 @@ function BoutonCoin({ lib, ico, onClick }) {
   return <button type="button" onClick={onClick} aria-label={lib} title={lib} style={{ width: 'max(30px, calc(var(--k, 1px) * 36))', height: 'max(28px, calc(var(--k, 1px) * 32))', padding: 0, border: `2px solid ${COUL.bord}`, borderRadius: 10, background: 'rgba(22,54,31,.72)', color: COUL.bord, fontSize: 'max(13px, calc(var(--k, 1px) * 15))', fontWeight: 800, cursor: 'pointer' }}>{ico}</button>
 }
 
-export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'normal', aSuivant, meilleur, onFin, onSuivant, onMenu }) {
+export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'normal', aSuivant, meilleur, onFin, onSuivant, onMenu, onFinale }) {
   const zone = useRef(null), cv = useRef(null), cv3 = useRef(null), jeu = useRef(null)
   const [mode3d, setMode3d] = useState(() => pref('react-blocs-tarzan-3d', '1') === '1')
   const [fin, setFin] = useState(null), [pause, setPause] = useState(false), [prêt, setPrêt] = useState(false)
@@ -280,7 +280,8 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'no
               ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
                 {fin.statut === 'gagné' && aSuivant && <button type="button" autoFocus onClick={onSuivant} style={btn(true)}>Niveau suivant</button>}
-                <button type="button" autoFocus={fin.statut !== 'gagné' || !aSuivant} onClick={recommencer} style={btn(fin.statut !== 'gagné' || !aSuivant)}>Rejouer</button>
+                {finale && onFinale && <button type="button" autoFocus onClick={onFinale} style={btn(true)}>Voir la fin</button>}
+                <button type="button" autoFocus={(fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale)} onClick={recommencer} style={btn((fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale))}>Rejouer</button>
                 <button type="button" onClick={onMenu} style={btn()}>Menu</button>
               </div>
               {finale && <div style={{ fontSize: 12, opacity: 0.8 }}>{COMPTE_NIVEAUX} niveaux terminés — rejoue-les pour décrocher toutes les étoiles.</div>}

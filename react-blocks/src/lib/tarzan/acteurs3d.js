@@ -18,7 +18,7 @@ function membre(l1, l2, r, mat, bout = 1) {
 }
 
 // ---------- gorille ----------
-export function modèleGorille({ pelage = 0x35302d, visage = 0x5a4a40, ventre = 0x453d38, échelle = 1 } = {}) {
+export function modèleGorille({ pelage = 0x35302d, visage = 0x2e2522, ventre = 0x453d38, échelle = 1 } = {}) {
   const fur = lambert(pelage), peau = lambert(visage), clair = lambert(ventre), noir = lambert(0x120e0c)
   const g = new THREE.Group(), corps = new THREE.Group(); corps.position.y = 24; g.add(corps)
   const buste = new THREE.Group(); buste.position.set(0, 3, 0); corps.add(buste)
@@ -27,10 +27,10 @@ export function modèleGorille({ pelage = 0x35302d, visage = 0x5a4a40, ventre = 
   buste.add(placer(boule(10, clair, 0.7, 1, 0.85), 5, 12))                      // ventre
   // tête : crâne, arcade sourcilière, museau clair, yeux enfoncés, oreilles
   const cou = new THREE.Group(); cou.position.set(5, 31, 0); buste.add(cou)
-  cou.add(placer(boule(9.2, fur, 1, 0.98, 0.94), 3, 3))
-  cou.add(placer(boule(5.2, fur, 0.8, 0.5, 1.25), 8.5, 6.2))
-  cou.add(placer(boule(6.3, peau, 1, 0.82, 0.95), 10.5, 0))
-  cou.add(placer(boule(3.4, peau, 0.8, 0.6, 1.2), 14.8, 1.2))
+  cou.add(placer(boule(9.6, fur, 1, 1, 0.98), 3, 3))
+  cou.add(placer(boule(6.2, fur, 0.75, 0.5, 1.35), 9.4, 6.6))                    // arcade sourcilière marquée
+  cou.add(placer(boule(7, peau, 0.9, 0.9, 1.02), 10.5, 0.6))                     // face nue, sombre
+  cou.add(placer(boule(3.6, peau, 0.7, 0.7, 1.3), 15.2, -0.2))                   // nez large et plat
   for (const z of [-1, 1]) {
     cou.add(placer(boule(1.15, noir), 12.2, 3.6, z * 3.7))
     cou.add(placer(boule(0.75, noir), 16.3, 0.9, z * 1.6))
