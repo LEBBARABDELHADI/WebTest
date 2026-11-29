@@ -85,7 +85,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'ansible') return { titre: 'Learning Ansible', icône: 'code' }
   if (outil === 'jenkins') return { titre: 'Learning Jenkins', icône: 'code' }
   if (outil === 'jenkins-basics') return { titre: 'Jenkins Basics', icône: 'code' }
-  if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : 'Jeux', icône: 'manette' }
+  if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
   if (outil === 'livret2026') return { titre: 'Livret du citoyen 2026', icône: 'livre' }
   if (outil === 'notion') {

@@ -6,7 +6,7 @@ import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { NIVEAUX as NIVEAUX_PLOMBIER } from '../lib/jeux/niveaux'
 import { NIVEAUX_NORMAUX, migrer, étoilesTotal, pourcentageTotal } from '../lib/tarzan/progression'
 
-// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy) et Tarzan (aventure 2,5D dans la jungle).
+// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy), Tarzan (aventure 2,5D dans la jungle) et Mots secrets (jeu d'indices à deux ou en équipes).
 const GB = { fond: '#0f380f', moyen: '#306230', clair: '#8bac0f', pâle: '#9bbc0f' }
 
 function lireJSON(clé) {
@@ -17,6 +17,10 @@ function bilanPlombier() {
   const p = lireJSON('react-blocs-jeux')
   const étoiles = Object.values(p?.niveaux || {}).reduce((a, x) => a + (x?.étoiles || 0), 0)
   return { étoiles, total: NIVEAUX_PLOMBIER.length * 3, parties: p?.parties || 0 }
+}
+function bilanMots() {
+  const p = lireJSON('react-blocs-motssecrets')
+  return { parties: p?.stats?.parties || 0, victoires: p?.stats?.victoires || 0 }
 }
 function bilanTarzan() {
   const p = migrer(lireJSON('react-blocs-tarzan'))
@@ -31,7 +35,7 @@ export default function Jeux() {
   const [params] = useSearchParams()
   // ancien lien direct vers le Super Plombier (/jeux/perso?jeu=plateforme&niveau=2) : on le garde valable
   if (params.get('jeu') === 'plateforme') return <Navigate to={`/jeux/${espace}/plombier?${params.toString()}`} replace />
-  const plombier = bilanPlombier(), tarzan = bilanTarzan()
+  const plombier = bilanPlombier(), tarzan = bilanTarzan(), mots = bilanMots()
   const choix = [
     {
       id: 'plombier', to: `/jeux/${espace}/plombier`, emoji: '🍄', nom: 'Super Plombier', accroche: 'Plateforme rétro façon Game Boy',
@@ -46,6 +50,13 @@ export default function Jeux() {
       stats: tarzan.parties || tarzan.étoiles ? `⭐ ${tarzan.étoiles}/${tarzan.total} · ✔ ${tarzan.pourcent} %` : '13 niveaux à découvrir',
       style: { background: 'linear-gradient(135deg, #1f6a3a, #58b86a)', color: '#fff', border: '3px solid rgba(255,255,255,.25)' },
       pastille: { background: '#ffd24a', color: '#3a2410' },
+    },
+    {
+      id: 'mots', to: `/jeux/${espace}/mots`, emoji: '🕵️', nom: 'Mots secrets', accroche: 'Jeu d\'indices à deux ou en équipes',
+      détail: 'Un indice d\'un seul mot pour faire trouver les agents cachés sur la grille, sans toucher le piège. Sur un seul téléphone.',
+      stats: mots.parties ? `🏆 ${mots.victoires} victoire${mots.victoires > 1 ? 's' : ''} · ${mots.parties} partie${mots.parties > 1 ? 's' : ''}` : 'Duo ou Rouge contre Bleu',
+      style: { background: 'linear-gradient(135deg, #1c2541, #3a506b)', color: '#fff', border: '3px solid rgba(255,255,255,.22)' },
+      pastille: { background: '#f0a839', color: '#2b1c05' },
     },
   ]
   return (
