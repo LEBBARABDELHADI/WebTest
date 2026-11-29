@@ -32,7 +32,7 @@ const lettres = (...pos) => pos.map(([x, y], i) => ['L', x, y, i])
 const croquis = (...pos) => pos.map(([x, y, i]) => ['c', x, y, i])
 
 const niveau1 = {
-  nom: 'Bienvenue dans la jungle', sous: 'Gravis les grands troncs, glisse, balance-toi', thème: 0, jeune: true, largeur: 5700, hauteur: 820, début: [110, 720], par: 120,
+  récit: 'Recueilli par une famille de gorilles, le petit Tarzan découvre la jungle : il doit apprendre à courir sur les troncs géants et à se balancer aux lianes.', nom: 'Bienvenue dans la jungle', sous: 'Gravis les grands troncs, glisse, balance-toi', thème: 0, jeune: true, largeur: 5700, hauteur: 820, début: [110, 720], par: 120,
   solides: [[0, 720, 560, 300], [1420, 470, 260, 400], [2300, 720, 900, 300], [2560, 684, 50, 36], [3440, 640, 300, 300], [4350, 420, 300, 500], [5040, 420, 660, 500]],
   branches: [[1000, 420, 150], [3560, 520, 140], [4800, 300, 120]],
   pentes: [...tronc([[560, 720], [820, 700], [1050, 630], [1250, 530], [1420, 470]]), ...tronc([[1680, 470], [1850, 482], [2000, 540], [2150, 640], [2300, 720]]), ...tronc([[3740, 640], [3900, 622], [4050, 545], [4200, 455], [4350, 420]])],
@@ -41,7 +41,7 @@ const niveau1 = {
   ressorts: [],
   caisses: [[3000, 688, 'c0'], [2800, 688, 'f']],
   points: [[1450, 470], [2330, 720], [3470, 640], [4380, 420]],
-  ennemis: [['lémurien', 1550, 470, 1450, 1660], ['sanglier', 2900, 720, 2700, 3150], ['singe', 5250, 420, 5080, 5450]],
+  ennemis: [['lémurien', 1550, 470, 1450, 1660], ['grenouille', 2420, 720, 2330, 2540], ['sanglier', 2900, 720, 2700, 3150], ['singe', 5250, 420, 5080, 5450]],
   arrivée: { x: 5450, y: 320, l: 70, h: 100 },
   objets: [
     ...ligne(200, 680, 6), ['b', 760, 660], ['b', 880, 640], ['b', 1000, 590], ['b', 1130, 530], ['b', 1250, 480], ['b', 1360, 430], ...ligne(1470, 430, 4), ...ligne(1700, 430, 3),
@@ -54,7 +54,7 @@ const niveau1 = {
 }
 
 const niveau2 = {
-  nom: 'Être un singe', sous: 'Troncs géants, lianes et cordes', thème: 1, largeur: 6200, hauteur: 900, début: [110, 760], par: 150,
+  récit: 'Pour être accepté par les siens, Tarzan veut prouver qu\'il se déplace dans les arbres aussi bien qu\'un singe.', nom: 'Être un singe', sous: 'Troncs géants, lianes et cordes', thème: 1, largeur: 6200, hauteur: 900, début: [110, 760], par: 150,
   solides: [[0, 760, 500, 300], [1600, 380, 240, 540], [2200, 420, 260, 500], [2840, 400, 200, 520], [3600, 760, 800, 300], [4700, 700, 300, 300], [5400, 500, 800, 500], [4100, 724, 50, 36]],
   branches: [[1100, 380, 150], [2520, 250, 120], [3300, 560, 120], [5100, 560, 130]],
   pentes: [...tronc([[500, 760], [800, 740], [1050, 660], [1250, 545], [1400, 450], [1600, 380]]), ...tronc([[3040, 400], [3200, 422], [3350, 500], [3480, 625], [3600, 760]]), ...tronc([[5000, 700], [5150, 690], [5260, 620], [5360, 530], [5400, 500]])],
@@ -63,7 +63,7 @@ const niveau2 = {
   ressorts: [[3900, 746]],
   caisses: [[3800, 728, 'c1']],
   points: [[1630, 380], [2230, 420], [2860, 400], [3640, 760], [4730, 700]],
-  ennemis: [['singe', 1700, 380, 1610, 1830], ['aigle', 2350, 300, 2200, 2460], ['sanglier', 3900, 760, 3650, 4200], ['singe', 5600, 500, 5420, 6100], ['lémurien', 6000, 500, 5800, 6150]],
+  ennemis: [['singe', 1700, 380, 1610, 1830], ['aigle', 2350, 300, 2200, 2460], ['sanglier', 3900, 760, 3650, 4200], ['toucan', 4000, 560, 3650, 4350], ['singe', 5600, 500, 5420, 6100], ['lémurien', 6000, 500, 5800, 6150]],
   arrivée: { x: 6050, y: 400, l: 70, h: 100 },
   objets: [
     ...ligne(200, 720, 6), ['b', 760, 700], ['b', 900, 670], ['b', 1050, 610], ['b', 1200, 520], ['b', 1330, 440], ['b', 1480, 390], ...ligne(1640, 340, 5), ...arc(1850, 2200, 280, 110, 9),
@@ -75,7 +75,7 @@ const niveau2 = {
 }
 
 const niveau3 = {
-  nom: 'La gorge de la panthère', sous: 'Dernier défi', thème: 2, largeur: 5000, hauteur: 640, début: [100, 480], par: 190,
+  récit: 'Une panthère rôde près de la famille. Devenu grand, Tarzan descend dans la gorge pour l\'affronter.', nom: 'La gorge de la panthère', sous: 'Dernier défi', thème: 2, largeur: 5000, hauteur: 640, début: [100, 480], par: 190,
   solides: [[0, 480, 620, 200], [740, 480, 380, 200], [1520, 620, 520, 200], [2420, 520, 300, 200], [2860, 440, 150, 300], [3330, 330, 140, 400], [3900, 540, 1100, 200]],
   branches: [[2000, 500, 100], [2740, 400, 100], [350, 380, 120], [900, 360, 120]],
   pentes: [[1120, 480, 1520, 620], [3470, 330, 3900, 540]],
@@ -98,7 +98,7 @@ const niveau3 = {
 
 
 const niveauRuée = {
-  nom: 'La ruée', sous: 'Cours : le troupeau te poursuit !', thème: 1, largeur: 4600, hauteur: 640, début: [150, 480], par: 80,
+  récit: 'Un troupeau d\'éléphants affolés dévale la piste : Tarzan doit courir plus vite que lui.', nom: 'La ruée', sous: 'Cours : le troupeau te poursuit !', thème: 1, largeur: 4600, hauteur: 640, début: [150, 480], par: 80,
   poursuite: { x0: -380, v: 3.1 },
   solides: [[0, 480, 900, 200], [1010, 480, 500, 200], [1750, 420, 500, 260], [2500, 480, 700, 200], [3320, 480, 500, 200], [3820, 440, 780, 240], [520, 444, 40, 36], [790, 432, 50, 48], [2800, 440, 40, 40], [3020, 430, 50, 50], [4060, 400, 40, 40]],
   branches: [[920, 400, 80], [3220, 410, 90]],
@@ -117,7 +117,7 @@ const niveauRuée = {
 }
 
 const niveauNage = {
-  nom: 'À la nage', sous: 'Nage entre les rochers, méfie-toi des crocodiles', thème: 3, nage: true, largeur: 3400, hauteur: 640, début: [120, 300], par: 90,
+  récit: 'Pour rejoindre l\'autre rive, Tarzan plonge dans la rivière où guettent les crocodiles.', nom: 'À la nage', sous: 'Nage entre les rochers, méfie-toi des crocodiles', thème: 3, nage: true, largeur: 3400, hauteur: 640, début: [120, 300], par: 90,
   solides: [[0, 560, 3400, 200], [0, 0, 3400, 50], [620, 400, 90, 160], [930, 50, 80, 210], [1250, 330, 100, 230], [1600, 50, 90, 250], [1900, 420, 110, 140], [2250, 50, 100, 200], [2560, 300, 100, 260], [2900, 50, 90, 230]],
   branches: [], pentes: [], lianes: [], ressorts: [], caisses: [[1100, 528, 'f'], [2400, 528, 'g']],
   points: [[1180, 480], [2200, 480]],
@@ -131,8 +131,49 @@ const niveauNage = {
   ],
 }
 
+const niveauCamp = {
+  récit: 'Des chasseurs ont installé leur camp au cœur de la jungle. Tarzan s\'y faufile, une lance à la main.',
+  nom: 'Le camp des chasseurs', sous: 'Chasseurs, rhinocéros et toucans', thème: 4, largeur: 4900, hauteur: 800, début: [120, 700], par: 140,
+  solides: [[0, 700, 900, 300], [1000, 700, 700, 300], [1800, 700, 900, 300], [3050, 700, 800, 300], [4180, 700, 720, 300], [2450, 664, 46, 36]],
+  branches: [[1500, 420, 380], [3300, 560, 120]],
+  grimpes: [[1550, 420, 700]],
+  pentes: [], ressorts: [],
+  lianes: [{ x: 2860, y: 380, l: 300 }],
+  cordes: [[3870, 4140, 600]],
+  caisses: [[420, 668, 'f'], [2300, 668, 'c0'], [3600, 668, 'g']],
+  points: [[1020, 700], [1820, 700], [3070, 700], [4200, 700]],
+  ennemis: [['chasseur', 700, 700, 560, 890], ['grenouille', 1200, 700, 1060, 1420], ['toucan', 1300, 480, 1050, 1650], ['rhino', 2200, 700, 1860, 2420], ['chasseur', 3450, 700, 3250, 3820], ['toucan', 3300, 500, 3080, 3750], ['chasseur', 4500, 700, 4350, 4640]],
+  arrivée: { x: 4760, y: 600, l: 70, h: 100 },
+  objets: [
+    ...ligne(200, 660, 6), ...arc(880, 1020, 600, 60, 5), ...ligne(1060, 660, 5), ...ligne(1520, 380, 10, 34), ...arc(1690, 1810, 600, 60, 4), ...ligne(1860, 660, 6), ...arc(2700, 3050, 520, 110, 9),
+    ...ligne(3090, 660, 5), ...ligne(3890, 560, 8, 32), ...ligne(4220, 660, 6), ['j', 1700, 380], ['j', 3320, 520], ['g', 1300, 660], ['f', 900, 620, 1], ['f', 2600, 660, 2], ['f', 3500, 660, 3], ['k', 600, 660],
+    ...lettres([760, 600], [1580, 340], [2150, 600], [2860, 480], [3360, 520], [4400, 600]),
+    ...croquis([1840, 330, 1], [3000, 420, 2], [4060, 480, 3]),
+  ],
+}
+
+const niveauClayton = {
+  récit: 'Clayton veut capturer la famille de gorilles. Tarzan doit l\'arrêter, une bonne fois pour toutes.',
+  nom: 'Face à Clayton', sous: 'Le combat final', thème: 4, largeur: 3000, hauteur: 760, début: [120, 660], par: 120,
+  solides: [[0, 660, 1000, 300], [1100, 660, 1900, 300]],
+  branches: [[400, 540, 120], [1900, 520, 140], [2400, 520, 140]],
+  grimpes: [[760, 420, 660]], pentes: [], ressorts: [], lianes: [], cordes: [],
+  caisses: [[300, 628, 'f'], [1300, 628, 'g']],
+  points: [[1120, 660]],
+  ennemis: [['chasseur', 700, 660, 560, 980], ['grenouille', 1250, 660, 1130, 1450]],
+  boss: { type: 'clayton', x: 2500, y: 660, x0: 1560, x1: 2960 },
+  arène: { x: 1560, porte: 1500 },
+  arrivée: { x: 2880, y: 560, l: 70, h: 100 },
+  objets: [
+    ...ligne(180, 620, 5), ...ligne(420, 500, 4), ...arc(980, 1120, 580, 60, 5), ...ligne(1150, 620, 6), ...ligne(1920, 480, 4), ...ligne(2420, 480, 4), ...ligne(1600, 620, 4), ...ligne(2600, 620, 4),
+    ['j', 1350, 620], ['j', 1450, 620], ['g', 1980, 480], ['g', 2480, 480], ['f', 500, 620, 2], ['f', 1200, 620, 3], ['f', 2100, 620, 3], ['k', 900, 620],
+    ...lettres([460, 500], [760, 380], [1060, 560], [1700, 600], [2000, 470], [2500, 470]),
+    ...croquis([780, 330, 0], [1400, 560, 1], [2200, 560, 2], [2700, 600, 3]),
+  ],
+}
+
 const niveau4 = {
-  nom: 'Clairière des croquis', sous: 'Niveau bonus : pièces et fruits à volonté', thème: 1, bonus: true, largeur: 3000, hauteur: 640, début: [100, 480], par: 70,
+  récit: 'Les dessins de Jane ont tous été retrouvés : la clairière secrète s\'ouvre, pleine de pièces et de fruits.', nom: 'Clairière des croquis', sous: 'Niveau bonus : pièces et fruits à volonté', thème: 1, bonus: true, largeur: 3000, hauteur: 640, début: [100, 480], par: 70,
   solides: [[0, 480, 700, 200], [840, 480, 400, 200], [1480, 440, 360, 240], [2080, 480, 920, 200]],
   branches: [[300, 380, 120], [900, 360, 120], [1520, 330, 120], [2300, 360, 140]],
   pentes: [],
@@ -150,6 +191,6 @@ const niveau4 = {
   ],
 }
 
-export const NIVEAUX = [niveau1, niveau2, niveau3, niveauRuée, niveauNage, niveau4]
+export const NIVEAUX = [niveau1, niveau2, niveau3, niveauRuée, niveauNage, niveauCamp, niveauClayton, niveau4]
 export const COMPTE_NIVEAUX = NIVEAUX.length
 export const LETTRES = ['T', 'A', 'R', 'Z', 'A', 'N']

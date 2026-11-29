@@ -17,6 +17,11 @@ const TYPES = {
   sanglier: { w: 44, h: 28, pv: 3, v: 0.9, points: 250 },
   croco: { w: 74, h: 24, pv: 3, v: 1.3, points: 300 },
   panthère: { w: 76, h: 42, pv: 8, v: 1.5, points: 2000 },
+  grenouille: { w: 22, h: 16, pv: 1, v: 2.2, points: 80 },
+  toucan: { w: 30, h: 20, pv: 1, v: 1.5, points: 150 },
+  rhino: { w: 64, h: 40, pv: 6, v: 0.8, points: 500 },
+  chasseur: { w: 24, h: 46, pv: 4, v: 1.0, points: 400 },
+  clayton: { w: 28, h: 50, pv: 14, v: 1.2, points: 5000 },
 }
 const sg = v => (v > 0 ? 1 : v < 0 ? -1 : 0)
 const sec = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -32,7 +37,7 @@ export function nouvelÉtat(i, opt = {}) {
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
     pentes: n.pentes.map(([x0, y0, x1, y1, ch = 0]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext, chaîne: ch } }),
-    nage: !!n.nage, corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
+    nage: !!n.nage, lances: 0, projE: [], grimpe: -1, grimpeCd: 0, grimpes: (n.grimpes || []).map(([x, y0, y1]) => ({ x, y0, y1 })), corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
     horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
     ressorts: n.ressorts.map(([x, y]) => ({ x, y, w: 36, h: 14, t: 0 })),
@@ -43,14 +48,14 @@ export function nouvelÉtat(i, opt = {}) {
     proj: [], portes: [], boss: null, durs: [], arrivée: { ...n.arrivée }, arène: n.arène || null,
     stats: { lettresTot: NB_LETTRES, croquisTot: 4, bananesTot: n.objets.filter(o => o[0] === 'b').length },
   }
-  if (n.boss) { const b = créerEnnemi('panthère', n.boss.x, n.boss.y, n.boss.x0, n.boss.x1); s.ennemis.push(b); s.boss = b }
+  if (n.boss) { const b = créerEnnemi(n.boss.type || 'panthère', n.boss.x, n.boss.y, n.boss.x0, n.boss.x1); b.boss = true; s.ennemis.push(b); s.boss = b }
   reconstruire(s)
   return s
 }
 
 function créerEnnemi(type, x, yPieds, x0, x1) {
   const d = TYPES[type]
-  return { type, x: x - d.w / 2, y: yPieds - d.h, w: d.w, h: d.h, y0: yPieds - d.h, x0, x1, vx: 0, dir: -1, pv: d.pv, vivant: true, mortT: 0, étourdi: 0, t: Math.floor(x) % 60, état: 'rôde', ét: 0, vy: 0, inv: 0 }
+  return { pvMax: d.pv, cd: 0, type, x: x - d.w / 2, y: yPieds - d.h, w: d.w, h: d.h, y0: yPieds - d.h, x0, x1, vx: 0, dir: -1, pv: d.pv, vivant: true, mortT: 0, étourdi: 0, t: Math.floor(x) % 60, état: 'rôde', ét: 0, vy: 0, inv: 0 }
 }
 
 function reconstruire(s) {
@@ -84,6 +89,7 @@ function ramasser(s, o) {
     case 'b': s.pièces++; s.bananes++; s.score += 10; s.ev.push('pièce'); if (s.pièces % 100 === 0) { s.vies++; s.ev.push('vie') } break
     case 'f': s.fruits = Math.min(20, s.fruits + 3); s.puissance = Math.max(s.puissance, o.i || 0); s.score += 5; s.ev.push('fruit'); break
     case 'k': s.couteau = true; s.score += 100; s.ev.push('couteau'); break
+    case 'j': s.lances = Math.min(9, s.lances + 4); s.score += 100; s.ev.push('couteau'); break
     case 'g': if (s.pv < s.pvMax) { s.pv++; s.ev.push('soin') } else s.score += 50; s.ev.push('banane'); break
     case 'L': s.lettres |= 1 << o.i; s.score += 500; s.ev.push('lettre')
       if (s.lettres === (1 << NB_LETTRES) - 1) { s.vies++; s.ev.push('vie'); s.ev.push('mot') } break
@@ -175,17 +181,19 @@ export function pas(s, e) {
   s.t++
   const sautP = e.saut && !s.sautPrev, tirP = e.tir && !s.tirPrev
   s.sautPrev = !!e.saut; s.tirPrev = !!e.tir
-  if (s.statut === 'mort') { mortAnim(s); majObjets(s); majEnnemis(s); majProj(s); return s }
+  if (s.statut === 'mort') { mortAnim(s); majObjets(s); majEnnemis(s); majProj(s); majProjE(s); return s }
   if (s.inv > 0) s.inv--
   if (s.tirCd > 0) s.tirCd--
   if (s.lianeCd > 0) s.lianeCd--
   if (s.cordeCd > 0) s.cordeCd--
+  if (s.grimpeCd > 0) s.grimpeCd--
   if (s.dropT > 0) s.dropT--
   const dir = (e.droite ? 1 : 0) - (e.gauche ? 1 : 0)
   if (dir) s.face = dir
 
   if (s.liane >= 0) joueurLiane(s, e, dir, sautP)
   else if (s.corde >= 0) joueurCorde(s, e, dir, sautP)
+  else if (s.grimpe >= 0) joueurGrimpe(s, e, dir, sautP)
   else if (s.nage) joueurNage(s, e, dir)
   else joueurSol(s, e, dir, sautP)
 
@@ -195,6 +203,10 @@ export function pas(s, e) {
     if (cible) {
       // coup de couteau : corps à corps, 2 dégâts, ne consomme aucun fruit
       s.tirCd = 20; s.coupT = 12; s.ev.push('couteau_coup'); toucherEnnemi(s, cible, 2)
+    } else if (s.lances > 0 && s.liane < 0) {
+      // lance : tir tendu, 3 dégâts, traverse jusqu'à 2 ennemis
+      s.lances--; s.tirCd = 22; s.ev.push('lancer')
+      s.proj.push({ x: s.x + P.w / 2 + s.face * 16, y: s.y + 16, vx: s.face * 11, vy: 0, g: 0, vivant: true, t: 0, dmg: 3, lance: true, perce: 2, touchés: [] })
     } else if (s.fruits > 0) {
       s.fruits--; s.tirCd = P.tirCd; s.ev.push('lancer')
       const bas = !!e.bas && s.sol            // lancer « par en dessous » : tir tendu, plus rapide
@@ -206,7 +218,7 @@ export function pas(s, e) {
   hordeMaj(s)
   if (s.y > s.hauteur + 80) { mourir(s); s.ev.push('chute') }
   majPointsEtRessorts(s)
-  majObjets(s); majEnnemis(s); majProj(s)
+  majObjets(s); majEnnemis(s); majProj(s); majProjE(s)
   but(s)
   return s
 }
@@ -298,6 +310,13 @@ function joueurSol(s, e, dir, sautP) {
         s.état = 'liane'; s.vx = s.vy = 0; s.ev.push('liane'); break
       }
     }
+    if (s.liane < 0 && s.grimpeCd === 0) {
+      const fx = s.x + P.w / 2
+      for (let k = 0; k < s.grimpes.length; k++) {
+        const g = s.grimpes[k]
+        if (Math.abs(fx - g.x) < 16 && s.y + s.h > g.y0 + 12 && s.y < g.y1 - 10) { s.grimpe = k; s.x = g.x - P.w / 2; s.vx = s.vy = 0; s.état = 'grimpe'; s.ev.push('liane'); break }
+      }
+    }
     if (s.liane < 0 && s.cordeCd === 0) {
       const hx = s.x + P.w / 2, hy = s.y + 4
       for (let k = 0; k < s.cordes.length; k++) {
@@ -318,6 +337,16 @@ function joueurCorde(s, e, dir, sautP) {
     s.corde = -1; s.cordeCd = 14; s.état = 'air'; s.sol = false
     if (sautP) { s.vy = -8.5; s.vx = dir * P.marche; s.ev.push('saut') } else { s.vy = 1 }
   }
+}
+
+// grimper : s'accrocher à un tronc vertical en sautant dessus ; ↑/Espace maintenu pour monter, ↓ pour descendre, direction + saut pour s'élancer
+function joueurGrimpe(s, e, dir, sautP) {
+  const g = s.grimpes[s.grimpe]
+  s.x = g.x - P.w / 2; s.vx = 0; s.vy = 0; s.sol = false; s.état = 'grimpe'
+  if (sautP && dir) { s.grimpe = -1; s.grimpeCd = 18; s.vx = dir * 4.2; s.vy = -8.5; s.face = dir; s.état = 'air'; s.ev.push('saut'); return }
+  if (e.saut) s.y -= 2.6; else if (e.bas) s.y += 2.8
+  if (s.y + s.h * 0.5 < g.y0) { s.y = g.y0 - s.h; s.grimpe = -1; s.grimpeCd = 14; s.état = 'repos'; s.ev.push('atterrit'); return }
+  if (s.y + s.h > g.y1 + 2) { s.grimpe = -1; s.grimpeCd = 14; s.état = 'air' }
 }
 
 function joueurNage(s, e, dir) {
@@ -393,11 +422,11 @@ function ennemiAuContact(s) {
 
 function toucherEnnemi(s, en, dégât) {
   if (!en.vivant) return
-  if (en.type === 'panthère' && en.état === 'charge' && dégât < 2) return
+  if (en.boss && en.état === 'charge' && dégât < 2) return
   if (en.inv > 0) return
   en.pv -= dégât; en.inv = 12; s.ev.push('coup')
-  if (en.type === 'panthère') en.étourdi = Math.max(en.étourdi, 20)
-  if (en.pv <= 0) { en.vivant = false; en.mortT = 0; s.score += TYPES[en.type].points; s.ennemisTués++; s.ev.push('ennemi'); if (en.type === 'panthère') s.ev.push('boss') }
+  if (en.boss) en.étourdi = Math.max(en.étourdi, en.type === 'clayton' ? 8 : 20)
+  if (en.pv <= 0) { en.vivant = false; en.mortT = 0; s.score += TYPES[en.type].points; s.ennemisTués++; s.ev.push('ennemi'); if (en.boss) s.ev.push('boss') }
   else en.étourdi = Math.max(en.étourdi, 30)
 }
 
@@ -408,6 +437,7 @@ function majEnnemis(s) {
     if (en.inv > 0) en.inv--
     en.t++
     if (en.type === 'panthère') bossIA(s, en)
+    else if (en.type === 'clayton') claytonIA(s, en)
     else if (en.étourdi > 0) en.étourdi--
     else {
       const d = TYPES[en.type], vit = VIT_DIFF[s.diff]
@@ -421,15 +451,36 @@ function majEnnemis(s) {
           const dx = px - (en.x + en.w / 2), dy = s.y - en.y
           if (s.statut === 'jeu' && en.ét++ > 90 && Math.abs(dx) < 140 && dy > 40 && dy < 260) { en.état = 'pique'; en.ét = 0; const L = Math.hypot(dx, dy) || 1; en.vx = (dx / L) * 4.5; en.vy = (dy / L) * 4.5; en.dir = dx >= 0 ? 1 : -1 }
         }
-      } else if (en.type === 'sanglier') {
+      } else if (en.type === 'sanglier' || en.type === 'rhino') {
         const dx = px - (en.x + en.w / 2), mêmeNiveau = Math.abs(s.y + s.h - (en.y + en.h)) < 40
-        if (en.état === 'prépare') { en.ét++; if (en.ét > 34) { en.état = 'charge'; en.ét = 0; en.vx = en.dir * 4.4 * vit } }
+        if (en.état === 'prépare') { en.ét++; if (en.ét > 34) { en.état = 'charge'; en.ét = 0; en.vx = en.dir * (en.type === 'rhino' ? 5.4 : 4.4) * vit } }
         else if (en.état === 'charge') { en.ét++; en.x += en.vx; if (en.x < en.x0 || en.x + en.w > en.x1 || en.ét > 60) { en.x = Math.max(en.x0, Math.min(en.x1 - en.w, en.x)); en.état = 'repos'; en.ét = 0; en.étourdi = 40 } }
         else {
           if (en.état === 'repos') en.état = 'rôde'
           en.x += en.dir * d.v * vit
           if (en.x < en.x0) { en.x = en.x0; en.dir = 1 } else if (en.x + en.w > en.x1) { en.x = en.x1 - en.w; en.dir = -1 }
           if (s.statut === 'jeu' && mêmeNiveau && Math.abs(dx) < 230 && (en.ét = (en.ét || 0) + 1) > 20) { en.dir = dx >= 0 ? 1 : -1; en.état = 'prépare'; en.ét = 0 }
+        }
+      } else if (en.type === 'grenouille') {
+        // bonds réguliers
+        if (en.état === 'saut') { en.x += en.vx; en.vy += 0.45; en.y += en.vy; if (en.y >= en.y0) { en.y = en.y0; en.état = 'rôde'; en.ét = 0 } }
+        else if (++en.ét > 55) { if (en.x <= en.x0 + 4) en.dir = 1; else if (en.x + en.w >= en.x1 - 4) en.dir = -1; en.état = 'saut'; en.vy = -7; en.vx = en.dir * d.v * vit }
+        en.x = Math.max(en.x0, Math.min(en.x1 - en.w, en.x))
+      } else if (en.type === 'toucan') {
+        // vole et lâche des noix de coco au-dessus du héros
+        en.x += en.dir * d.v * vit; en.y = en.y0 + Math.sin(en.t / 26) * 14
+        if (en.x < en.x0) en.dir = 1; else if (en.x + en.w > en.x1) en.dir = -1
+        if (en.cd > 0) en.cd--
+        else if (s.statut === 'jeu' && Math.abs(px - (en.x + en.w / 2)) < 26 && s.y > en.y) { en.cd = 100; s.projE.push({ type: 'noix', x: en.x + en.w / 2, y: en.y + en.h, vx: en.dir * 0.6, vy: 1, g: 0.3, vivant: true, t: 0 }); s.ev.push('noix') }
+      } else if (en.type === 'chasseur') {
+        // patrouille ; s'arrête, vise puis tire quand le héros est à portée
+        const dx = px - (en.x + en.w / 2), àPortée = Math.abs(dx) < 340 && Math.abs(s.y + s.h - (en.y + en.h)) < 90 && s.statut === 'jeu'
+        if (en.cd > 0) en.cd--
+        if (en.état === 'vise') { en.dir = dx >= 0 ? 1 : -1; if (++en.ét > 42 * (s.diff === 2 ? 0.75 : 1)) { tirer(s, en, en.dir); en.état = 'rôde'; en.cd = 80; en.ét = 0 } }
+        else {
+          en.x += en.dir * d.v * vit
+          if (en.x < en.x0) { en.x = en.x0; en.dir = 1 } else if (en.x + en.w > en.x1) { en.x = en.x1 - en.w; en.dir = -1 }
+          if (àPortée && en.cd === 0) { en.état = 'vise'; en.ét = 0 }
         }
       } else if (en.type === 'oiseau') {
         en.vx = en.dir * d.v; en.x += en.vx; en.y = en.y0 + Math.sin(en.t / 22) * 34
@@ -446,11 +497,53 @@ function majEnnemis(s) {
     const hit = { x: en.x + 3, y: en.y + 2, w: en.w - 6, h: en.h - 3 }
     if (sec(s, hit) && s.inv === 0) {
       const dessus = s.vy > 0.5 && s.liane < 0 && s.y + s.h - s.vy * 1.5 <= en.y + 12
-      if (dessus && !(en.type === 'panthère' && en.état === 'charge')) {
+      if (dessus && !(en.boss && en.état === 'charge')) {
         toucherEnnemi(s, en, 1); s.vy = -P.rebond - (s.sautPrev ? 4 : 0); s.sol = false; s.pente = null; s.ev.push('écrase')
-      } else if (en.étourdi === 0 || en.type === 'panthère') blesser(s, en.x + en.w / 2)
+      } else if (en.étourdi === 0 || en.boss) blesser(s, en.x + en.w / 2)
     }
   }
+}
+
+function tirer(s, en, dir) {
+  s.projE.push({ type: 'balle', x: en.x + en.w / 2 + dir * 16, y: en.y + 16, vx: dir * 6.5, vy: 0, g: 0, vivant: true, t: 0 }); s.ev.push('coup_feu')
+}
+
+function majProjE(s) {
+  for (const p of s.projE) {
+    if (!p.vivant) continue
+    p.t++; p.x += p.vx; p.y += p.vy; p.vy += p.g
+    if (p.t > 160 || p.y > s.hauteur + 40) { p.vivant = false; continue }
+    for (const r of s.durs) if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { p.vivant = false; break }
+    if (p.vivant && s.statut === 'jeu' && p.x > s.x && p.x < s.x + P.w && p.y > s.y && p.y < s.y + s.h) { p.vivant = false; if (s.inv === 0) blesser(s, p.x - p.vx * 4) }
+  }
+  let j = 0
+  for (let i = 0; i < s.projE.length; i++) if (s.projE[i].vivant) s.projE[j++] = s.projE[i]
+  s.projE.length = j
+}
+
+// Clayton : garde ses distances, vise et tire en rafale, puis fonce à la machette (vulnérable après la charge)
+function claytonIA(s, b) {
+  const px = s.x + P.w / 2, bx = b.x + b.w / 2, dir = px > bx ? 1 : -1, dist = Math.abs(px - bx)
+  if (!s.arène || s.x < s.arène.x) { b.état = 'attend'; return }
+  porteArène(s)
+  if (b.étourdi > 0) { b.étourdi--; return }
+  b.ét++; b.dir = dir
+  if (b.état === 'attend') { b.état = 'rôde'; b.ét = 0 }
+  if (b.état === 'rôde') {
+    if (dist > 230) b.x += dir * 1.3; else if (dist < 140) b.x -= dir * 1.1
+    if (b.ét > 80) { b.ét = 0; b.état = b.t % 3 === 0 ? 'charge' : 'vise'; if (b.état === 'charge') b.vx = dir * 5.5 }
+  } else if (b.état === 'vise') {
+    if (b.ét === 36 || b.ét === 48 || b.ét === 60) tirer(s, b, dir)
+    if (b.ét > 70) { b.état = 'rôde'; b.ét = 0 }
+  } else if (b.état === 'charge') {
+    b.x += b.vx
+    if (b.ét > 45 || b.x <= b.x0 || b.x + b.w >= b.x1) { b.état = 'rôde'; b.ét = 0; b.étourdi = 50 }
+  }
+  b.x = Math.max(b.x0, Math.min(b.x1 - b.w, b.x))
+}
+
+function porteArène(s) {
+  if (s.portes.length === 0 && s.x > s.arène.x + 40 && s.statut === 'jeu') { s.portes.push({ x: s.arène.porte, y: 0, w: 40, h: Math.max(700, s.hauteur) }); reconstruire(s); s.ev.push('porte') }
 }
 
 function bossIA(s, b) {
@@ -473,21 +566,23 @@ function bossIA(s, b) {
     if (b.y >= b.y0) { b.y = b.y0; b.état = 'rôde'; b.ét = 0; b.vy = 0 }
   }
   b.x = Math.max(b.x0, Math.min(b.x1 - b.w, b.x))
-  // la porte de l'arène se referme derrière le joueur
-  if (s.portes.length === 0 && s.x > s.arène.x + 40 && s.statut === 'jeu') { s.portes.push({ x: s.arène.porte, y: 0, w: 40, h: 700 }); reconstruire(s); s.ev.push('porte') }
+  porteArène(s)   // la porte de l'arène se referme derrière le joueur
 }
 
 function majProj(s) {
   for (const p of s.proj) {
     if (!p.vivant) continue
     p.t++; p.x += p.vx; p.y += p.vy; p.vy += p.g ?? 0.22
-    if (p.t > 110 || p.y > s.hauteur) { p.vivant = false; continue }
+    if (p.t > (p.lance ? 70 : 110) || p.y > s.hauteur) { p.vivant = false; continue }
     for (const r of s.durs) {
       if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { p.vivant = false; if (r.contenu !== undefined) casserCaisse(s, r); break }
     }
     if (!p.vivant) continue
     for (const en of s.ennemis) {
-      if (en.vivant && p.x > en.x && p.x < en.x + en.w && p.y > en.y && p.y < en.y + en.h) { toucherEnnemi(s, en, p.dmg || 1); p.vivant = false; break }
+      if (en.vivant && p.x > en.x && p.x < en.x + en.w && p.y > en.y && p.y < en.y + en.h) {
+        if (p.lance) { if (p.touchés.includes(en)) continue; p.touchés.push(en); toucherEnnemi(s, en, p.dmg); if (--p.perce <= 0) { p.vivant = false; break } continue }
+        toucherEnnemi(s, en, p.dmg || 1); p.vivant = false; break
+      }
     }
   }
   let j = 0

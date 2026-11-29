@@ -6,7 +6,8 @@ const THÈMES = [
   { ciel: ['#2c8a80', '#9fd2a8'], soleil: '#e8f6c0', loin: '#3f9088', milieu: '#2a7a6c', près: '#1b5a50', herbe: '#5f9a3c', herbe2: '#35702c', terre: '#2f4f2a', terre2: '#233e22', feuille: '#3f9a52', brume: 'rgba(190,240,220,.16)' },
   { ciel: ['#f6a25a', '#fbe1a0'], soleil: '#fff0b8', loin: '#c9795a', milieu: '#8a5a3a', près: '#4a3a24', herbe: '#a9c93a', herbe2: '#7ba02a', terre: '#7a4a2a', terre2: '#58321c', feuille: '#6fa83a', brume: 'rgba(255,220,160,.2)' },
   { ciel: ['#3a2f66', '#e58a72'], soleil: '#ffd0a0', loin: '#6a4a7a', milieu: '#4a3560', près: '#271c3c', herbe: '#6fa84a', herbe2: '#4a8035', terre: '#6a3a30', terre2: '#4a2824', feuille: '#4f8a50', brume: 'rgba(255,170,150,.18)' },
-  { ciel: ['#0b4f63', '#3aa89c'], soleil: '#c8fff0', loin: '#1d7a82', milieu: '#17676f', près: '#0e4a56', herbe: '#2f9a78', herbe2: '#1f6e5a', terre: '#223f44', terre2: '#183034', feuille: '#2fa584', brume: 'rgba(130,255,235,.12)' }
+  { ciel: ['#0b4f63', '#3aa89c'], soleil: '#c8fff0', loin: '#1d7a82', milieu: '#17676f', près: '#0e4a56', herbe: '#2f9a78', herbe2: '#1f6e5a', terre: '#223f44', terre2: '#183034', feuille: '#2fa584', brume: 'rgba(130,255,235,.12)' },
+  { ciel: ['#3a3a5a', '#a87a5a'], soleil: '#ffd0a0', loin: '#4a4a5a', milieu: '#3a3a48', près: '#22222c', herbe: '#5a7a3a', herbe2: '#3a5a2a', terre: '#4a3a2a', terre2: '#3a2a1e', feuille: '#3f6a40', brume: 'rgba(255,200,160,.14)' },
 ]
 const caches = new WeakMap()
 const h = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
@@ -244,6 +245,7 @@ function héros(c, s, t) {
   const ph = t * 0.3 * (0.6 + sp)
   if (s.statut === 'mort') { c.rotate(Math.min(1.6, s.mortT * 0.08)); lean = 0; aF = 2.2; aB = 1.6; jF = 0.2; jB = -0.3 }
   else if (e === 'nage') { c.translate(0, -22); c.rotate(Math.PI / 2 * 0.92 + Math.max(-0.6, Math.min(0.6, s.vy * 0.12))); c.translate(0, 22); const k = Math.sin(t * 0.25 * (0.4 + sp)); aF = 3.0; aB = 2.7; jF = k * 0.7; jB = -k * 0.7; bF = 0.3; bB = 0.3 }
+  else if (e === 'grimpe') { const k = Math.sin(s.y * 0.15); aF = Math.PI - 0.3 + k * 0.4; aB = Math.PI - 0.3 - k * 0.4; jF = 0.6 + k * 0.4; jB = 0.6 - k * 0.4; bF = -0.8; bB = -0.8 }
   else if (e === 'corde') { c.translate(0, -44 + 6); c.translate(0, 51); const k = Math.sin(t * 0.3) * (Math.abs(s.vx) > 0.1 ? 1 : 0.15); aF = Math.PI; aB = Math.PI; jF = 0.3 + k * 0.5; jB = -0.1 - k * 0.5; bF = 0.5; bB = 0.5 }
   else if (e === 'liane') { c.translate(0, -44 + 8); c.rotate(-s.θ * s.face); c.translate(0, 51); aF = Math.PI; aB = Math.PI; jF = 0.35 + Math.abs(s.ω) * 5; jB = -0.1; bF = 0.5; bB = 0.7 }
   else if (e === 'glisse') { c.rotate(pente); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
@@ -400,7 +402,52 @@ function troupeau(c, s, cam, t) {
     if (k % 2 === 0) { c.fillStyle = 'rgba(180,140,90,.35)'; cercle(c, x - 8 + Math.sin(t / 5 + k) * 4, y - 4, 16 + (k % 3) * 4) }
   }
 }
-function projectile(c, p) { const [a, b2] = FRUITS[p.niv || 0]; c.fillStyle = a; cercle(c, p.x, p.y, 5 + (p.dmg > 1 ? 1 : 0)); c.fillStyle = b2; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
+function troncGrimpe(c, g) {
+  c.fillStyle = '#4a3a24'; c.fillRect(g.x - 13, g.y0 - 20, 26, g.y1 - g.y0 + 20)
+  c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(g.x + 4, g.y0 - 20, 9, g.y1 - g.y0 + 20)
+  c.strokeStyle = '#2f8a38'; c.lineWidth = 3; c.beginPath(); for (let y = g.y0 - 20; y < g.y1; y += 14) { c.moveTo(g.x - 13, y); c.lineTo(g.x + 13, y + 9) } c.stroke()
+}
+function lancePickup(c, x, y, t) {
+  const yy = y + Math.sin(t / 12) * 3
+  c.fillStyle = 'rgba(255,255,255,.3)'; cercle(c, x, yy, 18)
+  c.save(); c.translate(x, yy); c.rotate(-0.7); c.fillStyle = '#8a5a2c'; c.fillRect(-1.5, -16, 3, 30); c.fillStyle = '#dfe6ea'; c.beginPath(); c.moveTo(-4, -16); c.lineTo(0, -26); c.lineTo(4, -16); c.fill(); c.restore()
+}
+function grenouille(c, e) {
+  const x = e.x + e.w / 2, y = e.y + e.h
+  c.save(); c.translate(x, y); c.scale(e.dir, 1)
+  c.fillStyle = '#3a9a3a'; ellipse(c, 0, -7, 11, 7); c.fillStyle = '#8ad850'; ellipse(c, 2, -5, 7, 3.5)
+  c.fillStyle = '#ffd23a'; cercle(c, 5, -13, 3); cercle(c, -1, -13, 3); c.fillStyle = '#000'; cercle(c, 5.5, -13, 1.3); cercle(c, -0.5, -13, 1.3)
+  c.restore()
+}
+function toucan(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h / 2, fl = Math.sin(t / 4)
+  c.save(); c.translate(x, y); c.scale(e.dir, 1)
+  c.fillStyle = '#1a1a22'; ellipse(c, 0, 0, 12, 8); c.beginPath(); c.moveTo(-2, -2); c.quadraticCurveTo(-4, -20 * fl - 4, 10, -8 * fl - 2); c.quadraticCurveTo(4, -2, -2, -2); c.fill()
+  c.fillStyle = '#fff'; ellipse(c, 6, 1, 5, 4); c.fillStyle = '#ff8a20'; c.beginPath(); c.moveTo(9, -5); c.quadraticCurveTo(26, -6, 24, 2); c.lineTo(9, 0); c.fill()
+  c.fillStyle = '#000'; cercle(c, 8, -3, 1.2); c.restore()
+}
+function rhino(c, e, t) {
+  const x = e.x + e.w / 2, y = e.y + e.h, a = e.état === 'charge' ? Math.sin(t * 0.8) * 5 : Math.sin(t * 0.2) * 2
+  c.save(); c.translate(x, y); c.scale(e.dir, 1)
+  c.strokeStyle = '#5a5a60'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(-18, -10); c.lineTo(-18 + a, 0); c.moveTo(16, -10); c.lineTo(16 - a, 0); c.stroke()
+  c.fillStyle = '#7a7a82'; ellipse(c, 0, -22, 32, 17); ellipse(c, 30, -20, 13, 11)
+  c.fillStyle = '#e8e0c8'; c.beginPath(); c.moveTo(38, -24); c.lineTo(46, -40); c.lineTo(44, -22); c.fill()
+  c.fillStyle = e.état === 'prépare' || e.état === 'charge' ? '#ff3a2a' : '#222'; cercle(c, 30, -25, 2)
+  c.restore()
+}
+function humain(c, e, t) {
+  const cl = e.type === 'clayton', x = e.x + e.w / 2, y = e.y + e.h, a = e.état === 'rôde' || e.état === 'charge' ? Math.sin(t * 0.3) * 0.6 : 0
+  c.save(); c.translate(x, y); c.scale(e.dir, 1)
+  c.lineCap = 'round'; c.strokeStyle = cl ? '#5a4a30' : '#4a5a3a'; c.lineWidth = 6
+  c.beginPath(); c.moveTo(-3, -22); c.lineTo(-3 - Math.sin(a) * 10, 0); c.moveTo(3, -22); c.lineTo(3 + Math.sin(a) * 10, 0); c.stroke()
+  c.fillStyle = cl ? '#c8b070' : '#8a9a5a'; c.beginPath(); c.roundRect(-8, -42, 16, 22, 4); c.fill()
+  c.fillStyle = '#e8b890'; cercle(c, 1, -48, 6); c.fillStyle = cl ? '#3a2a1a' : '#6a5a3a'; c.fillRect(-6, -55, 14, 4)
+  c.strokeStyle = '#3a2a1a'; c.lineWidth = 3; c.beginPath(); c.moveTo(2, -36); c.lineTo(e.état === 'vise' ? 26 : 18, e.état === 'vise' ? -36 : -26); c.stroke()
+  if (e.état === 'charge') { c.strokeStyle = '#dfe6ea'; c.lineWidth = 3; c.beginPath(); c.moveTo(8, -40); c.lineTo(22, -56); c.stroke() }
+  c.restore()
+}
+function projectile(c, p) {
+  if (p.lance) { c.save(); c.translate(p.x, p.y); c.scale(Math.sign(p.vx) || 1, 1); c.strokeStyle = '#8a5a2c'; c.lineWidth = 3; c.beginPath(); c.moveTo(-22, 0); c.lineTo(8, 0); c.stroke(); c.fillStyle = '#dfe6ea'; c.beginPath(); c.moveTo(8, -4); c.lineTo(18, 0); c.lineTo(8, 4); c.fill(); c.restore(); return } const [a, b2] = FRUITS[p.niv || 0]; c.fillStyle = a; cercle(c, p.x, p.y, 5 + (p.dmg > 1 ? 1 : 0)); c.fillStyle = b2; cercle(c, p.x - 1, p.y - 1.5, 2.4) }
 
 // ----- interface -----
 function texte(c, t, x, y, taille, col, align = 'left') {
@@ -425,6 +472,7 @@ function hud(c, s, ui) {
   // haut gauche : fruit + munitions
   pastilleFruit(c, 30, 28, s.puissance); chiffre(c, String(s.fruits), 52, 36, 20)
   if (s.couteau) couteau(c, 100, 32, 0)
+  if (s.lances > 0) { lancePickup(c, 128, 34, 0); chiffre(c, String(s.lances), 142, 40, 16) }
   // haut droite : pièce + total
   pièceEmpreinte(c, VUE_L - 36, 28); chiffre(c, String(s.pièces % 100), VUE_L - 38, 46, 18, 'center')
   // lettres (bulles) au centre
@@ -454,8 +502,8 @@ function hud(c, s, ui) {
   if (s.boss && s.boss.vivant && s.arène && s.x > s.arène.x - 200) {
     const w = 220, x = (VUE_L - w) / 2, y = 56
     c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.roundRect(x - 3, y - 3, w + 6, 16, 7); c.fill()
-    c.fillStyle = '#e8453a'; c.beginPath(); c.roundRect(x, y, w * Math.max(0, s.boss.pv) / 8, 10, 5); c.fill()
-    texte(c, 'PANTHÈRE', VUE_L / 2, y + 22, 11, '#fff', 'center')
+    c.fillStyle = '#e8453a'; c.beginPath(); c.roundRect(x, y, w * Math.max(0, s.boss.pv) / (s.boss.pvMax || 8), 10, 5); c.fill()
+    texte(c, s.boss.type === 'clayton' ? 'CLAYTON' : 'PANTHÈRE', VUE_L / 2, y + 22, 11, '#fff', 'center')
   }
   if (ui.aide) texte(c, ui.aide, VUE_L / 2, VUE_H - 40, 11, '#fff', 'center')
   if (ui.avert) { c.fillStyle = 'rgba(255,210,74,.92)'; c.fillRect(0, 70, VUE_L, 20); c.fillStyle = '#4a2a00'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ui.avert, VUE_L / 2, 81) }
@@ -479,18 +527,20 @@ export function dessiner(c, s, cam, ui, fx) {
   for (const p of s.portes) { c.fillStyle = '#4a3a2a'; c.fillRect(p.x, oy, p.w, VUE_H); c.fillStyle = '#6a5238'; for (let y = oy; y < oy + VUE_H; y += 22) c.fillRect(p.x + 4, y, p.w - 8, 18) }
   for (const o of s.objets) {
     if (o.pris || !vis(o.x - 20, 40)) continue
-    if (o.t === 'b') pièce(c, o.x, o.y, t); else if (o.t === 'k') couteau(c, o.x, o.y, t); else if (o.t === 'f') mangue(c, o.x, o.y, t, o.i); else if (o.t === 'g') régime(c, o.x, o.y, t)
+    if (o.t === 'b') pièce(c, o.x, o.y, t); else if (o.t === 'k') couteau(c, o.x, o.y, t); else if (o.t === 'j') lancePickup(c, o.x, o.y, t); else if (o.t === 'f') mangue(c, o.x, o.y, t, o.i); else if (o.t === 'g') régime(c, o.x, o.y, t)
     else if (o.t === 'L') lettre(c, o, t); else if (o.t === 'c') croquis(c, o, t)
   }
   for (let k = 0; k < s.lianes.length; k++) if (vis(s.lianes[k].x - 40, 80)) liane(c, s.lianes[k], s, k, t)
   for (const k of s.cordes) if (vis(k.x0 - 30, k.x1 - k.x0 + 60)) corde(c, k, t)
+  for (const g of s.grimpes) if (vis(g.x - 30, 60)) troncGrimpe(c, g)
   for (const e of s.ennemis) {
     if (!vis(e.x - 40, e.w + 80)) continue
     if (!e.vivant) { c.globalAlpha = 1 - e.mortT / 40; c.save(); c.translate(0, -e.mortT * 0.8) }
-    if (e.type === 'lémurien') lémurien(c, e, t); else if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else if (e.type === 'croco') croco(c, e, t); else panthère(c, e, t)
+    if (e.type === 'lémurien') lémurien(c, e, t); else if (e.type === 'singe') singe(c, e, t); else if (e.type === 'serpent') serpent(c, e, t); else if (e.type === 'oiseau') oiseau(c, e, t); else if (e.type === 'aigle') aigle(c, e, t); else if (e.type === 'sanglier') sanglier(c, e, t); else if (e.type === 'croco') croco(c, e, t); else if (e.type === 'grenouille') grenouille(c, e); else if (e.type === 'toucan') toucan(c, e, t); else if (e.type === 'rhino') rhino(c, e, t); else if (e.type === 'chasseur' || e.type === 'clayton') humain(c, e, t); else panthère(c, e, t)
     if (!e.vivant) { c.restore(); c.globalAlpha = 1 }
   }
   for (const p of s.proj) projectile(c, p)
+  for (const p of s.projE) { if (p.type === 'noix') { c.fillStyle = '#6a4418'; cercle(c, p.x, p.y, 6); c.fillStyle = '#8a5a28'; cercle(c, p.x - 2, p.y - 2, 2.5) } else { c.fillStyle = '#ffe08a'; c.fillRect(p.x - 5, p.y - 1.5, 10, 3) } }
   if (s.horde) troupeau(c, s, cam, t)
   if (s.nage) { c.fillStyle = 'rgba(20,120,140,.16)'; c.fillRect(cam.x - 10, cam.y - 10, VUE_L + 20, VUE_H + 20) }
   héros(c, s, t)

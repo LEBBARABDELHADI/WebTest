@@ -10,7 +10,7 @@ import * as son from '../../lib/tarzan/son'
 const PAS = 1000 / 60
 const COUL = { fond: '#16361f', bord: '#ffd24a', texte: '#fff6d8', vert: '#3fae4a' }
 const AIDES = { clavier: '← → : COURIR   ESPACE : SAUTER   X : LANCER UN FRUIT   ↓ : PLONGEON', tactile: 'CROIX : COURIR   A : SAUTER   B : LANCER   ↓ : PLONGEON', manette: 'STICK : COURIR   A : SAUTER   X : LANCER   BAS : PLONGEON' }
-const SONS = ['saut', 'atterrit', 'pièce', 'banane', 'couteau', 'couteau_coup', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
+const SONS = ['noix', 'coup_feu', 'saut', 'atterrit', 'pièce', 'banane', 'couteau', 'couteau_coup', 'fruit', 'régime', 'soin', 'lettre', 'croquis', 'lancer', 'coup', 'écrase', 'ennemi', 'touché', 'mort', 'caisse', 'impact', 'plongeon', 'ressort', 'liane', 'lâche', 'glisse', 'point', 'vie', 'mot', 'porte', 'boss', 'victoire', 'perdu', 'réapparition']
 const pref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v } catch { return d } }
 
 function BoutonCoin({ lib, ico, onClick }) {
@@ -225,6 +225,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
               <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>{NIVEAUX[niveau].bonus ? 'NIVEAU BONUS' : `NIVEAU ${niveau + 1}`}{NIVEAUX[niveau].jeune ? ' · TARZAN ENFANT' : ''}</div>
               <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(24px, 6vw, 40px)', fontWeight: 700, color: COUL.bord }}>{NIVEAUX[niveau].nom}</div>
               <div style={{ fontSize: 14, opacity: 0.9 }}>{NIVEAUX[niveau].sous}</div>
+              {NIVEAUX[niveau].récit && <div style={{ fontSize: 13, fontStyle: 'italic', opacity: 0.85, maxWidth: 460, lineHeight: 1.5 }}>{NIVEAUX[niveau].récit}</div>}
               <button type="button" autoFocus onClick={e => { e.stopPropagation(); lancerJeu() }} style={{ ...btn(true), marginTop: 10 }}>Jouer</button>
               <div style={{ fontSize: 12, opacity: 0.75 }}>Touche l'écran ou une touche pour activer le son</div>
             </div>

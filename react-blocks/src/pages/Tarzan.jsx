@@ -34,7 +34,7 @@ const SUCCÈS = [
 const CRITÈRES = [['terminé', 'Terminer le niveau'], ['lettres', 'Les 6 lettres T-A-R-Z-A-N'], ['croquis', 'Les 4 morceaux du croquis de Jane']]
 const NORMAUX = NIVEAUX.filter(n => !n.bonus).length
 const DIFFS = [['Facile', 'Plus de vies de santé, ennemis plus lents, conseils de Terk'], ['Moyen', 'Réglage standard, conseils de Terk'], ['Difficile', 'Moins de santé, ennemis plus rapides, pas de conseils']]
-const FONDS = ['linear-gradient(135deg,#1f6a3a,#58b86a)', 'linear-gradient(135deg,#a8501f,#f0a850)', 'linear-gradient(135deg,#3a2f66,#d4705a)', 'linear-gradient(135deg,#0b4f63,#3aa89c)']
+const FONDS = ['linear-gradient(135deg,#1f6a3a,#58b86a)', 'linear-gradient(135deg,#a8501f,#f0a850)', 'linear-gradient(135deg,#3a2f66,#d4705a)', 'linear-gradient(135deg,#0b4f63,#3aa89c)', 'linear-gradient(135deg,#3a3a5a,#a87a5a)']
 
 export default function Tarzan() {
   const { espace } = useParams()

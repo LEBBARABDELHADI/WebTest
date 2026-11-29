@@ -270,8 +270,55 @@ test('robot de test : termine le niveau à la nage', { timeout: 200000 }, () => 
   const r = jouer(4, {}); assert.equal(r.statut, 'gagné')
 })
 
+test('robot de test : termine le camp des chasseurs', { timeout: 300000 }, () => {
+  const r = jouer(5, {}); assert.equal(r.statut, 'gagné')
+})
+
+test('grimper : on s\'accroche au tronc, on monte jusqu\'à la branche du haut', () => {
+  const s = nouvelÉtat(5); s.ennemis.length = 0
+  s.x = 1550 - 11; s.y = 620; s.vy = 1; s.sol = false
+  run(s, 2, E()); assert.ok(s.grimpe >= 0, 'accroché')
+  run(s, 140, E({ saut: true })); assert.equal(s.grimpe, -1)
+  run(s, 20, E()); assert.ok(Math.abs(s.y + s.h - 420) < 2 && s.sol, `pieds=${s.y + s.h}`)
+})
+
+test('lance : ramassée, tir tendu qui traverse deux ennemis', () => {
+  const s = banc(); s.objets.push({ t: 'j', x: 215, y: 480, i: 0, pris: false }); run(s, 3, E()); assert.equal(s.lances, 4)
+  const mk = x => ({ type: 'singe', x, y: 466, w: 30, h: 34, y0: 466, x0: x - 5, x1: x + 35, vx: 0, dir: -1, pv: 3, pvMax: 3, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, vy: 0, inv: 0, cd: 0 })
+  s.ennemis.push(mk(330), mk(420)); const f0 = s.fruits
+  run(s, 2, E({ tir: true })); run(s, 30, E())
+  assert.equal(s.fruits, f0, 'aucun fruit utilisé'); assert.equal(s.lances, 3)
+  assert.ok(s.ennemis.every(e => !e.vivant), 'les deux ennemis sont touchés')
+})
+
+test('grenouille bondit ; toucan lâche des noix ; chasseur vise et tire', () => {
+  const s = banc(); s.pv = 99
+  const base = { vx: 0, vy: 0, pv: 1, pvMax: 1, vivant: true, mortT: 0, étourdi: 0, t: 0, état: 'rôde', ét: 0, inv: 0, cd: 0, dir: 1 }
+  const gr = { ...base, type: 'grenouille', x: 600, y: 484, w: 22, h: 16, y0: 484, x0: 560, x1: 760 }
+  const to = { ...base, type: 'toucan', x: 190, y: 300, w: 30, h: 20, y0: 300, x0: 150, x1: 260 }
+  const ch = { ...base, type: 'chasseur', x: 420, y: 454, w: 24, h: 46, y0: 454, x0: 400, x1: 470, pv: 4 }
+  s.ennemis.push(gr, to, ch)
+  let sauté = false, noix = false, balle = false
+  run(s, 200, () => { if (gr.y < 470) sauté = true; if (s.projE.some(p => p.type === 'noix')) noix = true; if (s.projE.some(p => p.type === 'balle')) balle = true; s.inv = 0; return E() })
+  assert.ok(sauté && noix && balle, JSON.stringify({ sauté, noix, balle }))
+  assert.ok(s.pv < 99, 'les projectiles blessent')
+})
+
+test('Clayton : combat final, la porte se ferme, la cabane s\'ouvre à sa défaite', () => {
+  const s = nouvelÉtat(6); s.pv = 1000; s.vies = 99; s.ennemis = s.ennemis.filter(e => e.boss)
+  s.x = 1620; s.y = 660 - s.h; s.sol = true; s.lances = 9
+  let porte = false
+  for (let i = 0; i < 12000 && s.boss.vivant; i++) {
+    const dir = s.boss.x > s.x ? 1 : -1
+    pas(s, E({ droite: dir > 0 && Math.abs(s.boss.x - s.x) > 200, gauche: dir < 0, tir: i % 24 === 0 })); s.pv = 1000; s.lances = 9
+    if (s.portes.length) porte = true
+  }
+  assert.ok(porte); assert.equal(s.boss.vivant, false)
+  s.x = s.arrivée.x + 10; s.y = s.arrivée.y + 10; pas(s, E()); assert.equal(s.statut, 'gagné')
+})
+
 test('robot de test : termine le niveau bonus', { timeout: 200000 }, () => {
-  const r = jouer(5, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
+  const r = jouer(7, {}); assert.equal(r.statut, 'gagné'); assert.ok(r.s.pièces >= 10, 'pièces ' + r.s.pièces)
 })
 
 test('robot de test : termine le niveau 1 et le niveau 2 en jouant vraiment', { timeout: 200000 }, () => {

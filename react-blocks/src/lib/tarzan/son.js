@@ -83,6 +83,8 @@ const EFFETS = {
   mot: t => { for (let i = 0; i < 6; i++) ton([523, 659, 784, 1047, 1319, 1568][i], t + i * 0.09, 0.3, { type: 'triangle', v: 0.25 }) },
   porte: t => { ton(80, t, 0.5, { type: 'sine', v: 0.5, f2: 40 }); bruit(t, 0.4, { v: 0.25, f: 250 }) },
   boss: t => { for (let i = 0; i < 4; i++) ton(330 * 2 ** (i / 3), t + i * 0.12, 0.35, { type: 'triangle', v: 0.25 }) },
+  noix: t => ton(700, t, 0.25, { type: 'sine', f2: 200, v: 0.15 }),
+  coup_feu: t => { bruit(t, 0.18, { v: 0.45, f: 1200, q: 0.6 }); ton(120, t, 0.15, { type: 'square', v: 0.2, f2: 50 }) },
   victoire: t => { const m = [523, 659, 784, 1047, 784, 1047, 1319]; m.forEach((f, i) => ton(f, t + i * 0.13, 0.3, { type: 'triangle', v: 0.25 })) },
   perdu: t => { for (let i = 0; i < 5; i++) ton(392 - i * 55, t + i * 0.18, 0.35, { type: 'triangle', v: 0.2 }) },
   pause: t => ton(440, t, 0.1, { type: 'triangle', v: 0.15 }),

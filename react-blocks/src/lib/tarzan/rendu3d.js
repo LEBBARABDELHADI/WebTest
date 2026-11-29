@@ -8,10 +8,11 @@ import { P } from './moteur.js'
 import { NIVEAUX, LETTRES } from './niveaux.js'
 
 const AMB = [
-  { fond: 0x2f8a80, brouillard: 0x3f9488, soleil: 0xfff2c0, ciel: ['#2c8a80', '#a8d8b0'], feuillage: 0x2f7a48, loin: 0x1f6a5a },
+  { fond: 0x235a4a, brouillard: 0x2f6c5c, soleil: 0xfff2c0, ciel: ['#1f5a4a', '#7ab8a0'], feuillage: 0x2a6438, loin: 0x17463a },
   { fond: 0xd08a50, brouillard: 0xd89a60, soleil: 0xffe0a0, ciel: ['#e8904a', '#fbe1a0'], feuillage: 0x6a8a2a, loin: 0x8a5a3a },
   { fond: 0x4a3a6a, brouillard: 0x6a4a6a, soleil: 0xffc0a0, ciel: ['#3a2f66', '#e58a72'], feuillage: 0x3f6a48, loin: 0x3a2a50 },
   { fond: 0x0e5a6a, brouillard: 0x1a7a80, soleil: 0xc8fff0, ciel: ['#0b4f63', '#3aa89c'], feuillage: 0x1f7a60, loin: 0x0f4a52 },
+  { fond: 0x3a3a50, brouillard: 0x4a4458, soleil: 0xffd0a0, ciel: ['#3a3a5a', '#a87a5a'], feuillage: 0x3a6040, loin: 0x2a2a38 },
 ]
 
 // ---------- textures générées (basse définition, filtrage « au plus proche » comme sur PlayStation) ----------
@@ -95,6 +96,7 @@ function animerTarzan(H, s, t) {
   else if (e === 'liane' || e === 'corde') {
     aF = aB = Math.PI; jF = 0.35 + (e === 'liane' ? Math.abs(s.ω) * 5 : Math.sin(t * 0.3) * 0.5 * Math.min(1, Math.abs(s.vx))); jB = -0.1; bF = 0.5; bB = 0.5
     piv = e === 'liane' ? s.θ * s.face : 0
+  } else if (e === 'grimpe') { const k = Math.sin(s.y * 0.15); aF = Math.PI - 0.3 + k * 0.4; aB = Math.PI - 0.3 - k * 0.4; jF = 0.6 + k * 0.4; jB = 0.6 - k * 0.4; bF = -0.8; bB = -0.8
   } else if (e === 'nage') { const k = Math.sin(t * 0.25 * (0.4 + sp)); aF = 3.0; aB = 2.7; jF = k * 0.7; jB = -k * 0.7; bF = bB = 0.3 }
   else if (e === 'glisse' && s.pente) { rot = Math.atan(s.pente.g); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
   else if (s.slam) { lean = 0.1; aF = aB = 3.1; jF = 0.5; jB = 0.4; bF = bB = 0.1 }
@@ -156,6 +158,30 @@ function modèleAnimal(type) {
     const pts = [[-34, 26], [-50, 34], [-52, 50], [-46, 58]].map(([x, y]) => new THREE.Vector3(x, y, 0))
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 3.4, 5), fur))
     anim.pattes = pattes(fur2, [[-22, -8], [22, -8], [-22, 8], [22, 8]], 16, 4.4)
+  } else if (type === 'grenouille') {
+    const v = lambert(0x3a9a3a), c = boule(11, v, 1, 0.6, 0.9); c.position.y = 7; g.add(c)
+    const ve = boule(7, lambert(0x8ad850), 1, 0.5, 0.8); ve.position.set(3, 5, 0); g.add(ve)
+    for (const z of [-4, 4]) { const o = boule(3, lambert(0xffd23a)); o.position.set(5, 13, z); g.add(o) }
+    anim.pattes = pattes(v, [[-7, -6], [-7, 6]], 8, 2.4)
+  } else if (type === 'toucan') {
+    const noir = lambert(0x1a1a22), c = boule(12, noir, 1.2, 0.7, 0.7); c.position.y = 10; g.add(c)
+    const blanc = boule(6, lambert(0xffffff)); blanc.position.set(8, 11, 0); g.add(blanc)
+    const bec = new THREE.Mesh(new THREE.ConeGeometry(4, 18, 5), lambert(0xff8a20)); bec.rotation.z = -Math.PI / 2; bec.position.set(20, 12, 0); g.add(bec)
+    anim.ailes = [-1, 1].map(sz => { const p = new THREE.Group(); p.position.set(0, 13, sz * 4); const a = new THREE.Mesh(new THREE.BoxGeometry(14, 1.5, 22), noir); a.position.z = sz * 11; p.add(a); g.add(p); return { p, sz } })
+  } else if (type === 'rhino') {
+    const gris = lambert(0x7a7a82), c = boule(32, gris, 1, 0.55, 0.55); c.position.y = 24; g.add(c)
+    const tê = boule(14, gris, 1.2, 0.85, 0.85); tê.position.set(32, 22, 0); g.add(tê)
+    const corne = new THREE.Mesh(new THREE.ConeGeometry(4, 16, 5), lambert(0xe8e0c8)); corne.position.set(44, 32, 0); corne.rotation.z = -0.4; g.add(corne)
+    anim.pattes = pattes(lambert(0x5a5a62), [[-18, -9], [18, -9], [-18, 9], [18, 9]], 14, 5)
+  } else if (type === 'chasseur' || type === 'clayton') {
+    const cl = type === 'clayton', tenue = lambert(cl ? 0xc8b070 : 0x8a9a5a), jambe = lambert(cl ? 0x5a4a30 : 0x4a5a3a), peau = lambert(0xe8b890)
+    const t = boule(8, tenue, 1, 1.4, 0.8); t.position.y = 32; g.add(t)
+    const tê = boule(6, peau); tê.position.set(1, 48, 0); g.add(tê)
+    const ch = cylindre(8, 8, 3, lambert(cl ? 0x3a2a1a : 0x6a5a3a), 8); ch.position.set(0, 54, 0); g.add(ch)
+    anim.pattes = pattes(jambe, [[0, -3], [0, 3]], 22, 3)
+    const bras = membre(9, 9, 2.4, tenue); bras.haut.position.set(2, 40, 5); g.add(bras.haut); anim.bras = bras
+    const fusil = new THREE.Mesh(new THREE.BoxGeometry(26, 2.5, 2.5), lambert(0x3a2a1a)); fusil.position.set(8, -10, 0); bras.bas.add(fusil)
+    anim.humain = true
   } else if (type === 'croco') {
     const vert = lambert(0x7a9a2a), clair = lambert(0xc8d870)
     const c = boule(34, vert, 1, 0.32, 0.45); c.position.y = 12; g.add(c)
@@ -174,15 +200,18 @@ function animerAnimal(m, e, t) {
   if (a.ailes) a.ailes.forEach(({ p, sz }) => { p.rotation.x = sz * Math.sin(t / (e.état === 'pique' ? 2 : 4)) * 0.9 })
   if (a.corps) a.corps.rotation.x = Math.sin(t / 8) * 0.15
   if (a.mâchoire) a.mâchoire.rotation.z = -Math.abs(Math.sin(t / 20)) * 0.3
+  if (a.humain) { poser(a.bras, e.état === 'vise' ? 1.57 : e.état === 'charge' ? 2.6 : 0.4, 0.1); if (e.état === 'vise') a.pattes.forEach(p => poser(p, 0, 0)) }
   if (a.yeux) a.yeux.forEach(o => o.material.color.setHex(e.état === 'prépare' || e.état === 'charge' ? 0xff3a2a : 0xffd23a))
 }
 
 function modèleGnou() {
-  const g = new THREE.Group(), p = lambert(0x4a3220), s = lambert(0x2a1a10)
-  const c = boule(30, p, 1, 0.5, 0.48); c.position.y = 26; g.add(c)
-  const t = boule(13, p, 1.1, 0.9, 0.8); t.position.set(28, 34, 0); g.add(t)
-  for (const z of [-6, 6]) { const k = new THREE.Mesh(new THREE.ConeGeometry(2, 14, 4), lambert(0xe8e0c8)); k.position.set(30, 46, z); k.rotation.set(z * 0.08, 0, -0.5); g.add(k) }
-  const pattes = [[-16, -7], [16, -7], [-16, 7], [16, 7]].map(([x, z]) => { const m = membre(10, 10, 3, s); m.haut.position.set(x, 20, z); g.add(m.haut); return m })
+  const g = new THREE.Group(), p = lambert(0xa87a6a), s = lambert(0x8a6050)
+  const c = boule(40, p, 1, 0.62, 0.62); c.position.y = 46; g.add(c)
+  const t = boule(20, p, 1, 1, 0.9); t.position.set(36, 58, 0); g.add(t)
+  for (const z of [-16, 16]) { const o = boule(14, p, 0.3, 1, 1); o.position.set(28, 60, z); g.add(o) }
+  const trompe = new THREE.Mesh(new THREE.CylinderGeometry(5, 3, 30, 6), p); trompe.position.set(52, 40, 0); trompe.rotation.z = 0.3; g.add(trompe)
+  for (const z of [-7, 7]) { const k = new THREE.Mesh(new THREE.ConeGeometry(3, 18, 5), lambert(0xf4efe0)); k.position.set(48, 46, z); k.rotation.z = -1.9; g.add(k) }
+  const pattes = [[-22, -12], [22, -12], [-22, 12], [22, 12]].map(([x, z]) => { const m = membre(14, 14, 7, s); m.haut.position.set(x, 28, z); g.add(m.haut); return m })
   return { g, pattes }
 }
 
@@ -213,6 +242,10 @@ export function créerRendu3D(canvas) {
   const projectiles = []
   for (let i = 0; i < 12; i++) { const m = boule(5, lambert(0xe8562a)); m.visible = false; scène.add(m); projectiles.push(m) }
   const FRUITS = [0x6fbf3a, 0xe8c82a, 0xe8562a, 0xb02ad8]
+  const lancesM = []
+  for (let i = 0; i < 4; i++) { const g = new THREE.Group(); const h = cylindre(1.4, 1.4, 34, lambert(0x8a5a2c), 5); h.rotation.z = Math.PI / 2; g.add(h); const p = new THREE.Mesh(new THREE.ConeGeometry(3.2, 10, 4), lambert(0xdfe6ea)); p.rotation.z = -Math.PI / 2; p.position.x = 21; g.add(p); g.visible = false; scène.add(g); lancesM.push(g) }
+  const projEM = []
+  for (let i = 0; i < 12; i++) { const m = boule(5, lambert(0x6a4418)); m.visible = false; scène.add(m); projEM.push(m) }
 
   const vider = obj => { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (m.map && !Object.values(tex).includes(m.map)) m.map.dispose(); m.dispose() } }) }
 
@@ -278,6 +311,24 @@ export function créerRendu3D(canvas) {
       for (const p of [pts[0], pts[pts.length - 1]]) { const b = boule(RT * 1.02, écorceMat); b.position.copy(p); monde.add(b) }
       for (let i = 1; i < pts.length - 1; i += 3) { const f = boule(8 + R() * 6, feuil, 1.4, 0.5, 1); f.position.set(pts[i].x, pts[i].y + RT - 2, -RT * 0.6); monde.add(f) }
     }
+    // troncs à grimper
+    for (const gr of s.grimpes) {
+      const h = gr.y1 - gr.y0 + 40, m = cylindre(14, 16, h, écorceMat, 8); m.position.set(gr.x, -(gr.y0 - 20 + h / 2), -16); monde.add(m)
+      for (let y = gr.y0; y < gr.y1; y += 22) { const a = new THREE.Mesh(new THREE.TorusGeometry(15, 1.6, 4, 10), lianeMat); a.position.set(gr.x, -y, -16); a.rotation.set(Math.PI / 2, 0.3, 0); monde.add(a) }
+    }
+    // grandes feuilles au premier plan et rochers moussus (profondeur, comme dans le jeu d'origine)
+    const feuilleGéo = (() => { const f = new THREE.Shape(); f.moveTo(0, 0); f.quadraticCurveTo(14, 40, 0, 90); f.quadraticCurveTo(-14, 40, 0, 0); return new THREE.ShapeGeometry(f, 4) })()
+    const feuilleMat = new THREE.MeshLambertMaterial({ color: A.feuillage, side: THREE.DoubleSide })
+    const rocheMat = new THREE.MeshLambertMaterial({ map: tex.mousse, color: 0xb0c0a0 })
+    for (const r of s.solides) {
+      if (r.w < 300 || r.h < 100) continue
+      for (let x = r.x + 60 + R() * 120; x < r.x + r.w - 40; x += 260 + R() * 220) {
+        const touffe = new THREE.Group(); touffe.position.set(x, -r.y - 6, 150 + R() * 70)
+        for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(feuilleGéo, feuilleMat); f.rotation.set(-0.3, R() * 3, (k - 2) * 0.45 + (R() - 0.5) * 0.3); f.scale.setScalar(0.7 + R() * 0.6); touffe.add(f) }
+        monde.add(touffe)
+        if (R() < 0.6) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(30 + R() * 40, 0), rocheMat); b.position.set(x + 80 + R() * 60, -r.y + 6, -110 - R() * 60); b.scale.y = 0.6; monde.add(b) }
+      }
+    }
     // cordes horizontales
     for (const k of s.cordes) { const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(k.x0 - 14, -k.y + 2, 0), new THREE.Vector3((k.x0 + k.x1) / 2, -k.y - 10, 0), new THREE.Vector3(k.x1 + 14, -k.y + 2, 0)); monde.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, 3, 5), lianeMat)) }
     // points d'accroche des lianes
@@ -325,6 +376,7 @@ export function créerRendu3D(canvas) {
       if (o.t === 'b') { idxPièce.push(obj.length); obj.push(null); continue }
       else if (o.t === 'f') { m = new THREE.Group(); m.add(boule(8, lambert(FRUITS[o.i] ?? FRUITS[2]))); const f = boule(5, lambert(0x2f8e3a), 1.4, 0.4, 0.8); f.position.set(3, 8, 0); m.add(f) }
       else if (o.t === 'g') { m = new THREE.Group(); for (let k = -1; k <= 1; k++) { const b = new THREE.Mesh(new THREE.TorusGeometry(8, 2.6, 5, 10, Math.PI * 0.8), lambert(0xffd92a)); b.position.set(k * 6, 0, k * 2); b.rotation.z = 0.6 + k * 0.2; m.add(b) } }
+      else if (o.t === 'j') { m = new THREE.Group(); const h = cylindre(1.6, 1.6, 34, lambert(0x8a5a2c), 5); m.add(h); const p = new THREE.Mesh(new THREE.ConeGeometry(3.5, 9, 4), lambert(0xdfe6ea)); p.position.y = 21; m.add(p); m.rotation.z = -0.7 }
       else if (o.t === 'k') { m = new THREE.Group(); const l = new THREE.Mesh(new THREE.BoxGeometry(3, 18, 5), lambert(0xdfe6ea)); l.position.y = 4; m.add(l); const p = new THREE.Mesh(new THREE.BoxGeometry(4, 9, 6), lambert(0x6a4418)); p.position.y = -8; m.add(p) }
       else if (o.t === 'L') { m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.SphereGeometry(17, 12, 8), new THREE.MeshLambertMaterial({ color: 0xc8fff0, transparent: true, opacity: 0.28, depthWrite: false }))); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texteTexture(LETTRES[o.i]), transparent: true })); sp.scale.set(22, 22, 1); m.add(sp) }
       else if (o.t === 'c') { m = new THREE.Group(); const pl = new THREE.Mesh(new THREE.PlaneGeometry(22, 28), new THREE.MeshLambertMaterial({ map: tex.papier, side: THREE.DoubleSide })); m.add(pl); const halo = new THREE.Sprite(rondMat.clone()); halo.scale.set(50, 50, 1); halo.material.opacity = 0.4; m.add(halo) }
@@ -419,8 +471,8 @@ export function créerRendu3D(canvas) {
     s.ennemis.forEach((e, i) => {
       const md = dyn.enn[i]; if (!md) return
       md.g.visible = e.vivant || e.mortT < 40
-      md.g.position.set(e.x + e.w / 2, -(e.y + e.h) + (e.vivant ? 0 : e.mortT * 0.8), e.type === 'croco' || e.type === 'oiseau' || e.type === 'aigle' ? 0 : 6)
-      if (e.type === 'oiseau' || e.type === 'aigle' || e.type === 'croco') md.g.position.y = -(e.y + e.h / 2) - 10
+      md.g.position.set(e.x + e.w / 2, -(e.y + e.h) + (e.vivant ? 0 : e.mortT * 0.8), e.type === 'croco' || e.type === 'oiseau' || e.type === 'aigle' || e.type === 'toucan' ? 0 : 6)
+      if (e.type === 'oiseau' || e.type === 'aigle' || e.type === 'croco' || e.type === 'toucan') md.g.position.y = -(e.y + e.h / 2) - 10
       md.g.rotation.set(0, e.dir > 0 ? -0.35 : Math.PI + 0.35, e.type === 'aigle' && e.état === 'pique' ? -0.6 : 0)
       md.g.scale.setScalar(e.vivant ? (e.étourdi > 0 && e.type !== 'panthère' ? 0.92 : 1) : Math.max(0.01, 1 - e.mortT / 40))
       animerAnimal(md, e, t)
@@ -431,7 +483,11 @@ export function créerRendu3D(canvas) {
     const ouverte = !s.boss || !s.boss.vivant
     monde.userData.cabane.userData.porte.material.color.setHex(ouverte ? 0xfff3b0 : 0x3a2410)
     // projectiles
-    projectiles.forEach((m, i) => { const p = s.proj[i]; m.visible = !!p; if (p) { m.position.set(p.x, -p.y, 0); m.material.color.setHex(FRUITS[p.niv || 0]); m.rotation.z += 0.3 } })
+    let il = 0
+    projectiles.forEach((m, i) => { const p = s.proj[i]; m.visible = !!p && !p.lance; if (p && !p.lance) { m.position.set(p.x, -p.y, 0); m.material.color.setHex(FRUITS[p.niv || 0]); m.rotation.z += 0.3 } })
+    for (const p of s.proj) if (p.lance && il < lancesM.length) { const g = lancesM[il++]; g.visible = true; g.position.set(p.x, -p.y, 0); g.rotation.y = p.vx < 0 ? Math.PI : 0 }
+    for (; il < lancesM.length; il++) lancesM[il].visible = false
+    projEM.forEach((m, i) => { const p = s.projE[i]; m.visible = !!p; if (p) { m.position.set(p.x, -p.y, 0); const b = p.type === 'balle'; m.material.color.setHex(b ? 0xffe08a : 0x6a4418); m.scale.set(b ? 1.4 : 1.2, b ? 0.4 : 1.2, b ? 0.4 : 1.2) } })
     // troupeau
     if (s.horde) dyn.gnous.forEach((md, k) => {
       const x = s.horde.x - k * 22 - (k % 3) * 8, y = solÀ({ ...s, y: -1e5, h: 0 }, x)
