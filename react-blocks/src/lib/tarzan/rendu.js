@@ -584,6 +584,7 @@ export { THÈMES }
 // HUD seul (au-dessus du rendu 3D) + halo d'alerte du troupeau
 export function dessinerHUD(c, s, ui) {
   c.clearRect(0, 0, VUE_L, VUE_H)
+  if (ui.vignette) { const v = c.createRadialGradient(VUE_L / 2, VUE_H / 2, VUE_H * 0.35, VUE_L / 2, VUE_H / 2, VUE_L * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,14,10,.42)'); c.fillStyle = v; c.fillRect(0, 0, VUE_L, VUE_H) }
   if (s.horde && s.statut === 'jeu') { const d = s.x - s.horde.x; if (d < 300) { const a = Math.min(0.6, (300 - d) / 300 * 0.6) * (0.75 + 0.25 * Math.sin(s.t / 5)); const gr = c.createLinearGradient(0, 0, 140, 0); gr.addColorStop(0, `rgba(210,40,20,${a})`); gr.addColorStop(1, 'rgba(210,40,20,0)'); c.fillStyle = gr; c.fillRect(0, 0, 140, VUE_H) } }
   hud(c, s, ui)
 }

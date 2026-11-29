@@ -7,6 +7,7 @@ let ctx = null, maître = null, bMusique = null, bEffets = null, bruitTampon = n
 let muet = lire(CLÉ_MUET, '0') === '1'
 const vols = { musique: Number(lire(CLÉ_VM, 0.6)), effets: Number(lire(CLÉ_VE, 0.8)) }
 let minuteur = null, étape = 0, prochain = 0, niveauMus = 0, voulu = false, déverrouillé = false
+let bAmb = null, eauAmb = false, drone = null
 
 export function activer() {
   try {
@@ -17,6 +18,7 @@ export function activer() {
       maître = ctx.createGain(); maître.gain.value = muet ? 0 : 1; maître.connect(ctx.destination)
       bMusique = ctx.createGain(); bMusique.gain.value = vols.musique * 0.5; bMusique.connect(maître)
       bEffets = ctx.createGain(); bEffets.gain.value = vols.effets * 0.7; bEffets.connect(maître)
+      bAmb = ctx.createGain(); bAmb.gain.value = vols.musique * 0.9; bAmb.connect(maître)
       const n = ctx.sampleRate; bruitTampon = ctx.createBuffer(1, n, n)
       const d = bruitTampon.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
     }
@@ -37,6 +39,7 @@ export const volume = t => vols[t === 'effets' ? 'effets' : 'musique']
 export function régler_volume(t, v) {
   const k = t === 'effets' ? 'effets' : 'musique'; vols[k] = Math.max(0, Math.min(1, v)); écrire(k === 'effets' ? CLÉ_VE : CLÉ_VM, vols[k])
   if (k === 'musique' && bMusique) bMusique.gain.value = vols.musique * 0.5
+  if (k === 'musique' && bAmb) bAmb.gain.value = vols.musique * 0.9
   if (k === 'effets' && bEffets) bEffets.gain.value = vols.effets * 0.7
 }
 
@@ -119,12 +122,35 @@ function jouerPas() {
     prochain += TEMPO[niveauMus % TEMPO.length]; étape++
   }
 }
-function démarrer() { étape = 0; prochain = ctx.currentTime + 0.1; minuteur = setInterval(() => { if (ctx && ctx.state === 'running') jouerPas(); else if (ctx) prochain = Math.max(prochain, ctx.currentTime) }, 60) }
-export function musique(marche, niveau = 0) {
-  voulu = !!marche; niveauMus = niveau
-  if (!marche) { if (minuteur) { clearInterval(minuteur); minuteur = null } return }
+// Ambiance de jungle : oiseaux, trilles, cris lointains, insectes (ou bulles sous l'eau), tirés au hasard
+function sonsAmbiance() {
+  const t = ctx.currentTime + 0.02, r = Math.random(), a = { type: 'sine', bus: bAmb }
+  if (eauAmb) {
+    if (r < 0.05) for (let i = 0; i < 3; i++) ton(300 + Math.random() * 500, t + i * 0.07, 0.12, { ...a, f2: 900 + Math.random() * 600, v: 0.05 })
+    else if (r > 0.996) ton(80, t, 1.2, { ...a, f2: 55, v: 0.09 })
+    return
+  }
+  if (r < 0.035) { const f = 2200 + Math.random() * 2200; for (let i = 0; i < 2 + Math.floor(Math.random() * 4); i++) ton(f, t + i * 0.09, 0.07, { ...a, f2: f * 1.35, v: 0.05 }) }
+  else if (r < 0.045) { const f = 3000 + Math.random() * 1500; for (let i = 0; i < 8; i++) ton(f + (i % 2) * 400, t + i * 0.045, 0.04, { ...a, v: 0.035 }) }
+  else if (r < 0.049) { for (let i = 0; i < 3; i++) ton(520 - i * 40, t + i * 0.18, 0.16, { type: 'triangle', bus: bAmb, f2: 380 - i * 30, v: 0.045 }) }
+  else if (r < 0.052) { ton(330, t, 0.35, { ...a, f2: 290, v: 0.05 }); ton(330, t + 0.45, 0.35, { ...a, f2: 290, v: 0.05 }) }
+}
+function démarrerDrone() {
+  if (drone || eauAmb) return
+  const src = ctx.createBufferSource(); src.buffer = bruitTampon; src.loop = true
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 4800; f.Q.value = 6
+  const g = ctx.createGain(); g.gain.value = 0.012
+  const lfo = ctx.createOscillator(), prof = ctx.createGain(); lfo.frequency.value = 7; prof.gain.value = 0.009; lfo.connect(prof); prof.connect(g.gain)
+  src.connect(f); f.connect(g); g.connect(bAmb); src.start(); lfo.start()
+  drone = { src, lfo }
+}
+function arrêterDrone() { if (drone) { try { drone.src.stop(); drone.lfo.stop() } catch { /* déjà arrêté */ } drone = null } }
+function démarrer() { étape = 0; prochain = ctx.currentTime + 0.1; démarrerDrone(); minuteur = setInterval(() => { if (ctx && ctx.state === 'running') { jouerPas(); if (!muet) sonsAmbiance() } else if (ctx) prochain = Math.max(prochain, ctx.currentTime) }, 60) }
+export function musique(marche, niveau = 0, options = {}) {
+  voulu = !!marche; niveauMus = niveau; eauAmb = !!options.eau
+  if (!marche) { if (minuteur) { clearInterval(minuteur); minuteur = null } if (ctx) arrêterDrone(); return }
   if (ctx && !minuteur) démarrer()
 }
 export function suspendre() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}) }
 export function reprendre() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}) }
-export const __état = () => ({ contexte: ctx ? ctx.state : null, muet, vols: { ...vols }, musique: !!minuteur })
+export const __état = () => ({ contexte: ctx ? ctx.state : null, muet, vols: { ...vols }, musique: !!minuteur, ambiance: !!drone || (!!minuteur && eauAmb) })

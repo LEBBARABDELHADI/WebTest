@@ -6,6 +6,12 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { P } from './moteur.js'
 import { NIVEAUX, LETTRES } from './niveaux.js'
+import { créerTexturesRéalistes, décorPeint } from './textures3d.js'
+import { matériauMoussu, géoMassif, uvBoîte, uvÉchelle, touffe, palmier } from './decor3d.js'
+
+// les textures peintes coûtent quelques dizaines de millisecondes : générées une fois par session
+let texturesRéalistes = null
+const réalistes = () => texturesRéalistes || (texturesRéalistes = créerTexturesRéalistes())
 
 const AMB = [
   { fond: 0x235a4a, brouillard: 0x2f6c5c, soleil: 0xfff2c0, ciel: ['#1f5a4a', '#7ab8a0'], feuillage: 0x2a6438, loin: 0x17463a },
@@ -50,9 +56,10 @@ function texteTexture(txt, couleur = '#e8b030') {
 }
 
 // ---------- briques de modélisation ----------
-const lambert = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o })
-function boule(r, mat, sx = 1, sy = 1, sz = 1, seg = 6) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg + 2, seg), mat); m.scale.set(sx, sy, sz); return m }
-function cylindre(r1, r2, h, mat, seg = 6) { return new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat) }
+const lambert = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o })
+const satiné = (c, o = {}) => new THREE.MeshPhongMaterial({ color: c, shininess: 16, specular: 0x241a12, ...o })
+function boule(r, mat, sx = 1, sy = 1, sz = 1, seg = 10) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg + 2, seg), mat); m.scale.set(sx, sy, sz); return m }
+function cylindre(r1, r2, h, mat, seg = 10) { return new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat) }
 // membre articulé : pivot à l'épaule/hanche, segment haut puis bas (vers −Y), angles comme dans le rendu 2D
 function membre(l1, l2, r, mat) {
   const haut = new THREE.Group(), s1 = cylindre(r, r * 0.85, l1, mat); s1.position.y = -l1 / 2; haut.add(s1)
@@ -64,7 +71,7 @@ function membre(l1, l2, r, mat) {
 const poser = (m, a1, a2) => { m.haut.rotation.z = a1; m.bas.rotation.z = a2 }
 
 function créerTarzan() {
-  const peau = lambert(0xf0a066, { emissive: 0x3a1a08 }), peau2 = lambert(0xd88850, { emissive: 0x2a1206 }), cheveux = lambert(0x7a3a18, { emissive: 0x1a0804 }), pagne = lambert(0x7a4a24)
+  const peau = satiné(0xeea06a, { emissive: 0x2a1206 }), peau2 = satiné(0xd48a54, { emissive: 0x1e0e04 }), cheveux = satiné(0x6a3216, { emissive: 0x140602, shininess: 30 }), pagne = lambert(0x6e4220)
   const racine = new THREE.Group(), balance = new THREE.Group(), corps = new THREE.Group(); racine.add(balance); balance.add(corps)
   const hanche = new THREE.Group(); hanche.position.y = 21; corps.add(hanche)
   const jambeA = membre(10, 11, 3.2, peau2), jambeB = membre(10, 11, 3.4, peau)
@@ -82,7 +89,7 @@ function créerTarzan() {
   const mèche = boule(7.4, cheveux, 1.05, 0.75, 1.05); mèche.position.set(-1, 3.5, 0); tête.add(mèche)
   const crinière = boule(7, cheveux, 1.0, 1.6, 1.0); crinière.position.set(-5, -4, 0); tête.add(crinière)
   const queue = new THREE.Group(); queue.position.set(-6, -2, 0); tête.add(queue)
-  for (let i = 0; i < 3; i++) { const q = new THREE.Mesh(new THREE.ConeGeometry(3.2 - i * 0.6, 13, 5), cheveux); q.position.set(-2 - i * 1.5, -7 - i * 1.5, (i - 1) * 3); q.rotation.z = 0.5 + i * 0.12; queue.add(q) }
+  for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(new THREE.ConeGeometry(3.4 - i * 0.35, 16 + i * 2, 7), cheveux); q.position.set(-2 - i * 1.2, -8 - i * 1.6, (i - 2) * 2.6); q.rotation.set((i - 2) * 0.12, 0, 0.45 + i * 0.1); queue.add(q) }
   // couteau (visible quand ramassé)
   const lame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 9, 3), lambert(0xdfe6ea)); lame.position.y = -4; const couteau = new THREE.Group(); couteau.add(lame); couteau.visible = false; brasB.bas.add(couteau); couteau.position.y = -8
   return { racine, balance, corps, hanche, torse, tête, queue, jambeA, jambeB, brasA, brasB, couteau }
@@ -109,6 +116,11 @@ function animerTarzan(H, s, t) {
   else if (e === 'court') { aF = Math.sin(ph) * 0.95; aB = -aF; jF = Math.sin(ph) * 0.95; jB = -jF; bF = 0.5 * (1 + Math.sin(ph)); bB = 0.5 * (1 - Math.sin(ph)); lean = 0.18 * sp; dy = Math.abs(Math.cos(ph)) * 1.5 }
   else { const b = Math.sin(t / 22); aF = 0.18 + b * 0.02; aB = -0.18; dy = b * 0.4 }
   if (s.coupT > 0) aF = -1.6 + (12 - s.coupT) * 0.35
+  // transitions adoucies entre les poses (plus naturel qu'un changement instantané)
+  const cible = { lean, aF, aB, jF, jB, bF, bB, dy, rot }, P0 = H.pose || (H.pose = { ...cible })
+  const k = s.coupT > 0 || s.statut === 'mort' ? 0.6 : e === 'court' ? 0.45 : 0.3
+  for (const c in cible) P0[c] += (cible[c] - P0[c]) * k
+  ;({ lean, aF, aB, jF, jB, bF, bB, dy, rot } = P0)
   H.hanche.position.y = 21 - dy
   H.torse.rotation.z = -lean
   H.tête.rotation.z = lean * 0.75   // la tête reste tournée vers l'avant
@@ -230,11 +242,13 @@ export function créerRendu3D(canvas) {
   } catch { return null }
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25
   const scène = new THREE.Scene()
   const caméra = new THREE.PerspectiveCamera(42, 16 / 9, 20, 4000)
   const tex = créerTextures()
-  const hémi = new THREE.HemisphereLight(0xe8fff0, 0x3a4a30, 1.6); scène.add(hémi)
-  const soleil = new THREE.DirectionalLight(0xfff2c0, 1.9); soleil.position.set(-300, 600, 500); scène.add(soleil); scène.add(soleil.target)
+  const hémi = new THREE.HemisphereLight(0xd8f0d0, 0x2a3420, 1.35); scène.add(hémi)
+  const contre = new THREE.DirectionalLight(0x9fd8c8, 0.55); contre.position.set(400, 200, -300); scène.add(contre)
+  const soleil = new THREE.DirectionalLight(0xfff2c0, 2.1); soleil.position.set(-300, 600, 500); scène.add(soleil); scène.add(soleil.target)
   let monde = null, dyn = null, niv = -1, étatPrécédent = null
   const tarzan = créerTarzan(); scène.add(tarzan.racine)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; scène.add(ombre)
@@ -261,96 +275,101 @@ export function créerRendu3D(canvas) {
   const projEM = []
   for (let i = 0; i < 12; i++) { const m = boule(5, lambert(0x6a4418)); m.visible = false; scène.add(m); projEM.push(m) }
 
-  const vider = obj => { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (m.map && !Object.values(tex).includes(m.map)) m.map.dispose(); m.dispose() } }) }
+  const vider = obj => { const gardées = new Set([...Object.values(tex), ...Object.values(réalistes())]); obj.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (m.map && !gardées.has(m.map)) m.map.dispose(); m.dispose() } }) }
 
   function construireMonde(s) {
     if (monde) { scène.remove(monde); vider(monde) }
     monde = new THREE.Group(); scène.add(monde)
-    const n = NIVEAUX[s.niv], A = AMB[n.thème] || AMB[0]
+    const n = NIVEAUX[s.niv], A = AMB[n.thème] || AMB[0], TR = réalistes()
     scène.background = new THREE.Color(A.fond)
-    scène.fog = new THREE.Fog(A.brouillard, 520, 1500)
-    hémi.color.setHex(n.nage ? 0xa0fff0 : 0xe8fff0); soleil.color.setHex(A.soleil)
-    const R = alea(s.niv * 101 + 7)
-    const feuil = lambert(A.feuillage)
-    // ciel peint (dégradé) très loin derrière
-    const cielTex = texture(4, 64, (g, l, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, A.ciel[0]); d.addColorStop(1, A.ciel[1]); g.fillStyle = d; g.fillRect(0, 0, l, h) }, false)
-    cielTex.magFilter = THREE.LinearFilter
-    const ciel = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000), new THREE.MeshBasicMaterial({ map: cielTex, fog: false, depthWrite: false })); ciel.position.set(0, -s.hauteur / 2, -1700); ciel.name = 'ciel'; monde.add(ciel)
-    // forêt en profondeur : troncs et masses de feuillage (instanciés)
-    const nb = Math.ceil(s.largeur / 70) + 20
-    const troncsBG = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.25, 1, 7), lambert(A.loin), nb)
-    const feuillesBG = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), lambert(A.feuillage), nb * 2)
-    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3()
-    for (let i = 0; i < nb; i++) {
-      const x = -600 + i * 70 + R() * 50, z = -260 - R() * 900, r = 14 + R() * 40, h = 2600
-      mtx.compose(v.set(x, -s.hauteur + h / 2 - 400, z), q.identity(), sc.set(r, h, r)); troncsBG.setMatrixAt(i, mtx)
-      for (let k = 0; k < 2; k++) { const fr = 60 + R() * 120; mtx.compose(v.set(x + (R() - 0.5) * 150, -R() * 300 + 120, z + (R() - 0.5) * 60), q.setFromAxisAngle(sc.set(0, 1, 0).normalize(), R() * 3), sc.set(fr * 1.4, fr * 0.6, fr)); feuillesBG.setMatrixAt(i * 2 + k, mtx) }
+    scène.fog = new THREE.FogExp2(A.brouillard, n.nage ? 0.0013 : 0.00085)
+    hémi.color.setHex(n.nage ? 0xa0fff0 : 0xd8f0d0); soleil.color.setHex(A.soleil)
+    const R = alea(s.niv * 101 + 7), bas = s.hauteur + 260
+    // matériaux partagés (indispensable pour la fusion des maillages)
+    const moussuRoche = matériauMoussu(TR.mousse, n.nage ? TR.roche : TR.rocheSombre)
+    const moussuÉcorce = matériauMoussu(TR.mousse, TR.écorce)
+    const sentierMat = new THREE.MeshLambertMaterial({ map: TR.sentier })
+    const écorceMat = new THREE.MeshLambertMaterial({ map: TR.écorce })
+    const feuilles = k => new THREE.MeshLambertMaterial({ map: TR[k], alphaTest: 0.5, side: THREE.DoubleSide })
+    const palmeMat = feuilles('palme'), largeMat = feuilles('large'), fougèreMat = feuilles('fougère'), mousseSusp = feuilles('mousseSuspendue')
+    // fonds peints en trois plans de profondeur (brume, forêt intermédiaire, silhouettes proches)
+    for (const [p, z, hauteur] of [[0, -1500, 2400], [1, -900, 1700]]) {
+      const t = décorPeint(A, p, s.niv * 13 + p * 7), larg = s.largeur + 5000
+      t.repeat.set(larg / (hauteur * 2), 1)
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(larg, hauteur), new THREE.MeshBasicMaterial({ map: t, alphaTest: p ? 0.4 : 0, fog: p > 0, toneMapped: false, depthWrite: p > 0 }))
+      m.position.set(s.largeur / 2, -s.hauteur / 2 + (p ? 120 : 0), z); m.name = 'fond' + p; monde.add(m)
     }
-    monde.add(troncsBG, feuillesBG)
+    // grands arbres en profondeur (vrais volumes, contreforts au pied)
+    for (let x = -300; x < s.largeur + 300; x += 210 + R() * 160) {
+      const z = -230 - R() * 200, ray = 16 + R() * 26, h = s.hauteur + 1400
+      const t = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(ray * 0.85, ray * 1.15, h, 12, 1, true), (ray * 6.3) / 110, h / 110), écorceMat); t.position.set(x, -s.hauteur + h / 2 - 300, z); monde.add(t)
+      for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(ray * 0.55, 160, 6, 1, true), écorceMat); const a = k * 1.57 + R(); c.position.set(x + Math.cos(a) * ray, -s.hauteur + 40, z + Math.sin(a) * ray); c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); monde.add(c) }
+    }
+    // palmiers à mi-profondeur
+    for (let x = 100 + R() * 300; x < s.largeur; x += 380 + R() * 320) { const pm = palmier(écorceMat, palmeMat, 700 + R() * 300, Math.floor(R() * 1e6)); pm.position.set(x, -s.hauteur - 120, -330 - R() * 160); monde.add(pm) }
     // rayons de lumière
-    const rayonMat = new THREE.MeshBasicMaterial({ color: 0xfffff0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
-    for (let x = 0; x < s.largeur; x += 420 + R() * 300) { const r = new THREE.Mesh(new THREE.PlaneGeometry(90 + R() * 80, 1600), rayonMat); r.position.set(x, -s.hauteur / 2, -200 - R() * 200); r.rotation.z = -0.35; monde.add(r) }
-    // sol et blocs
-    const mousseMat = new THREE.MeshLambertMaterial({ map: tex.mousse }), terreMat = new THREE.MeshLambertMaterial({ map: n.nage ? tex.roche : tex.terre }), écorceMat = new THREE.MeshLambertMaterial({ map: tex.écorce })
-    const bas = s.hauteur + 260
+    const rayonMat = new THREE.MeshBasicMaterial({ color: 0xfffff0, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })
+    for (let x = 0; x < s.largeur; x += 420 + R() * 300) { const r = new THREE.Mesh(new THREE.PlaneGeometry(90 + R() * 80, 1600), rayonMat); r.position.set(x, -s.hauteur / 2, -180 - R() * 200); r.rotation.z = -0.35; r.name = 'rayon'; monde.add(r) }
+    // mousse et lianes qui pendent de la canopée
+    const géoSusp = new THREE.PlaneGeometry(70, 220); géoSusp.translate(0, -110, 0)
+    for (let x = 0; x < s.largeur; x += 90 + R() * 120) { const m = new THREE.Mesh(géoSusp, mousseSusp); m.position.set(x, -(R() * Math.max(80, s.hauteur - 560)) + 40, -60 - R() * 220); m.scale.set(0.7 + R() * 0.7, 0.6 + R() * 0.9, 1); m.rotation.y = (R() - 0.5) * 0.8; monde.add(m) }
+    // sol : massifs moussus traversés par un sentier, souches, rondins, rochers
     for (const r of s.solides) {
       const hv = Math.min(r.h, bas - r.y), cx = r.x + r.w / 2
       if (r.h <= 60 && r.w <= 70) { // rondin couché
-        const m = cylindre(r.h / 2, r.h / 2, 150, écorceMat, 8); m.rotation.x = Math.PI / 2; m.position.set(cx, -(r.y + r.h / 2), -10); monde.add(m); continue
+        const m = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(r.h / 2, r.h / 2, 160, 14), 1.4, 1.5), moussuÉcorce); m.rotation.x = Math.PI / 2; m.position.set(cx, -(r.y + r.h / 2), -10); monde.add(m); continue
       }
       if (n.nage && (r.y <= 0 || r.h < 400 && r.w <= 200)) { // rochers sous l'eau
-        const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, hv, 220), terreMat); m.position.set(cx, -(r.y + hv / 2), -50); monde.add(m); continue
+        const m = new THREE.Mesh(uvBoîte(new THREE.BoxGeometry(r.w, hv, 220, 2, 2, 2), r.w, hv, 220), moussuRoche); m.position.set(cx, -(r.y + hv / 2), -50); monde.add(m); continue
       }
-      if (r.w <= 320 && r.h >= 250) { // souche de tronc géant
-        const ray = r.w / 2, m = cylindre(ray * 0.92, ray * 1.15, hv, écorceMat, 10); m.position.set(cx, -(r.y + hv / 2), 0); monde.add(m)
-        const top = new THREE.Mesh(new THREE.CylinderGeometry(ray * 0.95, ray * 0.92, 10, 10), mousseMat); top.position.set(cx, -r.y - 5, 0); monde.add(top)
-        for (let k = 0; k < 3; k++) { const f = boule(ray * 0.5 + R() * 20, feuil, 1.4, 0.45, 1); f.position.set(cx + (k - 1) * ray * 0.8, -r.y + 2, -ray * 0.5 - R() * 30); monde.add(f) }
+      if (r.w <= 320 && r.h >= 250) { // souche de tronc géant, contreforts et mousse au sommet
+        const ray = r.w / 2, m = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(ray * 0.94, ray * 1.12, hv, 20), (ray * 6.3) / 110, hv / 110), moussuÉcorce); m.position.set(cx, -(r.y + hv / 2), 0); monde.add(m)
+        for (let k = 0; k < 5; k++) { const a = k * 1.25 + R(), c = new THREE.Mesh(new THREE.ConeGeometry(ray * 0.35, 120, 7), moussuÉcorce); c.position.set(cx + Math.cos(a) * ray * 1.05, -(r.y + hv) + 50, Math.sin(a) * ray * 1.05); c.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4); monde.add(c) }
+        for (let k = 0; k < 3; k++) { const f = touffe(k % 2 ? fougèreMat : largeMat, { n: 5, l: 34, h: 70, graine: Math.floor(R() * 1e6) }); f.position.set(cx + (k - 1) * ray * 0.6, -r.y, -ray * 0.55 - R() * 20); monde.add(f) }
         continue
       }
-      const mats = [terreMat, terreMat, mousseMat, terreMat, terreMat, terreMat]
-      const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, hv, 260), mats); m.position.set(cx, -(r.y + hv / 2), -60); monde.add(m)
-      // touffes de fougères sur le bord avant
-      for (let x = r.x + 20; x < r.x + r.w - 10; x += 60 + R() * 60) { const f = new THREE.Mesh(new THREE.ConeGeometry(6 + R() * 6, 14 + R() * 14, 5), feuil); f.position.set(x, -r.y + 6, 50 + R() * 20); monde.add(f) }
+      const m = new THREE.Mesh(géoMassif(r, bas, Math.floor(R() * 1e6), { sentier: !n.nage }), [moussuRoche, n.nage ? moussuRoche : sentierMat]); monde.add(m)
+      if (n.nage) continue
+      // végétation : fougères et larges feuilles sur le talus arrière, rochers moussus
+      for (let x = r.x + 20 + R() * 40; x < r.x + r.w - 20; x += 60 + R() * 70) {
+        const f = touffe(R() < 0.55 ? fougèreMat : largeMat, { n: 4 + Math.floor(R() * 3), l: 30, h: 56 + R() * 30, graine: Math.floor(R() * 1e6) })
+        f.position.set(x, -r.y + 18 + R() * 20, -80 - R() * 50); monde.add(f)
+        if (R() < 0.18) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(26 + R() * 40, 1), moussuRoche); b.position.set(x + 30, -r.y + 20, -150 - R() * 60); b.scale.set(1.3, 0.7, 1); monde.add(b) }
+      }
+      // grandes feuilles au premier plan (cadrent l'image comme dans le jeu d'origine)
+      for (let x = r.x + 60 + R() * 120; x < r.x + r.w - 40; x += 240 + R() * 220) {
+        const f = touffe(R() < 0.5 ? largeMat : palmeMat, { n: 5, l: 44, h: 110, ouverture: 0.6, graine: Math.floor(R() * 1e6) })
+        f.position.set(x, -r.y - 60, 150 + R() * 70); monde.add(f)
+      }
     }
-    // branches (plates-formes fines)
-    for (const b of s.branches) { const m = cylindre(7, 7, b.w, écorceMat, 6); m.rotation.z = Math.PI / 2; m.position.set(b.x + b.w / 2, -b.y - 7, 0); monde.add(m); for (let x = b.x + 8; x < b.x + b.w; x += 26) { const f = boule(9, feuil, 1.3, 0.5, 1); f.position.set(x, -b.y - 2, -6); monde.add(f) } }
+    // branches (plates-formes fines) habillées de feuilles
+    for (const b of s.branches) {
+      const m = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(7, 8, b.w + 20, 12), 0.5, (b.w + 20) / 110), moussuÉcorce); m.rotation.z = Math.PI / 2; m.position.set(b.x + b.w / 2, -b.y - 7, 0); monde.add(m)
+      for (let x = b.x + 8; x < b.x + b.w; x += 34) { const f = touffe(fougèreMat, { n: 3, l: 22, h: 40, graine: Math.floor(R() * 1e6), ancrage: 'haut' }); f.position.set(x, -b.y - 12, -4); f.rotation.x = Math.PI; monde.add(f) }
+    }
     // troncs courbes : tubes moussus suivant exactement la surface du moteur
-    const groupes = new Map(); for (const p of s.pentes) { if (!groupes.has(p.chaîne + ':' + (p.chaîne ? '' : p.x0))) groupes.set(p.chaîne + ':' + (p.chaîne ? '' : p.x0), []); groupes.get(p.chaîne + ':' + (p.chaîne ? '' : p.x0)).push(p) }
+    const groupes = new Map(); for (const p of s.pentes) { const clé = p.chaîne ? 'c' + p.chaîne : 'p' + p.x0 + ',' + p.y0; if (!groupes.has(clé)) groupes.set(clé, []); groupes.get(clé).push(p) }
     for (const seg of groupes.values()) {
       const RT = 24, pts = seg.map(p => new THREE.Vector3(p.x0, -(p.y0 + RT), 0)); const d = seg[seg.length - 1]; pts.push(new THREE.Vector3(d.x1, -(d.y1 + RT), 0))
       if (pts.length === 2) pts.splice(1, 0, pts[0].clone().lerp(pts[1], 0.5))
       const courbe = new THREE.CatmullRomCurve3(pts), long = courbe.getLength()
-      const t = tex.mousse.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, long / 60), 2)
-      const m = new THREE.Mesh(new THREE.TubeGeometry(courbe, Math.max(8, pts.length * 2), RT, 9), new THREE.MeshLambertMaterial({ map: t })); monde.add(m)
-      for (const p of [pts[0], pts[pts.length - 1]]) { const b = boule(RT * 1.02, écorceMat); b.position.copy(p); monde.add(b) }
-      for (let i = 1; i < pts.length - 1; i += 3) { const f = boule(8 + R() * 6, feuil, 1.4, 0.5, 1); f.position.set(pts[i].x, pts[i].y + RT - 2, -RT * 0.6); monde.add(f) }
+      const m = new THREE.Mesh(uvÉchelle(new THREE.TubeGeometry(courbe, Math.max(12, pts.length * 3), RT, 14), long / 110, (RT * 6.3) / 110), moussuÉcorce); monde.add(m)
+      for (const p of [pts[0], pts[pts.length - 1]]) { const b = boule(RT * 1.02, moussuÉcorce, 1, 1, 1, 14); b.position.copy(p); monde.add(b) }
+      for (let i = 1; i < pts.length - 1; i += 2) { const f = touffe(R() < 0.5 ? fougèreMat : largeMat, { n: 4, l: 26, h: 46, graine: Math.floor(R() * 1e6) }); f.position.set(pts[i].x, pts[i].y + RT - 4, -RT * 0.7); monde.add(f) }
     }
-    // troncs à grimper
+    // troncs à grimper, enlacés de lianes
     for (const gr of s.grimpes) {
-      const h = gr.y1 - gr.y0 + 40, m = cylindre(14, 16, h, écorceMat, 8); m.position.set(gr.x, -(gr.y0 - 20 + h / 2), -16); monde.add(m)
-      for (let y = gr.y0; y < gr.y1; y += 22) { const a = new THREE.Mesh(new THREE.TorusGeometry(15, 1.6, 4, 10), lianeMat); a.position.set(gr.x, -y, -16); a.rotation.set(Math.PI / 2, 0.3, 0); monde.add(a) }
-    }
-    // grandes feuilles au premier plan et rochers moussus (profondeur, comme dans le jeu d'origine)
-    const feuilleGéo = (() => { const f = new THREE.Shape(); f.moveTo(0, 0); f.quadraticCurveTo(14, 40, 0, 90); f.quadraticCurveTo(-14, 40, 0, 0); return new THREE.ShapeGeometry(f, 4) })()
-    const feuilleMat = new THREE.MeshLambertMaterial({ color: A.feuillage, side: THREE.DoubleSide })
-    const rocheMat = new THREE.MeshLambertMaterial({ map: tex.mousse, color: 0xb0c0a0 })
-    for (const r of s.solides) {
-      if (r.w < 300 || r.h < 100) continue
-      for (let x = r.x + 60 + R() * 120; x < r.x + r.w - 40; x += 260 + R() * 220) {
-        const touffe = new THREE.Group(); touffe.position.set(x, -r.y - 6, 150 + R() * 70)
-        for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(feuilleGéo, feuilleMat); f.rotation.set(-0.3, R() * 3, (k - 2) * 0.45 + (R() - 0.5) * 0.3); f.scale.setScalar(0.7 + R() * 0.6); touffe.add(f) }
-        monde.add(touffe)
-        if (R() < 0.6) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(30 + R() * 40, 0), rocheMat); b.position.set(x + 80 + R() * 60, -r.y + 6, -110 - R() * 60); b.scale.y = 0.6; monde.add(b) }
-      }
+      const h = gr.y1 - gr.y0 + 40, m = new THREE.Mesh(uvÉchelle(new THREE.CylinderGeometry(14, 17, h, 14), 0.9, h / 110), moussuÉcorce); m.position.set(gr.x, -(gr.y0 - 20 + h / 2), -16); monde.add(m)
+      for (let y = gr.y0; y < gr.y1; y += 22) { const a = new THREE.Mesh(new THREE.TorusGeometry(15.5, 1.8, 6, 16), lianeMat); a.position.set(gr.x, -y, -16); a.rotation.set(Math.PI / 2, 0.3, 0); monde.add(a) }
     }
     // cordes horizontales
-    for (const k of s.cordes) { const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(k.x0 - 14, -k.y + 2, 0), new THREE.Vector3((k.x0 + k.x1) / 2, -k.y - 10, 0), new THREE.Vector3(k.x1 + 14, -k.y + 2, 0)); monde.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, 3, 5), lianeMat)) }
-    // points d'accroche des lianes
-    for (const l of s.lianes) { const f = boule(18, feuil, 1.4, 0.6, 1); f.position.set(l.x, -l.y, -4); monde.add(f) }
-    // cabane d'arrivée
+    for (const k of s.cordes) { const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(k.x0 - 14, -k.y + 2, 0), new THREE.Vector3((k.x0 + k.x1) / 2, -k.y - 10, 0), new THREE.Vector3(k.x1 + 14, -k.y + 2, 0)); monde.add(new THREE.Mesh(new THREE.TubeGeometry(c, 24, 3, 8), lianeMat)) }
+    // points d'accroche des lianes : bouquets de palmes
+    for (const l of s.lianes) { const f = touffe(palmeMat, { n: 6, l: 90, h: 40, ouverture: 0.3, graine: Math.floor(R() * 1e6), ancrage: 'gauche' }); f.position.set(l.x, -l.y, -4); monde.add(f) }
+    // cabane d'arrivée (bois et toit de palmes)
     const a = s.arrivée, cab = new THREE.Group(); cab.position.set(a.x + a.l / 2, -(a.y + a.h), -30)
-    const boisMat = lambert(0x8a5a2c); const murs = new THREE.Mesh(new THREE.BoxGeometry(76, 64, 50), boisMat); murs.position.y = 32; cab.add(murs)
-    const toit = new THREE.Mesh(new THREE.ConeGeometry(62, 34, 4), lambert(0x6a8a2a)); toit.position.y = 80; toit.rotation.y = Math.PI / 4; cab.add(toit)
+    const murs = new THREE.Mesh(uvBoîte(new THREE.BoxGeometry(76, 64, 50), 76, 64, 50), écorceMat); murs.position.y = 32; cab.add(murs)
+    for (let k = 0; k < 8; k++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(70, 46), palmeMat); f.position.set(0, 78, 0); f.rotation.set(-0.9, (k / 8) * Math.PI * 2, 0); f.translateZ(18); cab.add(f) }
     const porte = new THREE.Mesh(new THREE.PlaneGeometry(26, 40), new THREE.MeshBasicMaterial({ color: 0x3a2410 })); porte.position.set(0, 20, 25.5); cab.add(porte); cab.userData.porte = porte
     monde.add(cab); monde.userData.cabane = cab
     // eau
@@ -359,20 +378,23 @@ export function créerRendu3D(canvas) {
     niv = s.niv
   }
 
-  // Regroupe les petits maillages statiques qui partagent un matériau en un seul (beaucoup moins d'appels de dessin)
+  // Regroupe les maillages statiques qui partagent un matériau en un seul (beaucoup moins d'appels de dessin)
   function fusionner(groupe) {
     const parMat = new Map(), àRetirer = []
     groupe.updateMatrixWorld(true)
-    for (const o of groupe.children) {
-      if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.name || o.material.map || o.material.transparent) continue
+    groupe.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.name || o.material.transparent || o.parent?.userData?.porte) return
+      if (o === groupe || o.parent?.parent === groupe && o.parent.userData.porte) return
       const clé = o.material.uuid
       if (!parMat.has(clé)) parMat.set(clé, { mat: o.material, géos: [] })
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
-      g.applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+      g.applyMatrix4(o.matrixWorld)
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'uv' && o.material.map)) g.deleteAttribute(k)
+      if (o.material.map && !g.attributes.uv) return
       parMat.get(clé).géos.push(g); àRetirer.push(o)
-    }
-    for (const o of àRetirer) { groupe.remove(o); o.geometry.dispose() }
-    for (const { mat, géos } of parMat.values()) { const m = new THREE.Mesh(mergeGeometries(géos, false), mat); groupe.add(m); for (const g of géos) g.dispose() }
+    })
+    for (const o of àRetirer) o.parent.remove(o)
+    for (const { mat, géos } of parMat.values()) { if (!géos.length) continue; const m = new THREE.Mesh(mergeGeometries(géos, false), mat); groupe.add(m); for (const g of géos) g.dispose() }
   }
 
   function construireDynamique(s) {
@@ -432,7 +454,6 @@ export function créerRendu3D(canvas) {
     // caméra : légèrement au-dessus et en arrière du plan de jeu, comme la caméra latérale du jeu d'origine
     const cx = cam.x + 320, cy = -(cam.y + 180)
     caméra.position.set(cx, cy + 52, 400); caméra.lookAt(cx, cy + 2, 0)
-    const ciel = monde.getObjectByName('ciel'); if (ciel) ciel.position.x = cx
     soleil.position.set(cx - 300, cy + 600, 500); soleil.target.position.set(cx, cy, 0)
     // héros
     const H = tarzan, k = s.h / 44
@@ -541,5 +562,5 @@ export function créerRendu3D(canvas) {
     vider(tarzan.racine); for (const t of Object.values(tex)) t.dispose()
     renderer.dispose()
   }
-  return { dessiner, taille, détruire }
+  return { scène, dessiner, taille, détruire, info: () => ({ ...renderer.info.render, géométries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) }
 }

@@ -124,7 +124,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     const logique = () => {
       const s = J.s
       if (!prêtRef.current) return
-      if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, niveau) }
+      if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, niveau, { eau: !!NIVEAUX[niveau].nage }) }
       const e = entrées.lire()
       if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
       const avantL = s.lettres
@@ -154,7 +154,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       const avert = prêtRef.current && s.statut === 'jeu' && !son.estMuet() && !J.sonOk ? "SON INACTIF : TOUCHE L'ÉCRAN" : (prêtRef.current && s.t < 240 && son.estMuet() ? 'SON COUPÉ : TOUCHE M' : null)
       g.setTransform(J.cible, 0, 0, J.cible, 0, 0)
       const lettre = J.lettreFx && s.t - J.lettreFx.t0 < 170 ? { i: J.lettreFx.i, âge: s.t - J.lettreFx.t0 } : null
-      if (J.r3) { J.r3.dessiner(s, J.cam, J.fx, s.t); dessinerHUD(g, s, { aide, avert, lettre }) }
+      if (J.r3) { J.r3.dessiner(s, J.cam, J.fx, s.t); dessinerHUD(g, s, { aide, avert, lettre, vignette: true }) }
       else dessiner(g, s, J.cam, { aide, avert, lettre }, J.fx)
     }
     J.id = requestAnimationFrame(boucle)
