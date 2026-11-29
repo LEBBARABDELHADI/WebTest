@@ -6,6 +6,7 @@ Tout est **original** : personnages dessinés au canvas, musique et effets synth
 |---|---|
 | `niveaux.js` | Données pures des 3 niveaux (solides, branches, troncs glissants, lianes, ressorts, caisses, totems, ennemis, objets) |
 | `moteur.js` | Moteur pur 60 Hz (Node-testable) : marche/saut variable/coyote/tampon, lianes (pendule), glisse sur troncs, plongeon, fruits, caisses, ennemis, panthère (boss), totems, étoiles, caméra |
+| `rendu3d.js` | Rendu 3D (2,5D façon PlayStation) avec three.js : forêt en profondeur, troncs courbes en tubes texturés, Tarzan et animaux en volumes animés, pièces instanciées, brouillard, éclats ; résolution dynamique ; repli 2D si WebGL est absent |
 | `rendu.js` | Rendu canvas 640×360 logiques : parallaxe 4 plans, héros/ennemis dessinés, HUD |
 | `effets.js` | Particules (tableau fixe, sans allocation) |
 | `entrees.js` | Clavier, tactile, manette (appuis brefs mémorisés) |

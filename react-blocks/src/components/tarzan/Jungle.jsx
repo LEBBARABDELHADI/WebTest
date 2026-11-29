@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { nouvelÉtat, pas, créerCaméra, majCaméra, recaler, critères, étoiles, nbBits, VUE_L, VUE_H, P } from '../../lib/tarzan/moteur'
 import { NIVEAUX, COMPTE_NIVEAUX } from '../../lib/tarzan/niveaux'
-import { dessiner } from '../../lib/tarzan/rendu'
+import { dessiner, dessinerHUD } from '../../lib/tarzan/rendu'
+import { créerRendu3D } from '../../lib/tarzan/rendu3d'
 import { créerEffets } from '../../lib/tarzan/effets'
 import { créerEntrées } from '../../lib/tarzan/entrees'
 import * as son from '../../lib/tarzan/son'
@@ -17,7 +18,8 @@ function BoutonCoin({ lib, ico, onClick }) {
 }
 
 export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meilleur, onFin, onSuivant, onMenu }) {
-  const zone = useRef(null), cv = useRef(null), jeu = useRef(null)
+  const zone = useRef(null), cv = useRef(null), cv3 = useRef(null), jeu = useRef(null)
+  const [mode3d, setMode3d] = useState(() => pref('react-blocs-tarzan-3d', '1') === '1')
   const [fin, setFin] = useState(null), [pause, setPause] = useState(false), [prêt, setPrêt] = useState(false)
   const [plein, setPlein] = useState(() => pref('react-blocs-tarzan-grand', '0') === '1')
   const [portrait, setPortrait] = useState(() => !!window.matchMedia?.('(orientation: portrait)').matches)
@@ -62,11 +64,11 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       bloqué: () => pauseRef.current || !!finRef.current || !prêtRef.current,
       manette: (ok) => { montrer(ok ? 'Manette connectée' : 'Manette déconnectée — jeu en pause'); if (!ok) pauseFnRef.current(true) },
     })
-    const J = jeu.current = { s: s0, cam: créerCaméra(s0), fx: créerEffets(), entrées, musiqueOn: false, reste: 0, dernier: performance.now(), id: 0, sonOk: false, appareil: 'clavier', cible: 1 }
+    const J = jeu.current = { compte: 0, s: s0, cam: créerCaméra(s0), fx: créerEffets(), entrées, musiqueOn: false, reste: 0, dernier: performance.now(), id: 0, sonOk: false, appareil: 'clavier', cible: 1 }
     démarrerRef.current = () => { if (!prêtRef.current) { prêtRef.current = true; setPrêt(true); J.dernier = performance.now(); J.reste = 0 } }
     if (import.meta.env.DEV) window.__tarzan = { get état() { return J.s }, entrées, J, son }
     entrées.attacher()
-    const g = cv.current.getContext('2d', { alpha: false })
+    const g = cv.current.getContext('2d')
 
     const ajuster = () => {
       const dpr = Math.min(2.5, window.devicePixelRatio || 1), wrap = zone.current; if (!wrap) return
@@ -76,8 +78,10 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       cv.current.style.width = cssL + 'px'; cv.current.style.height = cssH + 'px'
       cv.current.width = Math.round(cssL * dpr); cv.current.height = Math.round(cssH * dpr)
       J.cible = (cssL * dpr) / VUE_L
+      const q = Math.min(dpr, 1.25, 800 / cssL) * (J.échelle3d || 1); J.taille3d = [Math.max(160, Math.round(cssL * q)), Math.max(90, Math.round(cssH * q))]   // définition interne plafonnée (rendu « console » et fluidité); J.r3?.taille(...J.taille3d)
       cv.current.parentElement.style.setProperty('--k', cssL / VUE_L + 'px')
     }
+    J.ajuster = ajuster
     const obs = new ResizeObserver(ajuster); obs.observe(zone.current); window.addEventListener('resize', ajuster); ajuster()
 
     const orient = window.matchMedia?.('(orientation: portrait)')
@@ -128,13 +132,22 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     }
     const boucle = now => {
       J.id = requestAnimationFrame(boucle)
+      // résolution dynamique du rendu 3D : baisse la définition interne si l'appareil peine, la remonte s'il est à l'aise
+      if (J.r3) {
+        const dt = now - (J.préc || now); J.préc = now; J.moy = (J.moy || 16.7) * 0.95 + Math.min(100, dt) * 0.05
+        if (++J.compte % 45 === 0) {
+          const e = J.échelle3d || 1
+          if (J.moy > 19 && e > 0.45) { J.échelle3d = Math.max(0.45, e * 0.82); ajuster() } else if (J.moy < 15.5 && e < 1) { J.échelle3d = Math.min(1, e * 1.1); ajuster() }
+        }
+      }
       J.reste += Math.min(100, now - J.dernier); J.dernier = now
       if (!pauseRef.current) { while (J.reste >= PAS) { J.reste -= PAS; logique() } } else { J.reste = 0; entrées.sonder() }
       const s = J.s
       const aide = niveau === 0 && prêtRef.current && s.statut === 'jeu' && s.t < 480 ? AIDES[J.appareil || 'clavier'] : null
       const avert = prêtRef.current && s.statut === 'jeu' && !son.estMuet() && !J.sonOk ? "SON INACTIF : TOUCHE L'ÉCRAN" : (prêtRef.current && s.t < 240 && son.estMuet() ? 'SON COUPÉ : TOUCHE M' : null)
       g.setTransform(J.cible, 0, 0, J.cible, 0, 0)
-      dessiner(g, s, J.cam, { aide, avert }, J.fx)
+      if (J.r3) { J.r3.dessiner(s, J.cam, J.fx, s.t); dessinerHUD(g, s, { aide, avert }) }
+      else dessiner(g, s, J.cam, { aide, avert }, J.fx)
     }
     J.id = requestAnimationFrame(boucle)
     return () => {
@@ -146,6 +159,17 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [niveau])
+
+  // rendu 3D (three.js) : créé à la demande, repli automatique en 2D si WebGL est indisponible
+  useEffect(() => {
+    const J = jeu.current; if (!J || !mode3d) return
+    const r = créerRendu3D(cv3.current)
+    if (!r) { setMode3d(false); montrer('WebGL indisponible : affichage 2D'); return }
+    J.r3 = r; if (J.taille3d) r.taille(...J.taille3d); else J.ajuster?.()
+    return () => { J.r3 = null; r.détruire() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode3d, niveau])
+  const basculer3d = () => { const v = !mode3d; setMode3d(v); try { localStorage.setItem('react-blocs-tarzan-3d', v ? '1' : '0') } catch { /* ignore */ } }
 
   useEffect(() => {
     if (!plein) return
@@ -180,8 +204,10 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     <div onPointerDown={() => son.activer()} style={plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' } : {}}>
       <div ref={zone} style={{ position: 'relative', width: plein ? '100vw' : '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', height: plein ? '100dvh' : 'auto' }}>
         <div style={{ position: 'relative', lineHeight: 0, borderRadius: plein ? 0 : 14, overflow: 'hidden', background: '#000', boxShadow: plein ? 'none' : '0 8px 30px rgba(0,0,0,.35)' }}>
-          <canvas ref={cv} width={VUE_L} height={VUE_H} onDoubleClick={basculerPlein} role="img" aria-label={`Tarzan, niveau ${niveau + 1} : ${NIVEAUX[niveau].nom}`} style={{ display: 'block' }} />
+          <canvas ref={cv3} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: mode3d ? 'block' : 'none' }} />
+          <canvas ref={cv} width={VUE_L} height={VUE_H} onDoubleClick={basculerPlein} role="img" aria-label={`Tarzan, niveau ${niveau + 1} : ${NIVEAUX[niveau].nom}${mode3d ? ' (3D)' : ''}`} style={{ display: 'block', position: 'relative' }} />
           <div style={{ position: 'absolute', top: 'calc(var(--k, 1px) * 70)', right: 'calc(var(--k, 1px) * 6)', display: 'flex', gap: 'calc(var(--k, 1px) * 5)', lineHeight: 1 }}>
+            <BoutonCoin lib={mode3d ? 'Passer en 2D' : 'Passer en 3D'} ico={mode3d ? '2D' : '3D'} onClick={basculer3d} />
             <BoutonCoin lib="Pause" ico={pause ? '▶' : 'II'} onClick={() => définirPause(!pause)} />
             <BoutonCoin lib={vol.muet ? 'Activer le son' : 'Couper le son'} ico={vol.muet ? '×' : '♪'} onClick={() => { const v = !son.estMuet(); son.activer(); son.régler(v); setVol(x => ({ ...x, muet: v })) }} />
             <BoutonCoin lib={plein ? 'Quitter le grand écran' : 'Grand écran'} ico={plein ? '▭' : '⛶'} onClick={basculerPlein} />
