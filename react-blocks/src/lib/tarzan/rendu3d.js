@@ -8,6 +8,7 @@ import { P } from './moteur.js'
 import { NIVEAUX, LETTRES } from './niveaux.js'
 import { créerTexturesRéalistes, décorPeint } from './textures3d.js'
 import { matériauMoussu, géoMassif, uvBoîte, uvÉchelle, touffe, palmier } from './decor3d.js'
+import { créerHéros3D, animerHéros3D } from './heros3d.js'
 
 // les textures peintes coûtent quelques dizaines de millisecondes : générées une fois par session
 let texturesRéalistes = null
@@ -57,7 +58,6 @@ function texteTexture(txt, couleur = '#e8b030') {
 
 // ---------- briques de modélisation ----------
 const lambert = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o })
-const satiné = (c, o = {}) => new THREE.MeshPhongMaterial({ color: c, shininess: 16, specular: 0x241a12, ...o })
 function boule(r, mat, sx = 1, sy = 1, sz = 1, seg = 10) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg + 2, seg), mat); m.scale.set(sx, sy, sz); return m }
 function cylindre(r1, r2, h, mat, seg = 10) { return new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat) }
 // membre articulé : pivot à l'épaule/hanche, segment haut puis bas (vers −Y), angles comme dans le rendu 2D
@@ -69,70 +69,6 @@ function membre(l1, l2, r, mat) {
   return { haut, bas }
 }
 const poser = (m, a1, a2) => { m.haut.rotation.z = a1; m.bas.rotation.z = a2 }
-
-function créerTarzan() {
-  const peau = satiné(0xeea06a, { emissive: 0x2a1206 }), peau2 = satiné(0xd48a54, { emissive: 0x1e0e04 }), cheveux = satiné(0x6a3216, { emissive: 0x140602, shininess: 30 }), pagne = lambert(0x6e4220)
-  const racine = new THREE.Group(), balance = new THREE.Group(), corps = new THREE.Group(); racine.add(balance); balance.add(corps)
-  const hanche = new THREE.Group(); hanche.position.y = 21; corps.add(hanche)
-  const jambeA = membre(10, 11, 3.2, peau2), jambeB = membre(10, 11, 3.4, peau)
-  jambeA.haut.position.set(-1, 0, -3); jambeB.haut.position.set(2, 0, 3); hanche.add(jambeA.haut, jambeB.haut)
-  const torse = new THREE.Group(); hanche.add(torse)
-  const tronc = boule(7, peau, 0.95, 1.35, 0.8); tronc.position.y = 8; torse.add(tronc)
-  const pec = boule(6, peau, 1.05, 0.7, 0.85); pec.position.set(1.2, 12, 0); torse.add(pec)
-  const p = new THREE.Mesh(new THREE.ConeGeometry(8.5, 9, 7), pagne); p.position.y = -1.5; p.rotation.x = Math.PI; torse.add(p)
-  const brasA = membre(8, 8, 2.6, peau2), brasB = membre(8, 8, 2.8, peau)
-  brasA.haut.position.set(0, 14, -5); brasB.haut.position.set(0, 14, 5); torse.add(brasA.haut, brasB.haut)
-  const tête = new THREE.Group(); tête.position.set(1, 24, 0); torse.add(tête)
-  tête.add(boule(6.6, peau, 1, 1.05, 0.95))
-  const nez = boule(1.6, peau2); nez.position.set(6.2, -0.5, 0); tête.add(nez)
-  const œilM = lambert(0x1a0e06); for (const z of [-2.3, 2.3]) { const o = boule(1.1, œilM); o.position.set(5.4, 1.2, z); tête.add(o) }
-  const mèche = boule(7.4, cheveux, 1.05, 0.75, 1.05); mèche.position.set(-1, 3.5, 0); tête.add(mèche)
-  const crinière = boule(7, cheveux, 1.0, 1.6, 1.0); crinière.position.set(-5, -4, 0); tête.add(crinière)
-  const queue = new THREE.Group(); queue.position.set(-6, -2, 0); tête.add(queue)
-  for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(new THREE.ConeGeometry(3.4 - i * 0.35, 16 + i * 2, 7), cheveux); q.position.set(-2 - i * 1.2, -8 - i * 1.6, (i - 2) * 2.6); q.rotation.set((i - 2) * 0.12, 0, 0.45 + i * 0.1); queue.add(q) }
-  // couteau (visible quand ramassé)
-  const lame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 9, 3), lambert(0xdfe6ea)); lame.position.y = -4; const couteau = new THREE.Group(); couteau.add(lame); couteau.visible = false; brasB.bas.add(couteau); couteau.position.y = -8
-  return { racine, balance, corps, hanche, torse, tête, queue, jambeA, jambeB, brasA, brasB, couteau }
-}
-
-// pose du héros d'après l'état du moteur (mêmes angles que le rendu 2D)
-function animerTarzan(H, s, t) {
-  const e = s.état, sp = Math.min(1, Math.abs(s.vx) / 4), ph = t * 0.3 * (0.6 + sp)
-  let lean = 0, aF, aB, jF = 0, jB = 0, bF = 0.2, bB = 0.2, dy = 0, rot = 0, piv = 0
-  H.corps.position.set(0, 0, 0); H.corps.rotation.set(0, 0, 0)
-  if (s.statut === 'mort') { rot = Math.min(1.6, s.mortT * 0.08); aF = 2.2; aB = 1.6; jF = 0.2; jB = -0.3 }
-  else if (e === 'liane' || e === 'corde') {
-    aF = aB = Math.PI; jF = 0.35 + (e === 'liane' ? Math.abs(s.ω) * 5 : Math.sin(t * 0.3) * 0.5 * Math.min(1, Math.abs(s.vx))); jB = -0.1; bF = 0.5; bB = 0.5
-    piv = e === 'liane' ? s.θ * s.face : 0
-  } else if (e === 'grimpe') { const k = Math.sin(s.y * 0.15); aF = Math.PI - 0.3 + k * 0.4; aB = Math.PI - 0.3 - k * 0.4; jF = 0.6 + k * 0.4; jB = 0.6 - k * 0.4; bF = -0.8; bB = -0.8
-  } else if (e === 'nage') { const k = Math.sin(t * 0.25 * (0.4 + sp)); aF = 3.0; aB = 2.7; jF = k * 0.7; jB = -k * 0.7; bF = bB = 0.3 }
-  else if (e === 'glisse' && s.pente) { rot = Math.atan(s.pente.g); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
-  else if (s.slam) { lean = 0.1; aF = aB = 3.1; jF = 0.5; jB = 0.4; bF = bB = 0.1 }
-  else if (e === 'air') { if (s.vy < 0) { aF = 2.6; aB = 2.2; jF = 1.2; jB = 0.4; bF = 0.2; bB = 0.4 } else { aF = 1.9; aB = -1.7; jF = 0.5; jB = -0.2; bF = bB = 0.3 } lean = 0.1 }
-  else if (e === 'court' && sp > 0.7) {   // course à quatre pattes, torse presque à l'horizontale, mains au sol
-    const k = Math.sin(ph); lean = 1.0; dy = 7 + Math.abs(Math.cos(ph)) * 2
-    aF = 1.25 + k * 0.75; aB = 1.25 - k * 0.75; jF = k * 0.8 + 0.2; jB = -k * 0.8 + 0.2; bF = 0.9 + 0.4 * (1 + k); bB = 0.9 + 0.4 * (1 - k)
-  }
-  else if (e === 'court') { aF = Math.sin(ph) * 0.95; aB = -aF; jF = Math.sin(ph) * 0.95; jB = -jF; bF = 0.5 * (1 + Math.sin(ph)); bB = 0.5 * (1 - Math.sin(ph)); lean = 0.18 * sp; dy = Math.abs(Math.cos(ph)) * 1.5 }
-  else { const b = Math.sin(t / 22); aF = 0.18 + b * 0.02; aB = -0.18; dy = b * 0.4 }
-  if (s.coupT > 0) aF = -1.6 + (12 - s.coupT) * 0.35
-  // transitions adoucies entre les poses (plus naturel qu'un changement instantané)
-  const cible = { lean, aF, aB, jF, jB, bF, bB, dy, rot }, P0 = H.pose || (H.pose = { ...cible })
-  const k = s.coupT > 0 || s.statut === 'mort' ? 0.6 : e === 'court' ? 0.45 : 0.3
-  for (const c in cible) P0[c] += (cible[c] - P0[c]) * k
-  ;({ lean, aF, aB, jF, jB, bF, bB, dy, rot } = P0)
-  H.hanche.position.y = 21 - dy
-  H.torse.rotation.z = -lean
-  H.tête.rotation.z = lean * 0.75   // la tête reste tournée vers l'avant
-  poser(H.jambeA, -jB, bB); poser(H.jambeB, jF, -bF)
-  poser(H.brasA, aB, -0.4); poser(H.brasB, aF, -0.4)
-  H.queue.rotation.z = Math.min(0.8, Math.abs(s.vx) * 0.12) + (e === 'air' && s.vy > 0 ? 0.5 : 0)
-  H.couteau.visible = !!s.couteau
-  if (e === 'nage') { H.corps.position.y = 22; H.corps.rotation.z = -(Math.PI / 2 * 0.92 + Math.max(-0.6, Math.min(0.6, s.vy * 0.12))); H.corps.position.x = -2 }
-  else if (e === 'liane' || e === 'corde') { H.corps.position.y = -51; H.corps.rotation.z = 0 }
-  else H.corps.rotation.z = -rot
-  return piv
-}
 
 // ---------- animaux (volumes simples, couleurs de la jungle) ----------
 function modèleAnimal(type) {
@@ -250,7 +186,8 @@ export function créerRendu3D(canvas) {
   const contre = new THREE.DirectionalLight(0x9fd8c8, 0.55); contre.position.set(400, 200, -300); scène.add(contre)
   const soleil = new THREE.DirectionalLight(0xfff2c0, 2.1); soleil.position.set(-300, 600, 500); scène.add(soleil); scène.add(soleil.target)
   let monde = null, dyn = null, niv = -1, étatPrécédent = null
-  const tarzan = créerTarzan(); scène.add(tarzan.racine)
+  const vue = { recul: 380, hauteur: 50, gros: 0 }   // cadrage de la caméra (le gros plan sert aux captures de test)
+  let tarzan = créerHéros3D(false); scène.add(tarzan.racine)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; scène.add(ombre)
   const lianeMat = lambert(0x2f8a38)
   const déco = []
@@ -275,7 +212,7 @@ export function créerRendu3D(canvas) {
   const projEM = []
   for (let i = 0; i < 12; i++) { const m = boule(5, lambert(0x6a4418)); m.visible = false; scène.add(m); projEM.push(m) }
 
-  const vider = obj => { const gardées = new Set([...Object.values(tex), ...Object.values(réalistes())]); obj.traverse(o => { if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (m.map && !gardées.has(m.map)) m.map.dispose(); m.dispose() } }) }
+  const vider = obj => { const gardées = new Set([...Object.values(tex), ...Object.values(réalistes())]); obj.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (m.map && !gardées.has(m.map)) m.map.dispose(); m.dispose() } }) }
 
   function construireMonde(s) {
     if (monde) { scène.remove(monde); vider(monde) }
@@ -339,7 +276,7 @@ export function créerRendu3D(canvas) {
       // grandes feuilles au premier plan (cadrent l'image comme dans le jeu d'origine)
       for (let x = r.x + 60 + R() * 120; x < r.x + r.w - 40; x += 240 + R() * 220) {
         const f = touffe(R() < 0.5 ? largeMat : palmeMat, { n: 5, l: 44, h: 110, ouverture: 0.6, graine: Math.floor(R() * 1e6) })
-        f.position.set(x, -r.y - 60, 150 + R() * 70); monde.add(f)
+        f.position.set(x, -r.y - 150, 175 + R() * 70); monde.add(f)
       }
     }
     // branches (plates-formes fines) habillées de feuilles
@@ -453,22 +390,23 @@ export function créerRendu3D(canvas) {
     if (s !== étatPrécédent) { construireDynamique(s); étatPrécédent = s }
     // caméra : légèrement au-dessus et en arrière du plan de jeu, comme la caméra latérale du jeu d'origine
     const cx = cam.x + 320, cy = -(cam.y + 180)
-    caméra.position.set(cx, cy + 52, 400); caméra.lookAt(cx, cy + 2, 0)
+    if (vue.gros) { const hx = s.x + P.w / 2, hy = -(s.y + s.h * 0.55); caméra.position.set(hx + vue.gros * 0.35, hy + vue.gros * 0.12, vue.gros); caméra.lookAt(hx, hy, 0) }   // gros plan (outil de test)
+    else { caméra.position.set(cx, cy + vue.hauteur, vue.recul); caméra.lookAt(cx, cy + 2, 0) }
     soleil.position.set(cx - 300, cy + 600, 500); soleil.target.position.set(cx, cy, 0)
-    // héros
-    const H = tarzan, k = s.h / 44
-    const piv = animerTarzan(H, s, t)
-    H.racine.scale.setScalar(k)
-    const clign = s.inv > 0 && s.statut === 'jeu' && Math.floor(s.inv / 4) % 2 === 0
-    H.racine.visible = !clign
+    // héros : modèle adulte ou enfant selon le niveau ; placé avant d'être animé (les cheveux et le pagne suivent la gravité réelle)
+    if (tarzan.enfant !== !!s.jeune) { scène.remove(tarzan.racine); vider(tarzan.racine); tarzan = créerHéros3D(!!s.jeune); scène.add(tarzan.racine) }
+    const H = tarzan
+    H.racine.scale.setScalar(H.D.échelle * s.h / (H.enfant ? 36 : 44))
     if (s.état === 'liane' || s.état === 'corde') {
-      const hx = s.x + P.w / 2, hy = s.y + 8
-      H.racine.position.set(hx, -hy, 0); H.racine.rotation.set(0, s.face > 0 ? -0.45 : Math.PI + 0.45, 0)
-      H.balance.rotation.z = s.état === 'liane' ? piv : 0
+      // la main tenant la liane reste exactement au point d'accroche ; le corps pend dessous
+      H.racine.position.set(s.x + P.w / 2, -(s.y + 8), 0); H.corps.position.y = -H.handHaut
+      H.balance.rotation.z = s.état === 'liane' ? s.θ * 0.9 : 0
     } else {
-      H.racine.position.set(s.x + P.w / 2, -(s.y + s.h), 0)
-      H.racine.rotation.set(0, s.face > 0 ? -0.45 : Math.PI + 0.45, 0); H.balance.rotation.z = 0
+      H.racine.position.set(s.x + P.w / 2, -(s.y + s.h), 0); H.corps.position.y = 0; H.balance.rotation.z = 0
     }
+    animerHéros3D(H, s, t)
+    const clign = s.inv > 0 && s.statut === 'jeu' && s.t - s.anim.touché > 22 && Math.floor(s.inv / 4) % 2 === 0
+    H.racine.visible = !clign
     // ombre portée
     const yo = s.nage ? Infinity : solÀ(s, s.x + P.w / 2)
     ombre.visible = isFinite(yo) && s.statut === 'jeu'
@@ -562,5 +500,5 @@ export function créerRendu3D(canvas) {
     vider(tarzan.racine); for (const t of Object.values(tex)) t.dispose()
     renderer.dispose()
   }
-  return { scène, dessiner, taille, détruire, info: () => ({ ...renderer.info.render, géométries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) }
+  return { vue, scène, dessiner, taille, détruire, info: () => ({ ...renderer.info.render, géométries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }) }
 }

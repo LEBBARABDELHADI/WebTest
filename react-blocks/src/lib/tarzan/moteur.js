@@ -32,6 +32,7 @@ export function nouvelÉtat(i, opt = {}) {
   const s = {
     niv: i, t: 0, statut: 'jeu', largeur: n.largeur, hauteur: n.hauteur,
     x: n.début[0], y: n.début[1] - hh, w: P.w, h: hh, diff, pvMax, jeune: !!n.jeune, bonus: !!n.bonus, puissance: 0, couteau: false, coupT: 0, conseil: null, vus: {}, vx: 0, vy: 0, face: 1, sol: false, état: 'air', pente: null, sautPrev: false, tirPrev: false, bas: false,
+    anim: { saut: -999, atterri: -999, vAtterri: 0, lancer: -999, typeLancer: 'fruit', touché: -999, impact: -999 },
     liane: -1, θ: 0, ω: 0, ℓ: 0, lianeCd: 0, pv: pvMax, vies: 3, fruits: 6, pièces: opt.pièces || 0, bananes: 0, score: 0, lettres: 0, croquis: 0, ennemisTués: 0,
     inv: 0, tirCd: 0, coyote: 0, tampon: 0, slam: false, dropT: 0, mortT: 0, morts: 0, étoiles: 0, point: { x: n.début[0], y: n.début[1] }, ev: [],
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
@@ -180,6 +181,7 @@ export function pas(s, e) {
   s.ev.length = 0
   if (s.statut === 'gagné' || s.statut === 'perdu') return s
   s.t++
+  const vyAvant = s.vy
   const sautP = e.saut && !s.sautPrev, tirP = e.tir && !s.tirPrev
   s.sautPrev = !!e.saut; s.tirPrev = !!e.tir
   if (s.statut === 'mort') { mortAnim(s); majObjets(s); majEnnemis(s); majProj(s); majProjE(s); return s }
@@ -221,7 +223,21 @@ export function pas(s, e) {
   majPointsEtRessorts(s)
   majObjets(s); majEnnemis(s); majProj(s); majProjE(s)
   but(s)
+  marquerAnimations(s, vyAvant)
   return s
+}
+
+// Horodatage des gestes, pour que le rendu puisse jouer des animations complètes (lancer, réception, coup reçu…)
+function marquerAnimations(s, vyAvant) {
+  const a = s.anim
+  for (const ev of s.ev) {
+    if (ev === 'saut') a.saut = s.t
+    else if (ev === 'atterrit') { a.atterri = s.t; a.vAtterri = vyAvant }
+    else if (ev === 'lancer') { a.lancer = s.t; a.typeLancer = s.proj.length && s.proj[s.proj.length - 1].lance ? 'lance' : 'fruit' }
+    else if (ev === 'couteau_coup') { a.lancer = s.t; a.typeLancer = 'couteau' }
+    else if (ev === 'touché') a.touché = s.t
+    else if (ev === 'impact') a.impact = s.t
+  }
 }
 
 const CONSEILS = {
