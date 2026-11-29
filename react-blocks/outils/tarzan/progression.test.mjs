@@ -1,7 +1,7 @@
 // Tests de la progression de « Tarzan » (node --test) : migration de la sauvegarde, pourcentages, déblocages, secret à 100 %.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { migrer, appliquerFin, pourcentage, pourcentageTotal, débloqué, séquenceDébloquée, séquenceOuverte, secretDébloqué, CRITÈRES, profilVide } from '../../src/lib/tarzan/progression.js'
+import { migrer, appliquerFin, pourcentage, pourcentageTotal, débloqué, séquenceDébloquée, séquenceOuverte, secretDébloqué, étoilesTotal, CRITÈRES, profilVide } from '../../src/lib/tarzan/progression.js'
 import { NIVEAUX, ID } from '../../src/lib/tarzan/niveaux.js'
 import { SÉQUENCES, ORDRE_CINÉMA, duréeSéquence } from '../../src/lib/tarzan/sequences.js'
 
@@ -75,4 +75,10 @@ test('cinéma : une séquence par niveau + fin + secret, déblocage par les 6 le
   assert.equal(séquenceOuverte(p, 'jungle'), true); assert.equal(séquenceOuverte(p, 'singe'), false); assert.equal(séquenceOuverte(p, 'fin'), false); assert.equal(séquenceOuverte(p, 'secret'), false)
   const q = appliquerFin(profilVide(), { statut: 'gagné', score: 1, lettres: 63, croquis: 0, nbLettres: 6, nbCroquis: 0, croquisTot: 4, bananes: 0, pièces: 0, diff: 1, temps: 1, étoiles: 2, morts: 0, ennemis: 0, niveau: ID('clayton'), critères: { terminé: true, lettres: true, croquis: false, secrets: false, pièces: false } }, '2026-12-05')
   assert.equal(séquenceOuverte(q, 'fin'), true, 'la fin s\'ouvre après Clayton'); assert.equal(séquenceOuverte(q, 'clayton'), true)
+})
+
+test('étoiles totales : les niveaux d\'histoire seulement (le bonus ne compte pas), sauvegarde absente ou abîmée sans erreur', () => {
+  assert.equal(étoilesTotal(undefined), 0); assert.equal(étoilesTotal({}), 0)
+  assert.equal(étoilesTotal({ jungle: { étoiles: 3 }, tantor: { étoiles: 2 }, bonus: { étoiles: 3 }, inconnu: { étoiles: 1 }, vide: null }), 6)
+  assert.equal(étoilesTotal(migrer({ version: 1, niveaux: { 0: { étoiles: 3 }, 7: { étoiles: 3 } } }).niveaux), 3, 'l\'ancien niveau bonus (numéro 7) ne compte pas')
 })

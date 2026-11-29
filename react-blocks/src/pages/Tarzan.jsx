@@ -5,9 +5,8 @@ import Jungle from '../components/tarzan/Jungle'
 import Cinema from '../components/tarzan/Cinema'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
-import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { NIVEAUX, ID } from '../lib/tarzan/niveaux'
-import { CLÉ, VERSION, CRITÈRES, SUCCÈS, NIVEAUX_NORMAUX, migrer, profilVide, appliquerFin, débloqué, pourcentage, pourcentageTotal, séquenceOuverte } from '../lib/tarzan/progression'
+import { CLÉ, VERSION, CRITÈRES, SUCCÈS, NIVEAUX_NORMAUX, migrer, profilVide, appliquerFin, débloqué, pourcentage, pourcentageTotal, séquenceOuverte, étoilesTotal } from '../lib/tarzan/progression'
 import { SÉQUENCES, ORDRE_CINÉMA } from '../lib/tarzan/sequences'
 
 const VERT = '#2f8e3a', OR = '#ffd24a'
@@ -34,7 +33,6 @@ const FONDS = ['linear-gradient(135deg,#1f6a3a,#58b86a)', 'linear-gradient(135de
 
 export default function Tarzan() {
   const { espace } = useParams()
-  const foyer = FOYERS[foyerDeLEspace(espace)]
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
@@ -57,7 +55,7 @@ export default function Tarzan() {
   }, [])
   const carte = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, padding: 16, marginBottom: 14 }
   const titre = { fontFamily: grotesk, fontSize: 11.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 10px' }
-  const totalÉtoiles = Object.entries(niveaux).filter(([k]) => !NIVEAUX.find(q => q.id === k)?.bonus).reduce((a, [, x]) => a + (x.étoiles || 0), 0)
+  const totalÉtoiles = étoilesTotal(niveaux)
   const TOUS = [...SUCCÈS.slice(0, 7), ['maître', '👑', 'Légende de la jungle', `Obtenir les ${NIVEAUX_NORMAUX * 3} étoiles`], ...SUCCÈS.slice(7)]
   const total = pourcentageTotal(niveaux)
   const choisirApparence = a => setProfil(p => { const nv = { ...p, apparence: a }; écrire(nv); return nv })
@@ -69,7 +67,7 @@ export default function Tarzan() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
           {jouer || cinéma
             ? <button type="button" onClick={menu} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, background: 'none', border: 'none', cursor: 'pointer' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Mes niveaux</button>
-            : <Link to={foyer.accueil} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, textDecoration: 'none' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Accueil</Link>}
+            : <Link to={`/jeux/${espace}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, textDecoration: 'none' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Jeux</Link>}
           <BoutonIcone icon={mode === 'sombre' ? 'soleil' : 'lune'} title={mode === 'sombre' ? 'Thème clair' : 'Thème sombre'} onClick={basculer} />
         </div>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 12px', lineHeight: 1.1 }}>🌴 {cinéma ? `Tarzan · ${SÉQUENCES[cinéma].titre}` : jouer ? `Tarzan · ${NIVEAUX[n].nom}` : 'Tarzan'}</h1>

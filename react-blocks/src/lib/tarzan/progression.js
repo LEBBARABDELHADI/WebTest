@@ -34,6 +34,8 @@ export function migrer(p) {
   return sortie
 }
 
+// étoiles obtenues sur les niveaux d'histoire (le niveau bonus ne compte pas)
+export const étoilesTotal = niveaux => Object.entries(niveaux || {}).filter(([k]) => !NIVEAUX.find(q => q.id === k)?.bonus).reduce((a, [, x]) => a + (x?.étoiles || 0), 0)
 export const nbCritères = entrée => CRITÈRES.filter(([k]) => entrée?.crit?.[k]).length
 export const pourcentage = entrée => Math.round(100 * nbCritères(entrée) / CRITÈRES.length)
 export const pourcentageTotal = niveaux => {
@@ -83,8 +85,7 @@ export function appliquerFin(profil, b, jour) {
   if (gagné) for (const [k] of CRITÈRES) crit[k] = crit[k] || !!b.critères[k]
   const niveaux = { ...p.niveaux, [id]: { ...anc, étoiles: Math.max(anc.étoiles || 0, gagné ? b.étoiles : 0), meilleur: Math.max(anc.meilleur || 0, b.score), temps: gagné ? Math.min(anc.temps || Infinity, b.temps) : anc.temps, crit } }
   const nv = { ...p, version: VERSION, pièces: b.pièces, parties: (p.parties || 0) + 1, meilleur: Math.max(p.meilleur || 0, b.score), succès, niveaux, vus: { ...p.vus, [id]: true } }
-  const étoilesTot = Object.entries(niveaux).filter(([k]) => !NIVEAUX.find(n => n.id === k)?.bonus).reduce((a, [, x]) => a + (x.étoiles || 0), 0)
-  if (étoilesTot >= NIVEAUX_NORMAUX * 3) nv.succès.maître = nv.succès.maître || jour
+  if (étoilesTotal(niveaux) >= NIVEAUX_NORMAUX * 3) nv.succès.maître = nv.succès.maître || jour
   if (secretDébloqué(niveaux)) { nv.succès.cent = nv.succès.cent || jour; nv.secret = true }
   return nv
 }

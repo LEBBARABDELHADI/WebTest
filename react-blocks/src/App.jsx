@@ -44,6 +44,7 @@ const PAGES = {
   Jenkins: () => import('./pages/Jenkins'),
   JenkinsBasics: () => import('./pages/JenkinsBasics'),
   Jeux: () => import('./pages/Jeux'),
+  SuperPlombier: () => import('./pages/SuperPlombier'),
   Tarzan: () => import('./pages/Tarzan'),
 }
 const NotionPage = charger(PAGES.NotionPage)
@@ -68,6 +69,7 @@ const Ansible = charger(PAGES.Ansible)
 const Jenkins = charger(PAGES.Jenkins)
 const JenkinsBasics = charger(PAGES.JenkinsBasics)
 const Jeux = charger(PAGES.Jeux)
+const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
 
 // Une fois la page affichée, les autres outils sont préchargés en douceur
@@ -195,6 +197,7 @@ function App() {
       <Route path="/jenkins-basics/:espace" element={<EspaceRoute Page={JenkinsBasics} />} />
       <Route path="/jeux" element={<Navigate to="/jeux/perso" replace />} />
       <Route path="/jeux/:espace" element={<EspaceRoute Page={Jeux} />} />
+      <Route path="/jeux/:espace/plombier" element={<EspaceRoute Page={SuperPlombier} />} />
       <Route path="/tarzan" element={<Navigate to="/tarzan/perso" replace />} />
       <Route path="/tarzan/:espace" element={<EspaceRoute Page={Tarzan} />} />
     </Routes>

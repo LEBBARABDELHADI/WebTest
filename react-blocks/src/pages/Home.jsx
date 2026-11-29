@@ -65,7 +65,7 @@ function salutation(heure) {
 
 // Libellé d'une page récente, d'après son adresse.
 function libelléRécent(lire, chemin) {
-  const [, outil, espace] = chemin.split('/')
+  const [, outil, espace, sous] = chemin.split('/')
   const type = espace?.endsWith('pro') ? 'Pro' : 'Perso'
   if (outil === 'taches') return { titre: `Programme ${type.toLowerCase()}`, icône: 'checklist' }
   if (outil === 'notes') return { titre: `Notes ${type.toLowerCase()}`, icône: 'note' }
@@ -85,7 +85,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'ansible') return { titre: 'Learning Ansible', icône: 'code' }
   if (outil === 'jenkins') return { titre: 'Learning Jenkins', icône: 'code' }
   if (outil === 'jenkins-basics') return { titre: 'Jenkins Basics', icône: 'code' }
-  if (outil === 'jeux') return { titre: 'Jeux', icône: 'manette' }
+  if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
   if (outil === 'livret2026') return { titre: 'Livret du citoyen 2026', icône: 'livre' }
   if (outil === 'notion') {
@@ -257,8 +257,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/ansible/${espace}`, icône: 'code', titre: 'Learning Ansible', chiffre: `${ansibleFaites}/6`, unité: 'étapes', détail: ansibleFaites ? 'Reprendre la formation' : 'Définitions, bases, simulateur…' },
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
-    { to: `/jeux/${espace}`, icône: 'manette', titre: 'Jeux', chiffre: '🎮', unité: '', détail: 'Ton espace jeux' },
-    { to: `/tarzan/${espace}`, icône: 'manette', titre: 'Tarzan', chiffre: '🌴', unité: '', détail: 'Lianes, jungle et fruits' },
+    { to: `/jeux/${espace}`, icône: 'manette', titre: 'Jeux', chiffre: '🎮', unité: '', détail: 'Super Plombier ou Tarzan' },
     { to: `/outils/${espace}`, icône: 'code', titre: 'Outils DevOps', chiffre: (lireLocal('commandes', espace).commandes || []).length, unité: 'commandes', détail: 'CIDR, cron, chmod, JWT, JSON/YAML…' },
   ]
 
