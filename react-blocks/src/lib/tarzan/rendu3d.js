@@ -37,6 +37,7 @@ function créerTextures() {
     terre: texture(64, 64, (g, l, h) => taches(g, l, h, '#2e3a22', ['#3a4a2a', '#25301c', '#43502c', '#1c2614'], 120, 6, 7)),
     roche: texture(64, 64, (g, l, h) => taches(g, l, h, '#3a4a48', ['#4a5a56', '#2a3836', '#56685f'], 110, 7, 11)),
     caisse: texture(32, 32, (g) => { g.fillStyle = '#a8742f'; g.fillRect(0, 0, 32, 32); g.fillStyle = '#6a4418'; g.fillRect(0, 0, 32, 3); g.fillRect(0, 29, 32, 3); g.fillRect(0, 0, 3, 32); g.fillRect(29, 0, 3, 32); g.strokeStyle = '#6a4418'; g.lineWidth = 3; g.beginPath(); g.moveTo(3, 3); g.lineTo(29, 29); g.moveTo(29, 3); g.lineTo(3, 29); g.stroke() }, false),
+    pièceT: texture(32, 32, (g) => { g.fillStyle = '#c8501e'; g.beginPath(); g.arc(16, 16, 16, 0, 6.3); g.fill(); g.strokeStyle = '#7a2a10'; g.lineWidth = 3; g.beginPath(); g.arc(16, 16, 12, 0, 6.3); g.stroke(); g.fillStyle = '#ffd890'; g.fillRect(9, 9, 14, 4); g.fillRect(14, 9, 4, 15) }, false),
     pièce: texture(32, 32, (g) => { g.fillStyle = '#d8461e'; g.beginPath(); g.arc(16, 16, 16, 0, 6.3); g.fill(); g.fillStyle = '#f08a3a'; g.beginPath(); g.arc(14, 13, 11, 0, 6.3); g.fill(); g.fillStyle = '#7a1e10'; g.beginPath(); g.ellipse(16, 19, 6, 7, 0, 0, 6.3); g.fill(); for (let i = -2; i <= 2; i++) { g.beginPath(); g.ellipse(16 + i * 3.4, 10 - (Math.abs(i) < 2 ? 1.5 : 0), 1.4, 3.4, 0, 0, 6.3); g.fill() } }, false),
     papier: texture(32, 40, (g) => { g.fillStyle = '#f6ecd0'; g.fillRect(0, 0, 32, 40); g.strokeStyle = '#8a6a40'; g.lineWidth = 2; g.strokeRect(1, 1, 30, 38); g.beginPath(); g.moveTo(6, 30); g.quadraticCurveTo(12, 6, 18, 20); g.quadraticCurveTo(22, 30, 26, 10); g.stroke() }, false),
     étoile: texture(32, 32, (g) => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 7 : 15; g.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r) } g.closePath(); g.fill() }, false),
@@ -101,11 +102,16 @@ function animerTarzan(H, s, t) {
   else if (e === 'glisse' && s.pente) { rot = Math.atan(s.pente.g); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
   else if (s.slam) { lean = 0.1; aF = aB = 3.1; jF = 0.5; jB = 0.4; bF = bB = 0.1 }
   else if (e === 'air') { if (s.vy < 0) { aF = 2.6; aB = 2.2; jF = 1.2; jB = 0.4; bF = 0.2; bB = 0.4 } else { aF = 1.9; aB = -1.7; jF = 0.5; jB = -0.2; bF = bB = 0.3 } lean = 0.1 }
+  else if (e === 'court' && sp > 0.7) {   // course à quatre pattes, torse presque à l'horizontale, mains au sol
+    const k = Math.sin(ph); lean = 1.0; dy = 7 + Math.abs(Math.cos(ph)) * 2
+    aF = 1.25 + k * 0.75; aB = 1.25 - k * 0.75; jF = k * 0.8 + 0.2; jB = -k * 0.8 + 0.2; bF = 0.9 + 0.4 * (1 + k); bB = 0.9 + 0.4 * (1 - k)
+  }
   else if (e === 'court') { aF = Math.sin(ph) * 0.95; aB = -aF; jF = Math.sin(ph) * 0.95; jB = -jF; bF = 0.5 * (1 + Math.sin(ph)); bB = 0.5 * (1 - Math.sin(ph)); lean = 0.18 * sp; dy = Math.abs(Math.cos(ph)) * 1.5 }
   else { const b = Math.sin(t / 22); aF = 0.18 + b * 0.02; aB = -0.18; dy = b * 0.4 }
   if (s.coupT > 0) aF = -1.6 + (12 - s.coupT) * 0.35
   H.hanche.position.y = 21 - dy
   H.torse.rotation.z = -lean
+  H.tête.rotation.z = lean * 0.75   // la tête reste tournée vers l'avant
   poser(H.jambeA, -jB, bB); poser(H.jambeB, jF, -bF)
   poser(H.brasA, aB, -0.4); poser(H.brasB, aF, -0.4)
   H.queue.rotation.z = Math.min(0.8, Math.abs(s.vx) * 0.12) + (e === 'air' && s.vy > 0 ? 0.5 : 0)
@@ -233,6 +239,14 @@ export function créerRendu3D(canvas) {
   const tarzan = créerTarzan(); scène.add(tarzan.racine)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; scène.add(ombre)
   const lianeMat = lambert(0x2f8a38)
+  const déco = []
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.Group(), coul = [0xc070e0, 0xf0a0d8, 0x80c0ff][i % 3]
+    const ailes = [-1, 1].map(c => { const a = new THREE.Mesh(new THREE.CircleGeometry(5, 6), new THREE.MeshLambertMaterial({ color: coul, side: THREE.DoubleSide })); a.position.z = c * 4; a.rotation.x = Math.PI / 2; g.add(a); return a })
+    g.userData = { ailes, oiseau: false }; scène.add(g); déco.push(g)
+  }
+  const colombe = new THREE.Group(); { const b = lambert(0xf4f4ee); colombe.add(boule(8, b, 1.4, 0.7, 0.7)); const t = boule(4.5, b); t.position.set(10, 3, 0); colombe.add(t); colombe.userData = { ailes: [-1, 1].map(c => { const p = new THREE.Group(); p.position.z = c * 3; const a = new THREE.Mesh(new THREE.BoxGeometry(10, 1, 18), b); a.position.z = c * 9; p.add(a); colombe.add(p); return p }), oiseau: true } }
+  scène.add(colombe)
   const tige = cylindre(2.2, 2.2, 1, lianeMat, 5)
   // particules : un sprite par case du tableau d'effets
   const sprites = []
@@ -370,6 +384,8 @@ export function créerRendu3D(canvas) {
     // toutes les pièces dans un seul maillage instancié (un appel de dessin au lieu d'une centaine)
     const nbP = s.objets.filter(o => o.t === 'b').length + 40
     const pièces = new THREE.InstancedMesh(géoPièce, mPièce, nbP); pièces.frustumCulled = false; g.add(pièces)
+    const mPièceT = [mPièce[0], new THREE.MeshLambertMaterial({ map: tex.pièceT }), new THREE.MeshLambertMaterial({ map: tex.pièceT })]
+    const piècesT = new THREE.InstancedMesh(géoPièce, mPièceT, nbP); piècesT.frustumCulled = false; g.add(piècesT)
     const idxPièce = []
     for (const o of s.objets) {
       let m
@@ -397,9 +413,10 @@ export function créerRendu3D(canvas) {
     if (s.horde) for (let k = 0; k < 14; k++) { const md = modèleGnou(); md.g.scale.setScalar(1 - k * 0.025); g.add(md.g); gnous.push(md) }
     const trous = s.cachettes.map(k => { const m = new THREE.Mesh(new THREE.CircleGeometry(24, 10), new THREE.MeshBasicMaterial({ color: 0x1a120a, transparent: true, opacity: 0.55 })); m.rotation.x = -Math.PI / 2; m.scale.y = 0.55; m.position.set(k.x, -k.y + 1.5, 10); g.add(m); return m })
     const portes = []
-    dyn = { trous, g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP }
+    dyn = { piècesT, trous, g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP }
   }
 
+  const zéro = new THREE.Matrix4().makeScale(0, 0, 0)
   const mtxP = new THREE.Matrix4(), vP = new THREE.Vector3(), qP = new THREE.Quaternion(), eP = new THREE.Euler(), sP = new THREE.Vector3()
   const solÀ = (s, x) => {
     let y = Infinity
@@ -449,9 +466,9 @@ export function créerRendu3D(canvas) {
     s.objets.forEach((o, i) => {
       if (o.t === 'b') {
         if (ip >= dyn.nbP) return
-        const sc = o.pris ? 0 : 1
+        const T = Math.floor(o.x / 20) % 3 === 0, sc = o.pris ? 0 : 1
         mtxP.compose(vP.set(o.x, -o.y - Math.sin(t / 14 + o.x * 0.05) * 3, 0), qP.setFromEuler(eP.set(Math.PI / 2, 0, t * 0.06 + o.x)), sP.set(sc, sc, sc))
-        dyn.pièces.setMatrixAt(ip++, mtxP); return
+        dyn.pièces.setMatrixAt(ip, T ? zéro : mtxP); dyn.piècesT.setMatrixAt(ip, T ? mtxP : zéro); ip++; return
       }
       let m = dyn.obj[i]
       if (m === undefined) { construireDynamique(s); m = dyn.obj[i] }
@@ -463,8 +480,8 @@ export function créerRendu3D(canvas) {
       else if (o.t !== 'L' && o.t !== 'c') m.rotation.y = t * 0.04
       else if (o.t === 'c') m.rotation.y = Math.sin(t / 30) * 0.5
     })
-    for (; ip < dyn.nbP; ip++) { mtxP.makeScale(0, 0, 0); dyn.pièces.setMatrixAt(ip, mtxP) }
-    dyn.pièces.instanceMatrix.needsUpdate = true
+    for (; ip < dyn.nbP; ip++) { dyn.pièces.setMatrixAt(ip, zéro); dyn.piècesT.setMatrixAt(ip, zéro) }
+    dyn.pièces.instanceMatrix.needsUpdate = true; dyn.piècesT.instanceMatrix.needsUpdate = true
     s.cachettes.forEach((k, i) => { const m = dyn.trous[i]; if (m) { m.material.opacity = k.ouverte ? 1 : 0.55; m.scale.setScalar(k.ouverte ? 1.15 : 1); m.scale.y = k.ouverte ? 0.7 : 0.55 } })
     s.caisses.forEach((c, i) => { if (dyn.cais[i]) dyn.cais[i].visible = c.vivant })
     s.ressorts.forEach((r, i) => { if (dyn.ress[i]) dyn.ress[i].scale.y = r.t > 0 ? 0.15 + 0.15 * (1 - r.t / 14) : 0.3 })
@@ -505,6 +522,16 @@ export function créerRendu3D(canvas) {
       sp.material.color.set(q.c); sp.material.opacity = 1 - q.l / q.max
       const r = q.r * 2.4 * (1 - 0.4 * q.l / q.max); sp.scale.set(r, r, 1); sp.position.set(q.x, -q.y, 12); sp.material.rotation = q.rot || 0
     })
+    // papillons qui voltigent autour de Tarzan, colombe qui traverse de temps en temps
+    déco.forEach((g, i) => {
+      const u = (t * 0.5 + i * 160) % 760
+      g.position.set(cx + 380 - u, cy + 40 + Math.sin(t / 30 + i * 2) * 50 + (i - 2) * 22, 60 + i * 18)
+      g.userData.ailes.forEach((a, j) => { a.rotation.y = (j ? 1 : -1) * (0.3 + Math.abs(Math.sin(t / 3 + i)) * 1.1) })
+      g.visible = !NIVEAUX[s.niv].nage
+    })
+    const cyc = t % 900
+    colombe.visible = cyc < 260 && !NIVEAUX[s.niv].nage
+    if (colombe.visible) { colombe.position.set(cx + 420 - cyc * 3.4, cy + 120 + Math.sin(cyc / 20) * 10, -60); colombe.rotation.y = Math.PI; colombe.userData.ailes.forEach((p, j) => { p.rotation.x = (j ? 1 : -1) * Math.sin(t / 3) * 0.9 }) }
     renderer.render(scène, caméra)
   }
 

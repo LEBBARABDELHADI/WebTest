@@ -108,7 +108,8 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
           case 'caisse': J.fx.émettre(px + s.face * 20, py - 14, 14, { dispersion: Math.PI, vitesse: 3.2, c: '#a8742f', vie: 34, g: 0.3, r: 3 }); break
           case 'impact': J.fx.émettre(px, py, 16, { dispersion: Math.PI, vitesse: 3.5, c: '#e8d8a8', vie: 28, largeur: 40 }); navigator.vibrate?.(20); break
           case 'touché': navigator.vibrate?.(40); J.fx.émettre(px, py - 24, 8, { dispersion: 6.28, vitesse: 2.5, c: '#ff6a4a', vie: 24 }); break
-          case 'écrase': case 'ennemi': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
+          case 'ennemi': for (const c of ['#9ad0ff', '#f0a0e8', '#a8f0c0']) J.fx.émettre(px + s.face * 30, py - 20, 3, { dispersion: 6.28, vitesse: 1.4, c, vie: 40, r: 10, g: -0.025 }); J.fx.émettre(px, py, 4, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
+          case 'écrase': J.fx.émettre(px, py, 5, { dispersion: Math.PI, vitesse: 2.2, c: '#fff', vie: 26, r: 8, g: 0, étoile: true }); break
           case 'mort': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([40, 30, 40]); break
           case 'réapparition': recaler(J.cam, s); J.musiqueOn = false; break
           case 'victoire': son.musique(false); J.musiqueOn = false; navigator.vibrate?.([30, 40, 60]); break

@@ -194,6 +194,7 @@ function pièce(c, x, y, t) {
   // pièce de jungle : disque rouge-orangé avec une empreinte de main
   const yy = y + Math.sin(t / 14 + x * 0.05) * 2, w = Math.abs(Math.cos(t / 20 + x * 0.03)) * 6 + 3
   c.fillStyle = '#7a1e10'; ellipse(c, x, yy, w + 1.6, 10.5); c.fillStyle = '#d8461e'; ellipse(c, x, yy, w, 9); c.fillStyle = '#f08a3a'; ellipse(c, x - w * 0.2, yy - 2, w * 0.7, 5)
+  if (Math.floor(x / 20) % 3 === 0 && w > 5) { c.fillStyle = '#ffd890'; c.fillRect(x - w * 0.5, yy - 5, w, 2.5); c.fillRect(x - 1, yy - 5, 2, 10); return }
   if (w > 5) { c.fillStyle = '#7a1e10'; ellipse(c, x, yy + 1.5, w * 0.45, 3.6); for (let i = -2; i <= 2; i++) ellipse(c, x + i * w * 0.2, yy - 3 - (i === 0 || Math.abs(i) === 1 ? 1 : 0), 0.9, 2.2) }
 }
 
@@ -251,6 +252,7 @@ function héros(c, s, t) {
   else if (e === 'glisse') { c.rotate(pente); lean = 0.55; aF = 1.9; aB = 1.6; jF = 1.1; jB = 0.7; bF = 0.7; bB = 0.5; dy = 5 }
   else if (s.slam) { lean = 0.1; aF = 3.1; aB = 3.1; jF = 0.5; jB = 0.4; bF = 0.1; bB = 0.1 }
   else if (e === 'air') { if (s.vy < 0) { aF = 2.6; aB = 2.2; jF = 1.2; jB = 0.4; bF = 0.2; bB = 0.4 } else { aF = 1.9; aB = -1.7; jF = 0.5; jB = -0.2; bF = 0.3; bB = 0.3 } lean = 0.1 }
+  else if (e === 'court' && sp > 0.7) { const k = Math.sin(ph); lean = 1.0; dy = 7 + Math.abs(Math.cos(ph)) * 2; aF = 1.25 + k * 0.75; aB = 1.25 - k * 0.75; jF = k * 0.8 + 0.2; jB = -k * 0.8 + 0.2; bF = 0.9 + 0.4 * (1 + k); bB = 0.9 + 0.4 * (1 - k) }
   else if (e === 'court') { aF = Math.sin(ph) * 0.95; aB = -aF; jF = Math.sin(ph) * 0.95; jB = -jF; bF = 0.5 * (1 + Math.sin(ph)) ; bB = 0.5 * (1 - Math.sin(ph)); lean = 0.18 * sp; dy = Math.abs(Math.cos(ph)) * -1.5 }
   else { const b = Math.sin(t / 22) * 1; aF = 0.18 + b * 0.02; aB = -0.18; dy = -b * 0.4 }
   const hiy = -21 + dy
