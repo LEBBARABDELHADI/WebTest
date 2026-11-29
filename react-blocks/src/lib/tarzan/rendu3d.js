@@ -13,7 +13,7 @@ import { modèleGorille, animerGorille, modèleÉléphant, animerÉléphant, mod
 
 // les textures peintes coûtent quelques dizaines de millisecondes : générées une fois par session
 let texturesRéalistes = null
-const réalistes = () => texturesRéalistes || (texturesRéalistes = créerTexturesRéalistes())
+export const réalistes = () => texturesRéalistes || (texturesRéalistes = créerTexturesRéalistes())
 
 export const AMB = [
   { fond: 0x235a4a, brouillard: 0x2f6c5c, soleil: 0xfff2c0, ciel: ['#1f5a4a', '#7ab8a0'], feuillage: 0x2a6438, loin: 0x17463a },

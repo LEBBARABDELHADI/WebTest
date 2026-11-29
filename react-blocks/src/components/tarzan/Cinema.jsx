@@ -22,6 +22,7 @@ export default function Cinema({ id, kicker = '', auto = false, onFin }) {
   const [plan, setPlan] = useState(0), [fini, setFini] = useState(false), [secours, setSecours] = useState(false), [titreVisible, setTitreVisible] = useState(true)
   const seq = SÉQUENCES[id], surFin = useRef(onFin)
   useEffect(() => { surFin.current = onFin })
+  useEffect(() => { son.activer() }, [])   // la séquence suit un geste de l'utilisateur : le son peut démarrer
 
   useEffect(() => {
     if (!seq) return
@@ -80,7 +81,7 @@ export default function Cinema({ id, kicker = '', auto = false, onFin }) {
     )
   }
   return (
-    <div ref={zone} role="dialog" aria-label={`Séquence : ${seq.titre}`} style={{ position: 'relative', width: '100%', maxWidth: 960, margin: '0 auto', aspectRatio: '16 / 9', borderRadius: 14, overflow: 'hidden', background: '#000', boxShadow: '0 8px 30px rgba(0,0,0,.35)', lineHeight: 1.4, ...SANS_SÉLECTION }}>
+    <div ref={zone} role="dialog" aria-label={`Séquence : ${seq.titre}`} style={{ position: 'relative', width: '100%', maxWidth: 960, margin: '0 auto', aspectRatio: '16 / 9', borderRadius: 14, overflow: 'hidden', background: '#000', boxShadow: '0 8px 30px rgba(0,0,0,.35)', lineHeight: 1.4, ...SANS_SÉLECTION }} onPointerDown={() => son.activer()}>
       <canvas ref={cv} onClick={suivant} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', cursor: 'pointer' }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '12%', background: 'linear-gradient(#000c, #0000)', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '38%', background: 'linear-gradient(#0000, #000b)', pointerEvents: 'none' }} />

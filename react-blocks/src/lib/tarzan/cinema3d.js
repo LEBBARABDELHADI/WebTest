@@ -1,15 +1,14 @@
 // Séquences animées de « Tarzan » (3D, three.js) : décor, acteurs, caméra et chronologie d'une séquence décrite dans sequences.js.
 // Les personnages sont ceux du jeu (aucun extrait du film). Le rendu est piloté de l'extérieur : dessiner(t) avec t en secondes.
 import * as THREE from 'three'
-import { AMB, modèleAnimal, animerAnimal, modèleGnou } from './rendu3d.js'
-import { créerTexturesRéalistes, décorPeint } from './textures3d.js'
+import { AMB, modèleAnimal, animerAnimal, modèleGnou, réalistes } from './rendu3d.js'
+import { décorPeint } from './textures3d.js'
 import { uvÉchelle } from './decor3d.js'
 import { créerHéros3D, animerHéros3D } from './heros3d.js'
 import { modèleGorille, animerGorille, modèleÉléphant, animerÉléphant, modèleCage, modèleCâble, modèleTente, modèleTorche, animerTorche } from './acteurs3d.js'
 import { SÉQUENCES } from './sequences.js'
 
-let TR = null
-const textures = () => TR || (TR = créerTexturesRéalistes())
+const textures = réalistes   // mêmes textures peintes que le jeu (générées une seule fois par session)
 const lerp = (a, b, k) => a + (b - a) * k
 const lisse = k => k * k * (3 - 2 * k)
 const valeur = (v, k) => Array.isArray(v) ? lerp(v[0], v[1], k) : v ?? 0

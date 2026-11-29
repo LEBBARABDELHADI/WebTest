@@ -209,8 +209,9 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'no
 
   const changerVolume = (type, v) => { son.régler_volume(type, v); setVol(x => ({ ...x, [type]: v })) }
   const btn = (p = false) => ({ minHeight: 44, minWidth: 140, padding: '0 16px', border: `2px solid ${COUL.bord}`, borderRadius: 12, background: p ? COUL.bord : COUL.fond, color: p ? '#3a2410' : COUL.bord, fontWeight: 800, fontSize: 15, cursor: 'pointer' })
-  const panneau = { position: 'absolute', inset: 0, lineHeight: 1.45, background: 'rgba(14,38,22,.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: COUL.texte, textAlign: 'center', padding: 10, zIndex: 20, overflowY: 'auto' }
-  const finale = fin?.statut === 'gagné' && !aSuivant
+  const panneau = { position: 'absolute', inset: 0, lineHeight: 1.45, background: 'rgba(14,38,22,.88)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, color: COUL.texte, textAlign: 'center', padding: 10, zIndex: 20, overflowY: 'auto' }
+  const centré = { margin: 'auto 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, maxWidth: '100%' }   // marges automatiques : centré s'il y a de la place, sinon le panneau défile depuis le haut
+  const finale = fin?.statut === 'gagné' && !aSuivant && !NIVEAUX[niveau].bonus   // la fin de l'histoire : après « Face à Clayton » (pas après le niveau bonus)
   const rec = fin && meilleur ? { score: fin.score > (meilleur.meilleur || 0), étoiles: fin.étoiles > (meilleur.étoiles || 0) } : {}
   const ligne = (ok, txt) => <div style={{ display: 'flex', gap: 8, justifyContent: 'center', opacity: ok ? 1 : 0.7 }}><span aria-hidden="true">{ok ? '★' : '☆'}</span><span>{txt}</span><span style={{ position: 'absolute', left: -9999 }}>{ok ? 'obtenue' : 'manquante'}</span></div>
   const lancerJeu = () => { son.activer(); démarrerRef.current(); if (pleinRef.current) entrerPlein() }
@@ -237,54 +238,60 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, apparence = 'no
           )}
           {!prêt && !fin && (
             <div style={{ ...panneau, background: 'linear-gradient(180deg, rgba(14,38,22,.55), rgba(14,38,22,.9))', cursor: 'pointer', zIndex: 25 }} role="dialog" aria-label="Début du niveau" onClick={lancerJeu}>
-              <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>{NIVEAUX[niveau].bonus ? 'NIVEAU BONUS' : `NIVEAU ${niveau + 1}`}{NIVEAUX[niveau].jeune ? ' · TARZAN ENFANT' : ''}</div>
-              <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(24px, 6vw, 40px)', fontWeight: 700, color: COUL.bord }}>{NIVEAUX[niveau].nom}</div>
-              <div style={{ fontSize: 14, opacity: 0.9 }}>{NIVEAUX[niveau].sous}</div>
-              {NIVEAUX[niveau].récit && <div style={{ fontSize: 13, fontStyle: 'italic', opacity: 0.85, maxWidth: 460, lineHeight: 1.5 }}>{NIVEAUX[niveau].récit}</div>}
-              <button type="button" autoFocus onClick={e => { e.stopPropagation(); lancerJeu() }} style={{ ...btn(true), marginTop: 10 }}>Jouer</button>
-              <div style={{ fontSize: 12, opacity: 0.75 }}>Touche l'écran ou une touche pour activer le son</div>
+              <div style={centré}>
+                <div style={{ fontSize: 13, letterSpacing: 4, opacity: 0.85 }}>{NIVEAUX[niveau].bonus ? 'NIVEAU BONUS' : `NIVEAU ${niveau + 1}`}{NIVEAUX[niveau].jeune ? ' · TARZAN ENFANT' : ''}</div>
+                <div style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 'clamp(24px, 6vw, 40px)', fontWeight: 700, color: COUL.bord }}>{NIVEAUX[niveau].nom}</div>
+                <div style={{ fontSize: 14, opacity: 0.9 }}>{NIVEAUX[niveau].sous}</div>
+                {NIVEAUX[niveau].récit && <div style={{ fontSize: 13, fontStyle: 'italic', opacity: 0.85, maxWidth: 460, lineHeight: 1.5 }}>{NIVEAUX[niveau].récit}</div>}
+                <button type="button" autoFocus onClick={e => { e.stopPropagation(); lancerJeu() }} style={{ ...btn(true), marginTop: 10 }}>Jouer</button>
+                <div style={{ fontSize: 12, opacity: 0.75 }}>Touche l'écran ou une touche pour activer le son</div>
+              </div>
             </div>
           )}
           {tactile && plein && portrait && !fin && (
-            <div style={{ ...panneau, zIndex: 40 }}><div style={{ fontSize: 40 }}>↻ 📱</div><div style={{ fontWeight: 800 }}>Tourne ton téléphone en paysage</div><div style={{ fontSize: 12, opacity: 0.8 }}>Le jeu est en pause</div></div>
+            <div style={{ ...panneau, zIndex: 40 }}><div style={centré}><div style={{ fontSize: 40 }}>↻ 📱</div><div style={{ fontWeight: 800 }}>Tourne ton téléphone en paysage</div><div style={{ fontSize: 12, opacity: 0.8 }}>Le jeu est en pause</div></div></div>
           )}
           {pause && !fin && (
             <div style={panneau} role="dialog" aria-label="Pause">
-              <div style={{ fontSize: 24, fontWeight: 800 }}>Pause</div>
-              <div style={{ display: 'grid', gap: 6, fontSize: 13, textAlign: 'left' }}>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Musique <input type="range" min="0" max="1" step="0.05" value={vol.musique} onChange={e => changerVolume('musique', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume de la musique" /></label>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Effets <input type="range" min="0" max="1" step="0.05" value={vol.effets} onChange={e => changerVolume('effets', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume des effets" /></label>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={vol.muet} onChange={e => { son.régler(e.target.checked); setVol(x => ({ ...x, muet: e.target.checked })) }} style={{ accentColor: COUL.bord, width: 18, height: 18 }} /> Couper tout le son (M)</label>
+              <div style={centré}>
+                <div style={{ fontSize: 24, fontWeight: 800 }}>Pause</div>
+                <div style={{ display: 'grid', gap: 6, fontSize: 13, textAlign: 'left' }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Musique <input type="range" min="0" max="1" step="0.05" value={vol.musique} onChange={e => changerVolume('musique', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume de la musique" /></label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Effets <input type="range" min="0" max="1" step="0.05" value={vol.effets} onChange={e => changerVolume('effets', +e.target.value)} style={{ accentColor: COUL.bord, width: 130 }} aria-label="Volume des effets" /></label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={vol.muet} onChange={e => { son.régler(e.target.checked); setVol(x => ({ ...x, muet: e.target.checked })) }} style={{ accentColor: COUL.bord, width: 18, height: 18 }} /> Couper tout le son (M)</label>
+                </div>
+                <button type="button" autoFocus onClick={() => définirPause(false)} style={btn(true)}>Reprendre</button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <button type="button" onClick={recommencer} style={btn()}>Recommencer</button>
+                  <button type="button" onClick={onMenu} style={btn()}>Menu</button>
+                </div>
+                <div style={{ fontSize: 12, opacity: 0.8, maxWidth: 360, lineHeight: 1.5 }}>{appareil === 'manette' ? 'Manette : stick bouger · A sauter · X lancer · bas plongeon · Start pause' : appareil === 'tactile' ? 'Croix, A sauter, B lancer, ↓ plongeon' : '← → ou Q/D · Espace sauter (maintiens pour sauter plus haut) · X lancer un fruit · ↓ plongeon / descendre d\'une branche · P pause · F grand écran · M son'}</div>
               </div>
-              <button type="button" autoFocus onClick={() => définirPause(false)} style={btn(true)}>Reprendre</button>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button type="button" onClick={recommencer} style={btn()}>Recommencer</button>
-                <button type="button" onClick={onMenu} style={btn()}>Menu</button>
-              </div>
-              <div style={{ fontSize: 12, opacity: 0.8, maxWidth: 360, lineHeight: 1.5 }}>{appareil === 'manette' ? 'Manette : stick bouger · A sauter · X lancer · bas plongeon · Start pause' : appareil === 'tactile' ? 'Croix, A sauter, B lancer, ↓ plongeon' : '← → ou Q/D · Espace sauter (maintiens pour sauter plus haut) · X lancer un fruit · ↓ plongeon / descendre d\'une branche · P pause · F grand écran · M son'}</div>
             </div>
           )}
           {fin && (
             <div style={panneau} role="dialog" aria-label="Résultats">
-              <div style={{ fontSize: 'clamp(18px, 4vw, 26px)', fontWeight: 800, color: COUL.bord }}>{fin.statut === 'gagné' ? (finale ? '★ La jungle est à toi ! ★' : 'Niveau terminé !') : 'Plus de vies'}</div>
-              {fin.statut === 'gagné' && <div style={{ fontSize: 32, letterSpacing: 6 }} aria-label={`${fin.étoiles} étoiles sur 3`}>{[1, 2, 3].map(i => <span key={i} style={{ color: i <= fin.étoiles ? COUL.bord : 'rgba(255,255,255,.25)' }}>★</span>)}</div>}
-              <div style={{ fontSize: 14 }}>Score {fin.score}{rec.score ? ' — nouveau record !' : ''} · Pièces {fin.bananes} · {Math.floor(fin.temps / 60)} s</div>
-              {fin.statut === 'gagné' ? (
-                <div style={{ fontSize: 14, lineHeight: 1.7 }}>
-                  {ligne(fin.critères.terminé, 'Terminer le niveau')}
-                  {ligne(fin.critères.lettres, `Trouver les lettres T-A-R-Z-A-N (${fin.nbLettres}/6)`)}
-                  {ligne(fin.critères.croquis, `Retrouver les 4 morceaux du croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})${fin.croquisTot === 4 ? ' : débloque le niveau bonus' : ''}`)}
-                  {ligne(fin.critères.secrets, 'Ouvrir tous les trous cachés (plongeon)')}
-                  {ligne(fin.critères.pièces, 'Ramasser 90 % des pièces')}
+              <div style={centré}>
+                <div style={{ fontSize: 'clamp(18px, 4vw, 26px)', fontWeight: 800, color: COUL.bord }}>{fin.statut === 'gagné' ? (finale ? '★ La jungle est à toi ! ★' : 'Niveau terminé !') : 'Plus de vies'}</div>
+                {fin.statut === 'gagné' && <div style={{ fontSize: 32, letterSpacing: 6 }} aria-label={`${fin.étoiles} étoiles sur 3`}>{[1, 2, 3].map(i => <span key={i} style={{ color: i <= fin.étoiles ? COUL.bord : 'rgba(255,255,255,.25)' }}>★</span>)}</div>}
+                <div style={{ fontSize: 14 }}>Score {fin.score}{rec.score ? ' — nouveau record !' : ''} · Pièces {fin.bananes} · {Math.floor(fin.temps / 60)} s</div>
+                {fin.statut === 'gagné' ? (
+                  <div style={{ fontSize: 14, lineHeight: 1.7 }}>
+                    {ligne(fin.critères.terminé, 'Terminer le niveau')}
+                    {ligne(fin.critères.lettres, `Trouver les lettres T-A-R-Z-A-N (${fin.nbLettres}/6)`)}
+                    {ligne(fin.critères.croquis, `Retrouver les 4 morceaux du croquis de Jane (${fin.nbCroquis}/${fin.croquisTot})${fin.croquisTot === 4 ? ' : débloque le niveau bonus' : ''}`)}
+                    {ligne(fin.critères.secrets, 'Ouvrir tous les trous cachés (plongeon)')}
+                    {ligne(fin.critères.pièces, 'Ramasser 90 % des pièces')}
+                  </div>
+                ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
+                  {fin.statut === 'gagné' && aSuivant && <button type="button" autoFocus onClick={onSuivant} style={btn(true)}>Niveau suivant</button>}
+                  {finale && onFinale && <button type="button" autoFocus onClick={onFinale} style={btn(true)}>Voir la fin</button>}
+                  <button type="button" autoFocus={(fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale)} onClick={recommencer} style={btn((fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale))}>Rejouer</button>
+                  <button type="button" onClick={onMenu} style={btn()}>Menu</button>
                 </div>
-              ) : <div style={{ fontSize: 14 }}>Tu y es presque : les totems te ramènent plus près à chaque essai.</div>}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4 }}>
-                {fin.statut === 'gagné' && aSuivant && <button type="button" autoFocus onClick={onSuivant} style={btn(true)}>Niveau suivant</button>}
-                {finale && onFinale && <button type="button" autoFocus onClick={onFinale} style={btn(true)}>Voir la fin</button>}
-                <button type="button" autoFocus={(fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale)} onClick={recommencer} style={btn((fin.statut !== 'gagné' || !aSuivant) && !(finale && onFinale))}>Rejouer</button>
-                <button type="button" onClick={onMenu} style={btn()}>Menu</button>
+                {finale && <div style={{ fontSize: 12, opacity: 0.8 }}>{COMPTE_NIVEAUX - 1} niveaux d'histoire terminés — rejoue-les pour réussir tous les critères (100 %).</div>}
               </div>
-              {finale && <div style={{ fontSize: 12, opacity: 0.8 }}>{COMPTE_NIVEAUX} niveaux terminés — rejoue-les pour décrocher toutes les étoiles.</div>}
             </div>
           )}
         </div>
