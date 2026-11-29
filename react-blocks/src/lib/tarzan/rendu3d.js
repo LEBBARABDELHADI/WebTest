@@ -395,8 +395,9 @@ export function créerRendu3D(canvas) {
       g.add(t); tot.push({ t, lueur })
     }
     if (s.horde) for (let k = 0; k < 14; k++) { const md = modèleGnou(); md.g.scale.setScalar(1 - k * 0.025); g.add(md.g); gnous.push(md) }
+    const trous = s.cachettes.map(k => { const m = new THREE.Mesh(new THREE.CircleGeometry(24, 10), new THREE.MeshBasicMaterial({ color: 0x1a120a, transparent: true, opacity: 0.55 })); m.rotation.x = -Math.PI / 2; m.scale.y = 0.55; m.position.set(k.x, -k.y + 1.5, 10); g.add(m); return m })
     const portes = []
-    dyn = { g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP }
+    dyn = { trous, g, obj, enn, cais, ress, tot, gnous, portes, pièces, nbP }
   }
 
   const mtxP = new THREE.Matrix4(), vP = new THREE.Vector3(), qP = new THREE.Quaternion(), eP = new THREE.Euler(), sP = new THREE.Vector3()
@@ -413,7 +414,7 @@ export function créerRendu3D(canvas) {
     if (s !== étatPrécédent) { construireDynamique(s); étatPrécédent = s }
     // caméra : légèrement au-dessus et en arrière du plan de jeu, comme la caméra latérale du jeu d'origine
     const cx = cam.x + 320, cy = -(cam.y + 180)
-    caméra.position.set(cx, cy + 70, 470); caméra.lookAt(cx, cy + 6, 0)
+    caméra.position.set(cx, cy + 52, 400); caméra.lookAt(cx, cy + 2, 0)
     const ciel = monde.getObjectByName('ciel'); if (ciel) ciel.position.x = cx
     soleil.position.set(cx - 300, cy + 600, 500); soleil.target.position.set(cx, cy, 0)
     // héros
@@ -464,6 +465,7 @@ export function créerRendu3D(canvas) {
     })
     for (; ip < dyn.nbP; ip++) { mtxP.makeScale(0, 0, 0); dyn.pièces.setMatrixAt(ip, mtxP) }
     dyn.pièces.instanceMatrix.needsUpdate = true
+    s.cachettes.forEach((k, i) => { const m = dyn.trous[i]; if (m) { m.material.opacity = k.ouverte ? 1 : 0.55; m.scale.setScalar(k.ouverte ? 1.15 : 1); m.scale.y = k.ouverte ? 0.7 : 0.55 } })
     s.caisses.forEach((c, i) => { if (dyn.cais[i]) dyn.cais[i].visible = c.vivant })
     s.ressorts.forEach((r, i) => { if (dyn.ress[i]) dyn.ress[i].scale.y = r.t > 0 ? 0.15 + 0.15 * (1 - r.t / 14) : 0.3 })
     s.points.forEach((p, i) => { const tt = dyn.tot[i]; if (tt) tt.lueur.material.opacity = p.actif ? 0.45 + 0.2 * Math.sin(t / 8) : 0 })

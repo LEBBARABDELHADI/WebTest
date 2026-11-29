@@ -468,7 +468,29 @@ function chiffre(c, t, x, y, taille, align = 'left') {
   c.font = `italic 900 ${taille}px Georgia, serif`; c.textAlign = align; c.textBaseline = 'middle'
   c.lineWidth = 4; c.strokeStyle = 'rgba(70,30,0,.9)'; c.lineJoin = 'round'; c.strokeText(t, x, y); c.fillStyle = '#ffc830'; c.fillText(t, x, y)
 }
+// Bannière façon PlayStation : la lettre ramassée grossit au centre, puis le mot TARZAN s'affiche (lettres trouvées allumées)
+function bannièreLettre(c, s, L) {
+  const a = L.âge
+  if (a < 50) {
+    const k = 2.4 - Math.min(1, a / 18) * 1.4, al = a < 36 ? 1 : 1 - (a - 36) / 14
+    c.save(); c.globalAlpha = al; c.translate(VUE_L / 2, 150); c.scale(k, k)
+    c.font = 'bold 64px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    const g = c.createLinearGradient(0, -30, 0, 30); g.addColorStop(0, '#ffd890'); g.addColorStop(0.5, '#e88a2a'); g.addColorStop(1, '#8a3a10')
+    c.lineWidth = 6; c.strokeStyle = '#3a1a06'; c.strokeText(LETTRES[L.i], 0, 0); c.fillStyle = g; c.fillText(LETTRES[L.i], 0, 0); c.restore()
+  }
+  if (a > 30 && a < 170) {
+    const al = Math.min(1, (a - 30) / 14) * Math.min(1, (170 - a) / 25)
+    c.save(); c.globalAlpha = al; c.font = 'bold 50px Georgia, serif'; c.textBaseline = 'middle'; c.textAlign = 'center'
+    const g = c.createLinearGradient(0, 110, 0, 160); g.addColorStop(0, '#ffd890'); g.addColorStop(0.5, '#e88a2a'); g.addColorStop(1, '#8a3a10')
+    for (let i = 0; i < NB_LETTRES; i++) {
+      const x = VUE_L / 2 + (i - 2.5) * 44, on = !!(s.lettres & (1 << i))
+      c.globalAlpha = al * (on ? 1 : 0.28); c.lineWidth = 5; c.strokeStyle = '#3a1a06'; c.strokeText(LETTRES[i], x, 135); c.fillStyle = on ? g : '#8a6a4a'; c.fillText(LETTRES[i], x, 135)
+    }
+    c.restore()
+  }
+}
 function hud(c, s, ui) {
+  if (ui.lettre) bannièreLettre(c, s, ui.lettre)
   // haut gauche : fruit + munitions
   pastilleFruit(c, 30, 28, s.puissance); chiffre(c, String(s.fruits), 52, 36, 20)
   if (s.couteau) couteau(c, 100, 32, 0)
@@ -533,6 +555,7 @@ export function dessiner(c, s, cam, ui, fx) {
   for (let k = 0; k < s.lianes.length; k++) if (vis(s.lianes[k].x - 40, 80)) liane(c, s.lianes[k], s, k, t)
   for (const k of s.cordes) if (vis(k.x0 - 30, k.x1 - k.x0 + 60)) corde(c, k, t)
   for (const g of s.grimpes) if (vis(g.x - 30, 60)) troncGrimpe(c, g)
+  for (const k of s.cachettes) if (vis(k.x - 40, 80)) { c.fillStyle = k.ouverte ? '#1a120a' : 'rgba(40,28,12,.55)'; ellipse(c, k.x, k.y + 4, 26, k.ouverte ? 7 : 4); if (!k.ouverte) { c.strokeStyle = 'rgba(20,12,4,.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(k.x - 18, k.y + 3); c.lineTo(k.x - 4, k.y + 6); c.lineTo(k.x + 8, k.y + 2); c.lineTo(k.x + 20, k.y + 5); c.stroke() } }
   for (const e of s.ennemis) {
     if (!vis(e.x - 40, e.w + 80)) continue
     if (!e.vivant) { c.globalAlpha = 1 - e.mortT / 40; c.save(); c.translate(0, -e.mortT * 0.8) }

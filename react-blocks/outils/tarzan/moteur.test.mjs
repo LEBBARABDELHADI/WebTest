@@ -140,6 +140,14 @@ test('caisse : un plongeon la casse et libère son contenu', () => {
   assert.ok(s.objets.some(o => o.t === 'f' || o.pris))
 })
 
+test('trou caché : un plongeon l\'ouvre et fait jaillir des bananes ; un saut simple ne l\'ouvre pas', () => {
+  const s = banc(); s.cachettes.length = 0; s.cachettes.push({ x: 300, y: 500, contenu: 'g', ouverte: false })
+  s.x = 289; s.y = 300; s.vy = 2; s.sol = false
+  run(s, 40, E()); assert.equal(s.cachettes[0].ouverte, false, 'atterrissage normal')
+  s.y = 300; s.vy = 2; s.sol = false; run(s, 3, E({ bas: true })); run(s, 40, E({ bas: true }))
+  assert.equal(s.cachettes[0].ouverte, true); assert.ok(s.objets.filter(o => o.t === 'g').length === 2)
+})
+
 test('caisse : un fruit lancé la casse', () => {
   const s = banc(); s.caisses.push({ x: 420, y: 468, w: 32, h: 32, contenu: 'b', vivant: true }); rebâtir(s)
   run(s, 2, E({ tir: true })); run(s, 40, E())

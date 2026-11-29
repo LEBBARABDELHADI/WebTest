@@ -37,6 +37,7 @@ export function nouvelÉtat(i, opt = {}) {
     solides: n.solides.map(([x, y, w, h]) => ({ x, y, w, h })),
     branches: n.branches.map(([x, y, w]) => ({ x, y, w })),
     pentes: n.pentes.map(([x0, y0, x1, y1, ch = 0]) => { const g = (y1 - y0) / (x1 - x0); const glisse = g >= 0.33, ext = glisse ? 0 : 16; return { x0, y0, x1, y1, g, glisse, x0c: x0 - ext, x1c: x1 + ext, chaîne: ch } }),
+    cachettes: (n.cachettes || []).map(([x, y, contenu]) => ({ x, y, contenu, ouverte: false })),
     nage: !!n.nage, lances: 0, projE: [], grimpe: -1, grimpeCd: 0, grimpes: (n.grimpes || []).map(([x, y0, y1]) => ({ x, y0, y1 })), corde: -1, cordeCd: 0, cordes: (n.cordes || []).map(([x0, x1, y]) => ({ x0, x1, y })),
     horde: n.poursuite ? { x: n.poursuite.x0, v: n.poursuite.v } : null,
     lianes: n.lianes.map(l => ({ ...l })),
@@ -379,6 +380,12 @@ function joueurLiane(s, e, dir, sautP) {
 function plongeonImpact(s) {
   s.ev.push('impact')
   const cx = s.x + P.w / 2, py = s.y + s.h
+  // trous cachés dans le sol ou les troncs : un plongeon les ouvre et fait jaillir leur contenu
+  for (const k of s.cachettes) if (!k.ouverte && Math.abs(k.x - cx) < 50 && Math.abs(k.y - py) < 30) {
+    k.ouverte = true; s.ev.push('cachette'); s.score += 50
+    const sorte = k.contenu[0] === 'c' ? 'c' : k.contenu, n = sorte === 'b' ? 5 : sorte === 'g' ? 2 : 1
+    for (let i = 0; i < n; i++) s.objets.push({ t: sorte, x: k.x + (i - (n - 1) / 2) * 20, y: k.y - 30 - (i % 2) * 14, i: sorte === 'c' ? Number(k.contenu[1]) : sorte === 'f' ? 2 : 0, pris: false })
+  }
   for (const c of s.caisses) if (c.vivant && Math.abs(c.x + c.w / 2 - cx) < 60 && Math.abs(c.y + c.h - py) < 40) casserCaisse(s, c)
   for (const en of s.ennemis) if (en.vivant && en.type !== 'oiseau' && Math.abs(en.x + en.w / 2 - cx) < 70 && Math.abs(en.y + en.h - py) < 30) toucherEnnemi(s, en, 2)
 }

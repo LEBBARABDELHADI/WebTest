@@ -102,6 +102,8 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
           case 'saut': J.fx.émettre(px, py, 2, { angle: -Math.PI / 2, dispersion: 1.6, vitesse: 1.2, c: '#f4fff4', vie: 20, r: 6, g: 0, étoile: true }); break
           case 'atterrit': J.fx.émettre(px, py - 2, 3, { dispersion: Math.PI, vitesse: 1.4, c: '#f4fff4', vie: 22, largeur: 22, r: 7, g: 0, étoile: true }); break
           case 'pièce': J.fx.émettre(px, py - 20, 4, { dispersion: 6.28, vitesse: 2, c: '#ffd92a', vie: 22, g: 0 }); break
+          case 'cachette': J.fx.émettre(px, py - 6, 6, { dispersion: Math.PI, vitesse: 1.6, c: '#e8ecdc', vie: 34, r: 9, g: -0.03 }); break
+          case 'coup': case 'couteau_coup': J.fx.émettre(px + s.face * 22, py - 24, 4, { dispersion: 6.28, vitesse: 1.2, c: '#eef2e4', vie: 30, r: 8, g: -0.02 }); break
           case 'lettre': case 'croquis': J.fx.émettre(px, py - 22, 14, { dispersion: 6.28, vitesse: 3, c: '#fff3a0', vie: 36, g: 0.02, r: 3 }); break
           case 'caisse': J.fx.émettre(px + s.face * 20, py - 14, 14, { dispersion: Math.PI, vitesse: 3.2, c: '#a8742f', vie: 34, g: 0.3, r: 3 }); break
           case 'impact': J.fx.émettre(px, py, 16, { dispersion: Math.PI, vitesse: 3.5, c: '#e8d8a8', vie: 28, largeur: 40 }); navigator.vibrate?.(20); break
@@ -124,7 +126,10 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       if (!J.musiqueOn && s.statut === 'jeu') { J.musiqueOn = true; son.musique(true, niveau) }
       const e = entrées.lire()
       if (e.appareil !== J.appareil) { J.appareil = e.appareil; setAppareil(e.appareil) }
-      pas(s, e); surÉvénements(s); J.fx.maj(); majCaméra(J.cam, s)
+      const avantL = s.lettres
+      pas(s, e); surÉvénements(s)
+      if (s.lettres !== avantL) { const nouv = s.lettres & ~avantL; J.lettreFx = { i: Math.log2(nouv & -nouv), t0: s.t } }
+      J.fx.maj(); majCaméra(J.cam, s)
       if ((s.statut === 'gagné' || s.statut === 'perdu') && !finRef.current) {
         const bilan = { statut: s.statut, score: s.score, lettres: s.lettres, croquis: s.croquis, nbLettres: nbBits(s.lettres), nbCroquis: nbBits(s.croquis), croquisTot: s.stats.croquisTot, bananes: s.bananes, pièces: s.pièces, diff, temps: s.t, étoiles: étoiles(s), critères: critères(s), morts: s.morts, ennemis: s.ennemisTués, niveau }
         finRef.current = bilan
@@ -147,8 +152,9 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
       const aide = niveau === 0 && prêtRef.current && s.statut === 'jeu' && s.t < 480 ? AIDES[J.appareil || 'clavier'] : null
       const avert = prêtRef.current && s.statut === 'jeu' && !son.estMuet() && !J.sonOk ? "SON INACTIF : TOUCHE L'ÉCRAN" : (prêtRef.current && s.t < 240 && son.estMuet() ? 'SON COUPÉ : TOUCHE M' : null)
       g.setTransform(J.cible, 0, 0, J.cible, 0, 0)
-      if (J.r3) { J.r3.dessiner(s, J.cam, J.fx, s.t); dessinerHUD(g, s, { aide, avert }) }
-      else dessiner(g, s, J.cam, { aide, avert }, J.fx)
+      const lettre = J.lettreFx && s.t - J.lettreFx.t0 < 170 ? { i: J.lettreFx.i, âge: s.t - J.lettreFx.t0 } : null
+      if (J.r3) { J.r3.dessiner(s, J.cam, J.fx, s.t); dessinerHUD(g, s, { aide, avert, lettre }) }
+      else dessiner(g, s, J.cam, { aide, avert, lettre }, J.fx)
     }
     J.id = requestAnimationFrame(boucle)
     return () => {
