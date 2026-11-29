@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SANS_SÉLECTION, créerRefAntiAppuiLong } from '../../lib/jeux/tactile'
 import { nouvelÉtat, pas, créerCaméra, majCaméra, recaler, critères, étoiles, nbBits, VUE_L, VUE_H, P } from '../../lib/tarzan/moteur'
 import { NIVEAUX, COMPTE_NIVEAUX } from '../../lib/tarzan/niveaux'
 import { dessiner, dessinerHUD } from '../../lib/tarzan/rendu'
@@ -179,6 +180,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
   }, [plein])
 
   const croix = useRef(null)
+  const [antiAppuiLong] = useState(créerRefAntiAppuiLong), [antiAppuiLongJeu] = useState(() => créerRefAntiAppuiLong(false))
   const surCroix = e => {
     const J = jeu.current; if (!J) return
     if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') { J.entrées.toucherTactile('gauche', false); J.entrées.toucherTactile('droite', false); return }
@@ -189,7 +191,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
     <button type="button" aria-label={nom} onContextMenu={e => e.preventDefault()}
       onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); jeu.current?.entrées.toucherTactile(k, true); navigator.vibrate?.(8) }}
       onPointerUp={() => jeu.current?.entrées.toucherTactile(k, false)} onPointerCancel={() => jeu.current?.entrées.toucherTactile(k, false)}
-      style={{ width: taille, height: taille, borderRadius: taille / 2, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.6)', color: COUL.bord, fontSize: taille / 3, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTapHighlightColor: 'transparent', ...extra }}>{lib}</button>
+      style={{ width: taille, height: taille, borderRadius: taille / 2, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.6)', color: COUL.bord, fontSize: taille / 3, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', ...SANS_SÉLECTION, ...extra }}>{lib}</button>
   )
 
   const changerVolume = (type, v) => { son.régler_volume(type, v); setVol(x => ({ ...x, [type]: v })) }
@@ -201,7 +203,7 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
   const lancerJeu = () => { son.activer(); démarrerRef.current(); if (pleinRef.current) entrerPlein() }
 
   return (
-    <div onPointerDown={() => son.activer()} style={plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' } : {}}>
+    <div ref={antiAppuiLongJeu} onPointerDown={() => son.activer()} style={{ ...SANS_SÉLECTION, touchAction: plein ? 'none' : 'manipulation', ...(plein ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' } : {}) }}>
       <div ref={zone} style={{ position: 'relative', width: plein ? '100vw' : '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', height: plein ? '100dvh' : 'auto' }}>
         <div style={{ position: 'relative', lineHeight: 0, borderRadius: plein ? 0 : 14, overflow: 'hidden', background: '#000', boxShadow: plein ? 'none' : '0 8px 30px rgba(0,0,0,.35)' }}>
           <canvas ref={cv3} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: mode3d ? 'block' : 'none' }} />
@@ -214,9 +216,9 @@ export default function Jungle({ niveau, diff = 1, pièces0 = 0, aSuivant, meill
           </div>
           {toast && <div role="status" style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', background: COUL.fond, color: COUL.texte, border: `2px solid ${COUL.bord}`, borderRadius: 10, padding: '4px 10px', fontSize: 13, lineHeight: 1.4, zIndex: 30, whiteSpace: 'nowrap' }}>{toast}</div>}
           {tactile && prêt && !fin && !pause && (
-            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', lineHeight: 1 }}>
+            <div ref={antiAppuiLong} style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', lineHeight: 1, ...SANS_SÉLECTION }}>
               <div ref={croix} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); surCroix(e) }} onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') surCroix(e) }} onPointerUp={surCroix} onPointerCancel={surCroix} onLostPointerCapture={surCroix} onContextMenu={e => e.preventDefault()}
-                style={{ pointerEvents: 'auto', width: 160, height: 72, borderRadius: 36, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.55)', color: COUL.bord, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', fontSize: 24, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }} aria-label="Croix directionnelle gauche et droite" role="group"><span>◀</span><span>▶</span></div>
+                style={{ pointerEvents: 'auto', width: 160, height: 72, borderRadius: 36, border: `3px solid ${COUL.bord}`, background: 'rgba(22,54,31,.55)', color: COUL.bord, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px', fontSize: 24, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }} aria-label="Croix directionnelle gauche et droite" role="group"><span style={{ pointerEvents: 'none' }}>◀</span><span style={{ pointerEvents: 'none' }}>▶</span></div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', pointerEvents: 'auto' }}>{bouton('bas', '↓', 'Plongeon', 50)}{bouton('tir', 'B', 'Lancer un fruit', 58)}{bouton('saut', 'A', 'Sauter', 76, { background: 'rgba(255,210,74,.35)' })}</div>
             </div>
           )}
