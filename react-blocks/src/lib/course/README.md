@@ -13,6 +13,7 @@ Les voitures (Aster GT, Vega RS, Orion S, Taurus V8), le circuit et les pilotes 
 | `course.js` | Une course : feux de départ, collisions (rectangles orientés), tours, classement, remise en piste, résultats |
 | `fiche.js` | Fiche technique mesurée avec la simulation (0-100, freinage, tenue de route) pour le garage |
 | `progression.js` | Sauvegarde locale (`react-blocs-course`) : réglages, meilleur tour par voiture, statistiques |
+| `camera.js` | Direction de la caméra de poursuite (mélange du cap et de la direction réelle, sans retournement au passage de ±π) |
 | `entrees.js` | Clavier, manette et écran tactile fusionnés en `{ volant, gaz, frein, freinMain, replacer }` |
 | `son.js` | Sons synthétisés avec WebAudio (moteur, pneus, vent, chocs, bips) |
 | `geo3d.js`, `carrosserie.js`, `roues3d.js`, `defs3d.js`, `voitures3d.js` | Construction des voitures : carrosserie lissée par sections, habitacle, passages de roues, roues, feux, rétroviseurs, ailerons |

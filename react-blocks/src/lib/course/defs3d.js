@@ -131,9 +131,9 @@ export const DÉFS3D = {
     pièces(ctx) {
       for (const c of [1, -1]) {
         lampeAvant(ctx, c, { cible: [1.76, 0.78, 0.6], largeur: 0.4, hauteur: 0.11 })
-        feuArrière(ctx, c, { cible: [-2.28, 1.0, 0.7], largeur: 0.2, hauteur: 0.3 })
+        feuArrière(ctx, c, { cible: [-2.29, 0.98, 0.58], largeur: 0.17, hauteur: 0.21 })
         rétroviseur(ctx, c, { x: 0.7, y: 1.0, z: 0.88 })
-        échappement(ctx, c, { x: -2.3, y: 0.3, z: 0.45, r: 0.04 })
+        échappement(ctx, c, { x: -2.26, y: 0.4, z: 0.45, r: 0.04 })
         poignée(ctx, c, { x: 0.05, y: 0.84 }); poignée(ctx, c, { x: -0.95, y: 0.84 })
         porte(ctx, c, { x0: 0.55, x1: -0.3, y0: 0.3, y1: 0.955, incl: 0.04 }); porte(ctx, c, { x0: -0.3, x1: -1.2, y0: 0.3, y1: 0.955, incl: 0 })
         bouche(ctx, c, { cible: [1.84, 0.3, 0.55], largeur: 0.28, hauteur: 0.11, forme: 'bouche' })
@@ -169,7 +169,6 @@ export const DÉFS3D = {
         échappement(ctx, c, { x: -2.07, y: 0.44, z: 0.2, r: 0.05 })
         porte(ctx, c, { x0: 0.95, x1: -0.1, y0: 0.26, y1: 0.73, incl: 0.1 })
         bouche(ctx, c, { cible: [-0.55, 0.62, 0.95], largeur: 0.62, hauteur: 0.17, forme: 'fente' })
-        bouche(ctx, c, { cible: [2.3, 0.26, 0.55], largeur: 0.5, hauteur: 0.11, forme: 'bouche' })
         poignée(ctx, c, { x: 0.2, y: 0.62 })
       }
       bouche(ctx, 1, { cible: [2.4, 0.24, 0], largeur: 0.5, hauteur: 0.1, forme: 'rect' })

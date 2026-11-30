@@ -1,11 +1,12 @@
 // Jeu de course 3D : relie la simulation (course.js) au rendu (scène, circuit, voitures), gère les caméras, la fumée des pneus, le son et l'état affiché.
 // Aucune dépendance à React : le composant fournit un canvas, des réglages et des commandes, et lit `état()` pour afficher son interface.
 import { THREE } from './geo3d.js'
-import { créerPiste, ligneDeCourse, normaliserAngle } from './piste.js'
+import { créerPiste, ligneDeCourse } from './piste.js'
 import { VOITURES, voiturePar, PAS_PHYSIQUE } from './voiture.js'
 import { créerCourse, avancerCourse, résultats } from './course.js'
 import { créerPilote, NIVEAUX_IA } from './ia.js'
 import { créerScène } from './scene3d.js'
+import { suivreCap } from './camera.js'
 import { construireCircuit } from './circuit3d.js'
 import { créerVoiture3D, animerVoiture3D, COULEURS } from './voitures3d.js'
 
@@ -102,7 +103,7 @@ export function créerJeu(canvas, opts = {}) {
     const wx = c.u * Math.cos(c.cap) - c.v * Math.sin(c.cap), wz = -c.u * Math.sin(c.cap) - c.v * Math.cos(c.cap)
     const capVitesse = vit > 6 ? Math.atan2(-wz, wx) : c.cap
     const visée = c.u >= -1 ? capVitesse : c.cap
-    état.capVue += normaliserAngle(visée * 0.4 + c.cap * 0.6 - état.capVue) * Math.min(1, dt * 5.5)
+    état.capVue = suivreCap(état.capVue, c.cap, visée, dt * 5.5)
     if (course.fini) { état.orbite += dt * 0.35; const a = état.orbite + 0.6, d = 8.5; cam.position.set(c.x + Math.cos(a) * d, c.y + 2.8, c.z + Math.sin(a) * d); cam.lookAt(c.x, c.y + 0.8, c.z); cam.fov = 55; cam.updateProjectionMatrix(); return }
     const mode = état.caméra
     if (mode >= 2) {                                                                   // vues embarquées : fixées à la voiture

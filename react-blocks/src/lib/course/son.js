@@ -4,7 +4,7 @@ const lire = (k, d) => { try { const v = localStorage.getItem(k); return v === n
 const écrire = (k, v) => { try { localStorage.setItem(k, String(v)) } catch { /* stockage indisponible */ } }
 
 export function créerSon() {
-  let ctx = null, maître = null, moteur = null, bruit = null, tampon = null
+  let ctx = null, maître = null, moteur = null, bruit = null, tampon = null, pausé = false
   let muet = lire(CLÉ_MUET, '0') === '1', volume = Number(lire(CLÉ_VOL, 0.7))
   const état = { actif: false }
 
@@ -44,7 +44,7 @@ export function créerSon() {
         moteur = { o1, o2, o3, filtre, mix, souffle }
         bruit = { pneus: boucleBruit('bandpass', 1900, 3), vent: boucleBruit('highpass', 700, 0.4), hors: boucleBruit('lowpass', 420, 0.7) }
       }
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      if (ctx.state === 'suspended' && !pausé) ctx.resume().catch(() => {})     // un contexte mis en pause par le jeu n'est relancé que par reprendre()
       état.actif = ctx.state === 'running'
       return état.actif
     } catch { return false }
@@ -81,8 +81,8 @@ export function créerSon() {
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t()); o.frequency.exponentialRampToValueAtTime(40, t() + 0.25); const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.4 * force, t()); g2.gain.exponentialRampToValueAtTime(0.0001, t() + 0.3); o.connect(g2); g2.connect(maître); o.start(); o.stop(t() + 0.35)
     },
     passage() { if (!ctx || ctx.state !== 'running') return; const s = ctx.createBufferSource(); s.buffer = tampon; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 1.2; const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t()); g.gain.exponentialRampToValueAtTime(0.09, t() + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t() + 0.1); s.connect(f); f.connect(g); g.connect(maître); s.start(t(), Math.random()); s.stop(t() + 0.12) },
-    suspendre() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}) },
-    reprendre() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}) },
+    suspendre() { pausé = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}) },
+    reprendre() { pausé = false; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}) },
     détruire() { try { if (ctx) ctx.close() } catch { /* déjà fermé */ } ctx = null; moteur = null },
   }
 }

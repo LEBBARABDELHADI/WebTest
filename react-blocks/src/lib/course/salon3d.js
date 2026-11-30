@@ -8,9 +8,9 @@ const RP = 2.9      // rayon du plateau (m)
 
 export function créerSalon(canvas, { qualité = 'moyenne', accent = 0xffcf3a, rotationAuto = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: qualité !== 'basse', alpha: true, powerPreference: 'high-performance' })
-  renderer.setClearColor(0x000000, 0); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95
+  renderer.setClearColor(0x000000, 0); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.7
   const scène = new THREE.Scene()
-  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.035); scène.environment = env.texture; scène.environmentIntensity = 0.9; pm.dispose()
+  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.035); scène.environment = env.texture; scène.environmentIntensity = 0.8; pm.dispose()
 
   // plateau tournant, filet lumineux et sol de studio qui s'estompe
   const plateau = new THREE.Mesh(new THREE.CylinderGeometry(RP, RP + 0.08, 0.1, 72), new THREE.MeshStandardMaterial({ color: 0x0c0f15, roughness: 0.24, metalness: 0.9 })); plateau.position.y = -0.05
@@ -18,10 +18,10 @@ export function créerSalon(canvas, { qualité = 'moyenne', accent = 0xffcf3a, r
   const solTex = texture(256, 256, (g, l, h) => { const r = g.createRadialGradient(l / 2, h / 2, 4, l / 2, h / 2, l / 2); r.addColorStop(0, 'rgba(70,84,112,.55)'); r.addColorStop(0.45, 'rgba(40,50,72,.3)'); r.addColorStop(1, 'rgba(20,26,40,0)'); g.fillStyle = r; g.fillRect(0, 0, l, h) })
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({ map: solTex, transparent: true, depthWrite: false })); sol.rotation.x = -Math.PI / 2; sol.position.y = -0.11
   scène.add(sol, plateau, filet)
-  const clé = new THREE.DirectionalLight(0xffffff, 2.1); clé.position.set(5, 6, 4)
-  const contre = new THREE.DirectionalLight(0x9db8ff, 1.5); contre.position.set(-6, 3, -5)
-  const chaud = new THREE.DirectionalLight(0xffd9a8, 1.0); chaud.position.set(6, 2.5, -4)
-  scène.add(clé, contre, chaud, new THREE.HemisphereLight(0xdde8ff, 0x1a1f2a, 0.3))
+  const clé = new THREE.DirectionalLight(0xffffff, 1.7); clé.position.set(5, 6, 4)
+  const contre = new THREE.DirectionalLight(0x9db8ff, 1.3); contre.position.set(-6, 3, -5)
+  const chaud = new THREE.DirectionalLight(0xffd9a8, 0.8); chaud.position.set(6, 2.5, -4)
+  scène.add(clé, contre, chaud, new THREE.HemisphereLight(0xdde8ff, 0x1a1f2a, 0.2))
 
   const pivot = new THREE.Group(); scène.add(pivot)
   const caméra = new THREE.PerspectiveCamera(28, 16 / 10, 0.1, 120)

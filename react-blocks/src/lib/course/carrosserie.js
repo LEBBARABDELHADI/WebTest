@@ -100,7 +100,8 @@ export function créerCarrosserie(def, détail = 'haut') {
   const éteindre = (Pg, i, j) => {
     const cx = (Pg[i][j][0] + Pg[i + 1][j + 1][0]) / 2, cy = (Pg[i][j][1] + Pg[i + 1][j + 1][1]) / 2, cz = (Pg[i][j][2] + Pg[i + 1][j + 1][2]) / 2
     if (Math.abs(cz) < 0.45) return false
-    for (const r of def.roues) { const dx = cx - r.x, dy = cy - r.y; if (dx * dx + dy * dy < r.arche * r.arche && Math.sign(cz) === Math.sign(r.z)) return true }
+    // le passage de roue n'entame pas le dessus du capot : seulement les cellules situées vers l'extérieur de la roue
+    for (const r of def.roues) { const dx = cx - r.x, dy = cy - r.y; if (dx * dx + dy * dy < r.arche * r.arche && Math.sign(cz) === Math.sign(r.z) && Math.abs(cz) > Math.abs(r.z) - 0.3) return true }
     return false
   }
   const m = maillerGrille(P, centre, { éteindre })

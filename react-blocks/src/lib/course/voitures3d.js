@@ -91,7 +91,7 @@ export function créerVoiture3D(spec, { couleur = 0xb3121a, détail = 'haut', pl
   racine.add(caisse)
   const corps = créerCarrosserie(d.carrosserie, détail)
   const hab = créerHabitacle(d.carrosserie, détail)
-  const peinture = new THREE.MeshPhysicalMaterial({ color: couleur, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.045, vertexColors: true, envMapIntensity: 0.95 })
+  const peinture = new THREE.MeshPhysicalMaterial({ color: couleur, metalness: 0.3, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.03, vertexColors: true, envMapIntensity: 1 })
   const peintureHab = peinture.clone(); peintureHab.vertexColors = false
   // formes lissées et extrusions : moins de segments pour les voitures de l'ordinateur
   const formeLisse = (pts, n = bas ? 14 : 48) => { const c = new THREE.SplineCurve([...pts, pts[0]].map(p => new THREE.Vector2(p[0], p[1]))); return new THREE.Shape(c.getPoints(n)) }

@@ -107,7 +107,7 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
         jeu = créerJeu(cv.current, { ...réglages, graine: réglages.graine ?? Math.floor(Math.random() * 1e9) + 1, son })
       } catch (e) { setErreur(e && e.message ? e.message : 'Impossible de créer la scène 3D'); setChargement(false); return }
       jeuRef.current = jeu; surRedim(); setChargement(false)
-      if (import.meta.env.DEV) { window.__course = jeu; window.__entrees = entrées }
+      if (import.meta.env.DEV) { window.__course = jeu; window.__entrees = entrées; window.__son = son }
       let dernier = performance.now()
       const boucle = now => {
         if (quitteRef.current || !vivant) return
@@ -137,7 +137,7 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
       entrées.détacher(); son.silence(); if (propre) son.détruire()
       if (jeu) jeu.détruire()
       jeuRef.current = null
-      if (import.meta.env.DEV && window.__course === jeu) { delete window.__course; delete window.__entrees }
+      if (import.meta.env.DEV && window.__course === jeu) { delete window.__course; delete window.__entrees; delete window.__son }
       pauseRef.current = false; finRef.current = false
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
