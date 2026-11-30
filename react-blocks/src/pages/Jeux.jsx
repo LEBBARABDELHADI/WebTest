@@ -6,7 +6,7 @@ import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { NIVEAUX as NIVEAUX_PLOMBIER } from '../lib/jeux/niveaux'
 import { NIVEAUX_NORMAUX, migrer, étoilesTotal, pourcentageTotal } from '../lib/tarzan/progression'
 
-// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy), Tarzan (aventure 2,5D dans la jungle) et Mots secrets (jeu d'indices à deux ou en équipes).
+// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy), Tarzan (aventure 2,5D dans la jungle), Mots secrets (jeu d'indices à deux ou en équipes) et Course (course de voitures en 3D).
 const GB = { fond: '#0f380f', moyen: '#306230', clair: '#8bac0f', pâle: '#9bbc0f' }
 
 function lireJSON(clé) {
@@ -26,6 +26,10 @@ function bilanTarzan() {
   const p = migrer(lireJSON('react-blocs-tarzan'))
   return { étoiles: étoilesTotal(p.niveaux), total: NIVEAUX_NORMAUX * 3, pourcent: pourcentageTotal(p.niveaux), parties: p.parties || 0 }
 }
+function bilanCourse() {
+  const p = lireJSON('react-blocs-course'), s = p?.stats || {}
+  return { courses: Number(s.courses) || 0, victoires: Number(s.victoires) || 0 }
+}
 
 export default function Jeux() {
   const { espace } = useParams()
@@ -35,7 +39,7 @@ export default function Jeux() {
   const [params] = useSearchParams()
   // ancien lien direct vers le Super Plombier (/jeux/perso?jeu=plateforme&niveau=2) : on le garde valable
   if (params.get('jeu') === 'plateforme') return <Navigate to={`/jeux/${espace}/plombier?${params.toString()}`} replace />
-  const plombier = bilanPlombier(), tarzan = bilanTarzan(), mots = bilanMots()
+  const plombier = bilanPlombier(), tarzan = bilanTarzan(), mots = bilanMots(), course = bilanCourse()
   const choix = [
     {
       id: 'plombier', to: `/jeux/${espace}/plombier`, emoji: '🍄', nom: 'Super Plombier', accroche: 'Plateforme rétro façon Game Boy',
@@ -58,6 +62,13 @@ export default function Jeux() {
       style: { background: 'linear-gradient(135deg, #1c2541, #3a506b)', color: '#fff', border: '3px solid rgba(255,255,255,.22)' },
       pastille: { background: '#f0a839', color: '#2b1c05' },
     },
+    {
+      id: 'course', to: `/jeux/${espace}/course`, emoji: '🏎️', nom: 'Course', accroche: 'Course 3D sur un vrai circuit',
+      détail: 'Quatre voitures à la conduite réaliste, un circuit avec relief et virages relevés, des adversaires qui se battent pour chaque place. Freine avant le virage et vise la corde.',
+      stats: course.courses ? `🏆 ${course.victoires} victoire${course.victoires > 1 ? 's' : ''} · ${course.courses} course${course.courses > 1 ? 's' : ''}` : '4 voitures, 1 circuit',
+      style: { background: 'linear-gradient(135deg, #14161d, #3b1a17 60%, #7a2418)', color: '#fff', border: '3px solid rgba(255,255,255,.2)' },
+      pastille: { background: '#ffcf3a', color: '#241a00' },
+    },
   ]
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 70px' }}>
@@ -74,7 +85,7 @@ export default function Jeux() {
         </div>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 6px', lineHeight: 1.1 }}>🎮 Jeux</h1>
         <p style={{ margin: '0 0 18px', color: T.textMuted, fontSize: 15 }}>Choisis ton jeu.</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16 }}>
           {choix.map(c => (
             <Link key={c.id} to={c.to} className="choix-jeu" data-jeu={c.id} aria-label={`Ouvrir ${c.nom}`}
               style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18, minHeight: 220, borderRadius: 20, textDecoration: 'none', boxShadow: '0 6px 20px rgba(0,0,0,.18)', boxSizing: 'border-box', ...c.style }}>
