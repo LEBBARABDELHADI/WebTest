@@ -15,6 +15,7 @@
     "test:jenkins": "node --test outils/jenkins/contenu.test.mjs",
     "test:jeux": "node --test outils/jeux/moteur.test.mjs",
     "test:tarzan": "node --test outils/tarzan/moteur.test.mjs outils/tarzan/progression.test.mjs",
+    "test:course": "node --test outils/course/piste.test.mjs outils/course/voiture.test.mjs outils/course/course.test.mjs",
     "test:motssecrets": "node --test outils/motssecrets/moteur.test.mjs outils/motssecrets/reseau.test.mjs",
     "verifier:relais": "node outils/motssecrets/verifier-relais.mjs"
   },
