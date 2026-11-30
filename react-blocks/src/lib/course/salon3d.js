@@ -83,6 +83,8 @@ export function créerSalon(canvas, { qualité = 'moyenne', accent = 0xffcf3a, r
 
   function boucle(now) {
     état.id = requestAnimationFrame(boucle)
+    // 30 images par seconde suffisent pour un plateau tournant (et ménagent la batterie du téléphone)
+    if (now - état.dernier < 30) return
     const dt = Math.min(0.05, (now - état.dernier) / 1000); état.dernier = now
     if (!état.visible || document.hidden || !état.largeur) return
     if (état.reprise > 0) état.reprise -= dt

@@ -225,12 +225,14 @@ export default function CoursePage() {
       </div>
 
       {/* barre de lancement toujours visible */}
+      <style>{'.barre-detail { display: none } @media (min-width: 600px) { .barre-detail { display: inline } }'}</style>
       <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20, padding: '10px 16px max(12px, env(safe-area-inset-bottom))', background: `${T.bg}f2`, borderTop: `1px solid ${T.border}`, backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }}>
-        <div style={{ maxWidth: 880, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 13, color: T.textMuted, lineHeight: 1.4, flex: '1 1 200px' }}>
-            <strong style={{ color: T.text }}>{spec.nom}</strong> · {couleur.nom}<br />{r.tours} tour{r.tours > 1 ? 's' : ''} · {r.adversaires === 0 ? 'contre-la-montre' : `${r.adversaires} adversaire${r.adversaires > 1 ? 's' : ''}, ${r.difficulté}`}{meilleur ? ` · record ${formaterTemps(meilleur.temps)}` : ''}
+        <div style={{ maxWidth: 880, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
+          <div style={{ fontSize: 13, color: T.textMuted, lineHeight: 1.4, flex: '1 1 0', minWidth: 0 }}>
+            <strong style={{ color: T.text }}>{spec.nom}</strong><span className="barre-detail"> · {couleur.nom}</span><br />
+            {r.tours} tour{r.tours > 1 ? 's' : ''} · {r.adversaires === 0 ? 'contre-la-montre' : `${r.adversaires} adversaire${r.adversaires > 1 ? 's' : ''}`}<span className="barre-detail">, {r.difficulté}{meilleur ? ` · record ${formaterTemps(meilleur.temps)}` : ''}</span>
           </div>
-          <button type="button" data-action="lancer" onClick={lancer} style={{ minHeight: 50, padding: '0 28px', borderRadius: 14, border: 'none', background: ROUGE, color: '#fff', fontFamily: grotesk, fontWeight: 800, fontSize: 17, cursor: 'pointer', boxShadow: '0 4px 14px rgba(224,48,30,.45)' }}>Lancer la course ▶</button>
+          <button type="button" data-action="lancer" onClick={lancer} style={{ flex: '0 0 auto', minHeight: 50, padding: '0 22px', borderRadius: 14, border: 'none', background: ROUGE, color: '#fff', fontFamily: grotesk, fontWeight: 800, fontSize: 16, cursor: 'pointer', boxShadow: '0 4px 14px rgba(224,48,30,.45)', whiteSpace: 'nowrap' }}>Lancer la course ▶</button>
         </div>
       </div>
     </div>
