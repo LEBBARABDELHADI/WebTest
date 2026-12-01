@@ -9,6 +9,7 @@ import { créerPartie, avancerPartie, résultats } from './partie.js'
 import { construireDécor } from './decor.js'
 import { créerKart3D, animerKart3D } from './kart3d.js'
 import { créerMusique } from './musique.js'
+import { portraitsDe } from './persos3d.js'
 
 export const NOMS_OBJETS = { fusée: 'Fusée', bombe: 'Bombe', tnt: 'Caisse TNT', fiole: 'Fiole', bouclier: 'Bouclier', turbo: 'Turbo', horloge: 'Horloge', masque: 'Masque' }
 const COULEUR_ÉTINCELLES = [0xffffff, 0x66ccff, 0xffa030, 0xff4ad0]
@@ -60,7 +61,8 @@ export function créerJeuKart(canvas, opts = {}) {
   const décor = construireDécor(circuit, { qualité }); sc.scène.add(décor.groupe)
   const karts3D = P.karts.map(k => { const o = créerKart3D(persoPar(k.perso.id)); sc.scène.add(o.groupe); return { o, k } })
   const fumée = créerParticules(sc.scène, 420, false), feu = créerParticules(sc.scène, 520, true)
-  const musique = son && avecMusique ? créerMusique(son, { thème: caverne ? 'grotte' : 'jour' }) : null
+  const musique = son && avecMusique ? créerMusique(son, { thème: boss ? 'boss' : circuitId }) : null
+  const portraits = portraitsDe([...new Set(P.karts.map(k => k.perso.id))].map(persoPar))
   const etat = { capVue: joueur.cap, posCam: new THREE.Vector3(), init: false, acc: 0, t: 0, messages: [], pause: false, ratio: sc.qualité.ratio, moyenne: 16.7, images: 0, orbite: 0, secousse: 0, fov: 72, dernierTour: false }
   const message = (texte, ton = 'info', durée = 1.6) => { etat.messages = etat.messages.filter(m => m.texte !== texte); etat.messages.push({ texte, ton, jusqu: etat.t + durée }) }
   const projMesh = new Map(), sphère = new THREE.SphereGeometry(1, 16, 12), boules = []
@@ -100,7 +102,7 @@ export function créerJeuKart(canvas, opts = {}) {
       else if (e.type === 'horloge') { message(e.id === 'joueur' ? 'TOUT LE MONDE RALENTIT !' : 'HORLOGE : TU RALENTIS !', e.id === 'joueur' ? 'bien' : 'mal', 1.8); son?.bip(false) }
       else if (e.type === 'bouclier' && moi) message('BOUCLIER BRISÉ', 'info', 1)
       else if (e.type === 'tour' && moi) { if (e.tour === tours) { message('DERNIER TOUR !', 'dernier', 2.6); etat.dernierTour = true; musique?.accélérer(1.12) } else message(`TOUR ${e.tour}`, 'bien', 1.4) }
-      else if (e.type === 'arrivée' && moi) { message(joueur.position === 1 ? 'VICTOIRE !' : `${joueur.position}${joueur.position === 1 ? 'er' : 'e'} !`, 'dernier', 6); musique?.arrêter() }
+      else if (e.type === 'arrivée' && moi) { message(joueur.position === 1 ? 'VICTOIRE !' : `${joueur.position}${joueur.position === 1 ? 'er' : 'e'} !`, 'dernier', 6); if (musique) musique.jingle(joueur.position <= 3 ? 'victoire' : 'défaite') }
       else if (e.type === 'replacé' && moi) message('REMIS EN PISTE', 'info', 1.4)
       else if (e.type === 'choc') son?.choc(e.force)
       else if (e.type === 'mur' && moi) son?.choc(0.25)
@@ -165,7 +167,7 @@ export function créerJeuKart(canvas, opts = {}) {
   }
   let dernierFeu = -1
   const jeu = {
-    P, circuit, joueur, scène: sc, décor, état: etat, musique,
+    P, circuit, joueur, scène: sc, décor, état: etat, musique, portraits,
     image(dtMs, entrée) {
       const dt = Math.min(0.1, dtMs / 1000)
       if (!etat.pause) { etat.acc += dt; let n = 0, ent = entrée; while (etat.acc >= PAS && n < 6) { avancerPartie(P, ent, PAS); ent = { ...ent, objet: false, turbo: false }; etat.acc -= PAS; etat.t += PAS; n++ } if (n === 6) etat.acc = 0 }
@@ -187,7 +189,7 @@ export function créerJeuKart(canvas, opts = {}) {
         temps: P.phase === 'grille' ? 0 : P.tCourse, chrono: P.phase === 'grille' ? 0 : Math.max(0, P.tCourse - (k.débutTour ?? 0)), meilleur: Number.isFinite(k.meilleur) ? k.meilleur : null,
         jauge: k.dérive ? k.jauge : 0, glissade: k.dérive !== 0, turbosGlissade: k.turbosGlissade, réserve: k.réserve, puissance: k.puissance, tnt: k.tnt, secousses: k.secousses, masque: k.masque > 0, bouclier: k.bouclier > 0, ralenti: k.ralenti > 0, enLair: k.enLair,
         fini: P.fini, arrivé: k.arrivé, dernierTour: etat.dernierTour,
-        classement: cl.map(q => ({ id: q.id, nom: q.nom, position: q.position, humain: q.humain, boss: q.boss, couleur: q.perso.kart, emoji: persoPar(q.perso.id).emoji })),
+        classement: cl.map(q => ({ id: q.id, nom: q.nom, position: q.position, humain: q.humain, boss: q.boss, couleur: q.perso.kart, emoji: persoPar(q.perso.id).emoji, perso: q.perso.id })),
         messages: etat.messages.map(m => ({ texte: m.texte, ton: m.ton })),
         position2D: P.karts.map(q => ({ id: q.id, humain: q.humain, x: q.x, z: q.z, couleur: q.perso.kart, emoji: persoPar(q.perso.id).emoji })),
       }

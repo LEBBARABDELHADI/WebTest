@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import Kart from '../components/kart/Kart'
+import Vitrine from '../components/kart/Vitrine'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { PERSOS, BOSS } from '../lib/kart/kart'
 import { CIRCUITS } from '../lib/kart/pistes'
 import { lire, écrire, appliquerBilan, donnerTrophée, circuitOuvert, bossOuvert } from '../lib/kart/progression'
 import { créerSon } from '../lib/course/son'
+import { portraitsDe } from '../lib/kart/persos3d'
 
 // Page « Kart » : choix du pilote, mode Aventure (un trophée par circuit, puis le boss), coupe en 4 courses, course rapide,
 // contre-la-montre, réglages, palmarès et explications des commandes.
@@ -26,6 +28,8 @@ export default function KartPage() {
   const [profil, setProfil] = useState(lire), [r, setR] = useState(() => réglagesDe(lire()))
   const [course, setCourse] = useState(null), [sonCourse, setSonCourse] = useState(null), sonRef = useRef(null), totauxRef = useRef({})
   const jouer = params.get('jeu') === 'kart'
+  const [portraits, setPortraits] = useState({})
+  useEffect(() => { const id = setTimeout(() => setPortraits(portraitsDe([...PERSOS, BOSS])), 200); return () => clearTimeout(id) }, [])
   const autoGaz = r.autoGaz === null ? tactileAppareil() : r.autoGaz
   const changer = useCallback(ch => setR(av => { const nv = { ...av, ...ch }; setProfil(p => { const q = { ...p, réglages: nv }; écrire(q); return q }); return nv }), [])
 
@@ -79,8 +83,9 @@ export default function KartPage() {
 
         <h2 style={{ ...titre, marginTop: 4 }}>Ton pilote</h2>
         <div style={carte}>
+          <Vitrine persoId={r.perso} />
           <div role="radiogroup" aria-label="Personnage" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginBottom: 12 }}>
-            {PERSOS.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === r.perso} data-perso={p.id} onClick={() => changer({ perso: p.id })} style={{ ...choix(p.id === r.perso), minHeight: 78, display: 'grid', gap: 2, padding: '6px 8px', textAlign: 'center' }}><span style={{ fontSize: 32 }}>{p.emoji}</span><span>{p.nom}</span></button>)}
+            {PERSOS.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === r.perso} data-perso={p.id} onClick={() => changer({ perso: p.id })} style={{ ...choix(p.id === r.perso), minHeight: 78, display: 'grid', gap: 2, padding: '6px 8px', textAlign: 'center' }}>{portraits[p.id] ? <img src={portraits[p.id]} alt="" style={{ width: 46, height: 46, margin: '0 auto' }} /> : <span style={{ fontSize: 32 }}>{p.emoji}</span>}<span>{p.nom}</span></button>)}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}><span style={{ width: 22, height: 22, borderRadius: 11, background: `#${perso.kart.toString(16).padStart(6, '0')}`, border: `2px solid ${T.border}` }} /><strong data-perso-nom>{perso.nom}</strong><span style={{ color: T.textMuted, fontSize: 13 }}>{perso.espèce}</span></div>
           <div style={{ color: T.textMuted, fontSize: 13, marginBottom: 8 }}>{perso.desc}</div>
@@ -107,7 +112,7 @@ export default function KartPage() {
             })}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 14, border: `2px solid ${bossOuvert(profil, IDS) ? '#ff3a3a' : T.border}`, flexWrap: 'wrap', opacity: bossOuvert(profil, IDS) ? 1 : 0.55 }}>
-            <span style={{ fontSize: 36 }}>{BOSS.emoji}</span>
+            {portraits[BOSS.id] ? <img src={portraits[BOSS.id]} alt="" style={{ width: 54, height: 54 }} /> : <span style={{ fontSize: 36 }}>{BOSS.emoji}</span>}
             <div style={{ flex: '1 1 200px' }}><strong>Défier {BOSS.nom}</strong><div style={{ fontSize: 12.5, color: T.textMuted }}>{bossOuvert(profil, IDS) ? 'Course en duel sur la Grotte de Lave. Il sème des caisses et des fioles derrière lui.' : 'Gagne les 4 trophées pour l\'affronter.'}</div></div>
             <button type="button" data-action="boss" disabled={!bossOuvert(profil, IDS)} onClick={() => lancer('boss', 'lave')} style={{ ...gros(true), background: '#c81a1a', borderColor: '#c81a1a', cursor: bossOuvert(profil, IDS) ? 'pointer' : 'not-allowed' }}>{av.boss ? 'Revanche ▶' : 'Défier ▶'}</button>
           </div>

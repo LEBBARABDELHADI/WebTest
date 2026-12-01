@@ -12,7 +12,7 @@ const borner = (x, a, b) => (x < a ? a : x > b ? b : x)
 
 // Six personnages originaux : les statistiques changent la façon de conduire
 export const PERSOS = [
-  { id: 'zephyr', nom: 'Zéphyr', espèce: 'lézard', emoji: '🦎', corps: 0x45c46a, kart: 0x2f7de1, vitesse: 1, accél: 1, adhérence: 1, poids: 1, desc: 'Équilibré : un bon choix pour débuter.' },
+  { id: 'zephyr', nom: 'Zéphyr', espèce: 'panda roux', emoji: '🦊', corps: 0xd4562a, kart: 0x2f7de1, vitesse: 1, accél: 1, adhérence: 1, poids: 1, desc: 'Le héros toujours souriant, lunettes de course sur le front : équilibré, idéal pour débuter.' },
   { id: 'bulle', nom: 'Bulle', espèce: 'pingouin', emoji: '🐧', corps: 0x2b3a55, kart: 0xf2f2f2, vitesse: 0.97, accél: 1.18, adhérence: 1.15, poids: 0.85, desc: 'Léger et nerveux : accélère fort et tourne court.' },
   { id: 'rouille', nom: 'Rouille', espèce: 'robot', emoji: '🤖', corps: 0xb86a3a, kart: 0xd23a2a, vitesse: 1.05, accél: 0.88, adhérence: 0.9, poids: 1.2, desc: 'Costaud : la plus grande vitesse de pointe.' },
   { id: 'nova', nom: 'Nova', espèce: 'chouette', emoji: '🦉', corps: 0x8a5ad0, kart: 0xffc83a, vitesse: 1.0, accél: 1.05, adhérence: 1.05, poids: 0.95, desc: 'Précise : excellente dans les enchaînements.' },

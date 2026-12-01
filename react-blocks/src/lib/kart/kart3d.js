@@ -1,8 +1,9 @@
 // Karts et pilotes en 3D, dessinés par code dans le style des jeux de kart des années 1990 : châssis bas, grosses roues arrière,
-// moteur et pots d'échappement apparents, pilote à grosse tête (six animaux originaux et le boss). Repère : x vers l'avant, y vers le haut.
+// moteur et pots d'échappement apparents ; le pilote articulé vient de persos3d.js (six personnages originaux et le boss). Repère : x vers l'avant, y vers le haut.
 // Les pièces fixes sont fusionnées en quelques maillages colorés par sommets (peu d'appels de dessin, même avec 8 karts).
 import { THREE, texture, mergeGeometries } from '../course/geo3d.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { créerPilote3D, expressionKart } from './persos3d.js'
 
 let communs = null
 function matériaux() {
@@ -37,41 +38,6 @@ function créerLot() {
   }
 }
 
-// Tête du pilote selon l'espèce (le visage regarde vers +x)
-function tête(lot, p) {
-  const c = p.corps, blanc = 0xffffff, noir = 0x111114
-  const yeux = (x, y, z, r = 0.2, iris = noir) => { for (const s of [-1, 1]) { lot.ajouter(new THREE.SphereGeometry(r, 14, 10), blanc, x, y, s * z); lot.ajouter(new THREE.SphereGeometry(r * 0.5, 10, 8), iris, x + r * 0.62, y + 0.02, s * z) } }
-  switch (p.espèce) {
-    case 'lézard':
-      lot.ajouter(new THREE.SphereGeometry(0.58, 18, 14), c, 0, 0, 0, { s: [1.25, 0.95, 1] }); lot.ajouter(new THREE.SphereGeometry(0.34, 14, 10), c, 0.55, -0.18, 0, { s: [1.2, 0.75, 1.1] })
-      for (let i = 0; i < 5; i++) lot.ajouter(new THREE.ConeGeometry(0.11, 0.38, 5), 0xffc83a, 0.25 - i * 0.2, 0.55 - i * 0.04, 0, { rz: 0.35 })
-      yeux(0.38, 0.22, 0.26, 0.2); lot.ajouter(new THREE.BoxGeometry(0.4, 0.05, 0.5), 0x8a1a1a, 0.78, -0.3, 0); break
-    case 'pingouin':
-      lot.ajouter(new THREE.SphereGeometry(0.6, 18, 14), c, 0, 0, 0); lot.ajouter(new THREE.SphereGeometry(0.47, 16, 12), blanc, 0.22, -0.06, 0, { s: [0.75, 0.95, 1.1] })
-      lot.ajouter(new THREE.ConeGeometry(0.16, 0.45, 8), 0xff9a2a, 0.75, -0.08, 0, { rz: -Math.PI / 2 }); yeux(0.45, 0.16, 0.22, 0.15); break
-    case 'robot':
-      lot.ajouter(new RoundedBoxGeometry(1.0, 0.9, 1.0, 3, 0.12), c, 0, 0, 0); lot.ajouter(new THREE.BoxGeometry(0.12, 0.3, 0.8), 0x2a2a30, 0.5, 0.1, 0)
-      for (const s of [-1, 1]) lot.ajouter(new THREE.SphereGeometry(0.14, 10, 8), 0x7affea, 0.52, 0.12, s * 0.22)
-      lot.ajouter(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), 0xaaaaaa, 0, 0.7, 0); lot.ajouter(new THREE.SphereGeometry(0.1, 8, 6), 0xff3a3a, 0, 0.98, 0)
-      for (const s of [-1, 1]) lot.ajouter(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), 0x8a8a90, 0, 0, s * 0.55, { rx: Math.PI / 2 }); break
-    case 'chouette':
-      lot.ajouter(new THREE.SphereGeometry(0.62, 18, 14), c, 0, 0, 0); for (const s of [-1, 1]) lot.ajouter(new THREE.ConeGeometry(0.16, 0.42, 5), c, -0.05, 0.62, s * 0.32, { rx: s * -0.3 })
-      for (const s of [-1, 1]) lot.ajouter(new THREE.SphereGeometry(0.27, 14, 10), 0xf8e6a0, 0.38, 0.12, s * 0.24)
-      yeux(0.5, 0.12, 0.24, 0.18, 0x1a1004); lot.ajouter(new THREE.ConeGeometry(0.1, 0.25, 6), 0xffb02a, 0.64, -0.12, 0, { rz: -Math.PI / 2 - 0.4 }); break
-    case 'ours':
-      lot.ajouter(new THREE.SphereGeometry(0.6, 18, 14), c, 0, 0, 0); for (const s of [-1, 1]) lot.ajouter(new THREE.SphereGeometry(0.2, 10, 8), c, -0.05, 0.5, s * 0.4)
-      lot.ajouter(new THREE.SphereGeometry(0.28, 14, 10), 0xe0c090, 0.48, -0.15, 0, { s: [1, 0.8, 1.1] }); lot.ajouter(new THREE.SphereGeometry(0.1, 8, 6), noir, 0.75, -0.08, 0); yeux(0.45, 0.18, 0.22, 0.13); break
-    case 'grenouille':
-      lot.ajouter(new THREE.SphereGeometry(0.6, 18, 14), c, 0, -0.05, 0, { s: [1.05, 0.85, 1.2] }); for (const s of [-1, 1]) lot.ajouter(new THREE.SphereGeometry(0.24, 12, 10), c, 0.18, 0.42, s * 0.3)
-      yeux(0.32, 0.45, 0.3, 0.17); lot.ajouter(new THREE.TorusGeometry(0.32, 0.04, 6, 16, Math.PI), 0x6a1030, 0.5, -0.15, 0, { ry: Math.PI / 2, rx: Math.PI }); break
-    case 'vautour':
-      lot.ajouter(new THREE.SphereGeometry(0.55, 18, 14), 0xd8a0a0, 0, 0.05, 0, { s: [1.1, 1, 0.95] }); lot.ajouter(new THREE.TorusGeometry(0.5, 0.2, 8, 16), 0x2a1a3a, -0.05, -0.45, 0, { rx: Math.PI / 2 })
-      lot.ajouter(new THREE.ConeGeometry(0.18, 0.6, 8), 0xffd040, 0.72, -0.05, 0, { rz: -Math.PI / 2 - 0.5 }); yeux(0.4, 0.2, 0.22, 0.15, 0xc01010)
-      for (const s of [-1, 1]) lot.ajouter(new THREE.BoxGeometry(0.34, 0.07, 0.2), 0x2a1a1a, 0.48, 0.38, s * 0.22, { rx: s * 0.35 }); break
-    default: lot.ajouter(new THREE.SphereGeometry(0.6, 16, 12), c, 0, 0, 0); yeux(0.45, 0.15, 0.22)
-  }
-}
-
 // Masque protecteur (objet « masque ») : visage de bois sculpté, plumes, yeux lumineux — modèle original
 function masque() {
   const lot = créerLot()
@@ -103,15 +69,14 @@ export function créerKart3D(perso) {
   ch.ajouter(new RoundedBoxGeometry(0.2, 0.2, 1.8, 2, 0.08), sombre, -1.62, 0.42, 0)                                     // pare-chocs arrière
   ch.ajouter(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), 0xffffff, -1.73, 0.62, 0, { rz: Math.PI / 2 })               // plaque ronde
   ch.ajouter(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 16), k, -1.74, 0.62, 0, { rz: Math.PI / 2 })
-  ch.ajouter(new THREE.TorusGeometry(0.26, 0.045, 6, 18), sombre, 0.42, 1.15, 0, { ry: Math.PI / 2, rz: 0.45 })           // volant
-  // pilote : buste, bras, mains
-  ch.ajouter(new THREE.SphereGeometry(0.42, 14, 12), k, -0.3, 1.12, 0, { s: [0.9, 1.05, 1.05] })
-  for (const s of [-1, 1]) { ch.ajouter(new THREE.CylinderGeometry(0.1, 0.1, 0.65, 8), perso.corps, 0.05, 1.12, s * 0.34, { rz: Math.PI / 2 + 0.25, rx: s * 0.35 }); ch.ajouter(new THREE.SphereGeometry(0.12, 8, 6), perso.corps, 0.38, 1.12, s * 0.22) }
+  ch.ajouter(new THREE.CylinderGeometry(0.05, 0.06, 0.45, 8), sombre, 0.7, 0.85, 0, { rz: 0.85 })                         // colonne de direction
   const corps = new THREE.Mesh(ch.géométrie(), M.peint); corps.castShadow = true; caisse.add(corps)
-  // ----- tête (tourne avec le volant) -----
-  const tl = créerLot(); tête(tl, perso)
-  const têteG = new THREE.Group(); têteG.position.set(-0.22, 1.85, 0); caisse.add(têteG)
-  const têteM = new THREE.Mesh(tl.géométrie(), M.mat); têteM.castShadow = true; têteG.add(têteM)
+  // ----- volant (tourne avec la direction) -----
+  const vl = créerLot(); vl.ajouter(new THREE.TorusGeometry(0.26, 0.045, 8, 20), sombre, 0, 0, 0); vl.ajouter(new THREE.BoxGeometry(0.46, 0.05, 0.04), 0x3a3a40, 0, 0, 0); vl.ajouter(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), k, 0, 0, 0, { rx: Math.PI / 2 })
+  const volantG = new THREE.Group(); volantG.position.set(0.52, 1.0, 0); volantG.rotation.z = 0.75; caisse.add(volantG)
+  const volant = new THREE.Mesh(vl.géométrie(), M.mat); volant.rotation.y = Math.PI / 2; volantG.add(volant)
+  // ----- pilote articulé (buste, tête expressive, bras sur le volant) -----
+  const pilote = créerPilote3D(perso); pilote.groupe.position.set(-0.32, 0.72, 0); caisse.add(pilote.groupe)
   // ----- roues (pneu + jante dans une géométrie) -----
   const roues = []
   for (const [x, z, av] of [[1.12, 0.86, true], [1.12, -0.86, true], [-1.02, 0.92, false], [-1.02, -0.92, false]]) {
@@ -134,9 +99,9 @@ export function créerKart3D(perso) {
   })
   const bulle = new THREE.Mesh(new THREE.SphereGeometry(2.3, 22, 16), M.bulle.clone()); bulle.position.y = 1.1; bulle.visible = false; racine.add(bulle)
   const mq = masque(); mq.position.set(2.2, 1.6, 0); mq.visible = false; racine.add(mq)
-  const caisseTnt = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), M.tnt); caisseTnt.position.set(-0.2, 2.85, 0); caisseTnt.visible = false; caisse.add(caisseTnt)
+  const caisseTnt = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), M.tnt); caisseTnt.position.set(-0.26, 3.25, 0); caisseTnt.visible = false; caisse.add(caisseTnt)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), M.ombre); ombre.rotation.x = -Math.PI / 2; ombre.position.y = 0.04; ombre.scale.set(1.25, 0.85, 1); racine.add(ombre)
-  return { groupe: racine, caisse, roues, tête: têteG, flammes, bulle, masque: mq, caisseTnt, ombre }
+  return { groupe: racine, caisse, roues, pilote, volant, flammes, bulle, masque: mq, caisseTnt, ombre }
 }
 
 // place le kart : position, cap, pente, glissade, saut, tête-à-queue, roues, effets
@@ -152,11 +117,11 @@ export function animerKart3D(o, k, t, { pente = 0 } = {}) {
   o.ombre.scale.set(1.25 / (1 + k.h * 0.15), 0.85 / (1 + k.h * 0.15), 1); o.ombre.material.opacity = 0.38
   const rot = (k.dist || 0) * 2.1
   for (const r of o.roues) { r.tourne.rotation.z = -rot; if (r.avant) r.piv.rotation.y = (k.volant || 0) * 0.42 }
-  o.tête.rotation.y = (k.volant || 0) * 0.32 + dér * 0.25
-  o.tête.rotation.z = Math.sin(t * 9) * 0.02
+  o.pilote.animer({ t, volant: k.volant || 0, dérive: dér, expression: expressionKart(k) })
+  o.volant.rotation.x = -(k.volant || 0) * 1.3
   const turbo = k.réserve > 0 || k.masque > 0
   for (const f of o.flammes) { f.visible = turbo; if (turbo) { const s = (k.puissance > 1.3 ? 1.35 : 1) * (0.85 + Math.random() * 0.35); f.scale.set(1, s, 1) } }
   o.bulle.visible = k.bouclier > 0; if (o.bulle.visible) { o.bulle.rotation.y = t; o.bulle.material.color.setHex(k.fruits >= 10 ? 0xff6a5a : 0x5ad8ff) }
   o.masque.visible = k.masque > 0; if (o.masque.visible) { o.masque.position.y = 1.6 + Math.sin(t * 5) * 0.15; o.masque.rotation.y = Math.sin(t * 3) * 0.2 }
-  o.caisseTnt.visible = k.tnt > 0; if (o.caisseTnt.visible) { o.caisseTnt.position.y = 2.85 + Math.abs(Math.sin(t * 8)) * 0.15; o.caisseTnt.rotation.y = Math.sin(t * 6) * 0.2 }
+  o.caisseTnt.visible = k.tnt > 0; if (o.caisseTnt.visible) { o.caisseTnt.position.y = 3.25 + Math.abs(Math.sin(t * 8)) * 0.15; o.caisseTnt.rotation.y = Math.sin(t * 6) * 0.2 }
 }

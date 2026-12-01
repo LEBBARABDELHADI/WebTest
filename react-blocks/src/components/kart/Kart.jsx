@@ -73,7 +73,7 @@ export default function Kart({ réglages, son: sonExterne = null, coupe = null, 
   const [chargement, setChargement] = useState(true), [erreur, setErreur] = useState(null), [hud, setHud] = useState(null), [pause, setPause] = useState(false), [bilan, setBilan] = useState(null)
   const [son] = useState(() => sonExterne || créerSon()), [tactile] = useState(() => !!window.matchMedia?.('(pointer: coarse)').matches)
   const [dim, setDim] = useState(() => ({ l: window.innerWidth, h: window.innerHeight })), [autoGaz, setAutoGaz] = useState(!!réglages.autoGaz), [antiAppuiLong] = useState(() => créerRefAntiAppuiLong(true)), [passe, setPasse] = useState(0)
-  const [vol, setVol] = useState(() => ({ muet: son.estMuet(), volume: son.volume(), musique: musiqueActivée() }))
+  const [vol, setVol] = useState(() => ({ muet: son.estMuet(), volume: son.volume(), musique: musiqueActivée() })), [portraits, setPortraits] = useState({})
   useEffect(() => { surFin.current = onFin; autoGazRef.current = autoGaz })
 
   const placerPouce = (dx, origine) => { const b = bagueRef.current, p = pouceRef.current; if (!b || !p) return; if (origine) { b.style.left = `${origine.x}px`; b.style.top = `${origine.y}px`; b.style.opacity = '1' } else if (dx === 0) { b.style.opacity = '.5'; b.style.left = '30%'; b.style.top = '64%' } p.style.transform = `translate(calc(-50% + ${dx}px), -50%)` }
@@ -104,7 +104,7 @@ export default function Kart({ réglages, son: sonExterne = null, coupe = null, 
     délai = setTimeout(() => {
       if (!vivant || !cv.current) return
       try { jeu = créerJeuKart(cv.current, { ...réglages, graine: réglages.graine ?? Math.floor(Math.random() * 1e9) + 1, son }) } catch (e) { setErreur(e && e.message ? e.message : 'Impossible de créer la scène 3D'); setChargement(false); return }
-      jeuRef.current = jeu; surRedim(); setChargement(false)
+      jeuRef.current = jeu; surRedim(); setChargement(false); setPortraits(jeu.portraits || {})
       if (import.meta.env.DEV) { window.__kart = jeu; window.__entrees = entrées; window.__son = son }
       let dernier = performance.now()
       const boucle = now => {
@@ -168,7 +168,7 @@ export default function Kart({ réglages, son: sonExterne = null, coupe = null, 
               {s.classement.slice(0, court ? 4 : 6).map(q => (
                 <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <span style={{ width: 16, fontSize: 14, fontWeight: 900, textAlign: 'right', ...contour('#000', 1) }}>{q.position}</span>
-                  <span style={{ width: 30 * u, height: 30 * u, borderRadius: 8, background: hex(q.couleur), border: `3px solid ${q.humain ? OR : q.boss ? '#ff3a3a' : '#fff'}`, display: 'grid', placeItems: 'center', fontSize: 17 * u, fontStyle: 'normal', boxShadow: '0 2px 4px rgba(0,0,0,.5)', transform: 'rotate(-4deg)' }}>{q.emoji}</span>
+                  <span style={{ width: 30 * u, height: 30 * u, borderRadius: 8, background: hex(q.couleur), border: `3px solid ${q.humain ? OR : q.boss ? '#ff3a3a' : '#fff'}`, display: 'grid', placeItems: 'center', fontSize: 17 * u, fontStyle: 'normal', boxShadow: '0 2px 4px rgba(0,0,0,.5)', transform: 'rotate(-4deg)', overflow: 'hidden' }}>{portraits[q.perso] ? <img src={portraits[q.perso]} alt={q.nom} style={{ width: '125%', height: '125%', objectFit: 'cover' }} /> : q.emoji}</span>
                 </div>
               ))}
             </div>
