@@ -47,6 +47,37 @@ function créerFumée(scène, capacité = 220) {
   }
 }
 
+// Traces de pneus : bandes noires posées sur la route derrière les roues arrière qui dérapent, qui patinent ou qui se bloquent (anneau de 900 morceaux)
+function créerTraces(scène, capacité = 900) {
+  const pos = new Float32Array(capacité * 12), idx = new Uint16Array(capacité * 6)
+  for (let i = 0; i < capacité; i++) { const v = i * 4; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], i * 6) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setDrawRange(0, 0)
+  const m = new THREE.MeshBasicMaterial({ color: 0x050506, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; scène.add(mesh)
+  let k = 0, plein = false; const dernier = new Map()
+  return {
+    // p : point de la roue au sol {x,y,z} ; actif : la roue laisse une trace
+    ajouter(id, p, actif, demi = 0.12) {
+      const d = dernier.get(id)
+      if (!actif) { dernier.delete(id); return }
+      if (d) {
+        const dx = p.x - d.x, dz = p.z - d.z, l = Math.hypot(dx, dz)
+        if (l < 0.35) return
+        if (l < 4) {
+          const nx = -dz / l * demi, nz = dx / l * demi, o = k * 12
+          pos.set([d.x - d.nx, d.y, d.z - d.nz, d.x + d.nx, d.y, d.z + d.nz, p.x - nx, p.y, p.z - nz, p.x + nx, p.y, p.z + nz], o)
+          k = (k + 1) % capacité; if (k === 0) plein = true
+          g.setDrawRange(0, (plein ? capacité : k) * 6); g.attributes.position.needsUpdate = true
+          dernier.set(id, { x: p.x, y: p.y, z: p.z, nx, nz }); return
+        }
+      }
+      const l = d ? Math.hypot(p.x - d.x, p.z - d.z) || 1 : 1
+      dernier.set(id, { x: p.x, y: p.y, z: p.z, nx: d ? -(p.z - d.z) / l * demi : 0, nz: d ? (p.x - d.x) / l * demi : 0 })
+    },
+    détruire() { scène.remove(mesh); g.dispose(); m.dispose() },
+  }
+}
+
 export function créerJeu(canvas, opts = {}) {
   const { voitureId = 'aster', couleur = COULEURS[0].hex, adversaires = 5, tours = 3, difficulté = 'normal', qualité = 'moyenne', aides = { abs: true, antipatinage: true, stabilité: true }, graine = 1, auto = false, son = null, rangJoueur = null, caméra: caméraInit = 0 } = opts
   const piste = créerPiste(), ligne = ligneDeCourse(piste)
@@ -62,7 +93,7 @@ export function créerJeu(canvas, opts = {}) {
   const sc = créerScène(canvas, { qualité }), circuit = construireCircuit(piste, { qualité, graine: 7 })
   sc.scène.add(circuit.groupe)
   const voitures3D = course.pilotes.map(q => { const v = créerVoiture3D(q.spec, { couleur: q.couleur, détail: q.humain ? 'haut' : 'bas', plaqueTexte: q.humain ? 'TOI-024' : 'IA-' + (10 + q.rang0) }); sc.scène.add(v.groupe); return { v, q, pitch: 0, roll: 0 } })
-  const fumée = créerFumée(sc.scène)
+  const fumée = créerFumée(sc.scène), traces = créerTraces(sc.scène)
 
   const état = {
     caméra: borner(caméraInit, 0, CAMÉRAS.length - 1), messages: [], capVue: joueur.voiture.cap, posCam: new THREE.Vector3(), initCam: false, orbite: 0, rapportPrécédent: 1,
@@ -78,6 +109,19 @@ export function créerJeu(canvas, opts = {}) {
       const tp = Math.atan(ctx.penteAvant), tr = Math.atan(ctx.penteGauche), k = Math.min(1, 12 * dt)
       o.pitch += (tp - o.pitch) * k; o.roll += (tr - o.roll) * k
       animerVoiture3D(o.v, { x: c.x, y: c.y, z: c.z, cap: c.cap, pentePitch: o.pitch, penteRoll: o.roll, tangage: c.tangage, roulis: c.roulis, braquage: c.braquage, rotAV: c.rotAV, rotAR: c.rotAR, frein: c.frein })
+    }
+  }
+  function laisserTraces() {
+    for (const o of voitures3D) {
+      const c = o.q.voiture, s = c.spec, ctx = o.q.ctx
+      if (Math.abs(c.u) < 5 || c.surface === 'herbe' || c.surface === 'gravier') { traces.ajouter(o.q.id + 'g', null, false); traces.ajouter(o.q.id + 'd', null, false); continue }
+      if (o.q !== joueur && Math.hypot(c.x - joueur.voiture.x, c.z - joueur.voiture.z) > 120) continue
+      const actif = c.dérapage > 0.45 || c.patinage || c.blocage, b = s.empattement * s.répAvant, co = Math.cos(c.cap), si = Math.sin(c.cap)
+      for (const lat of [-1, 1]) {
+        const x = c.x - co * b + (-si) * lat * s.voie / 2, z = c.z + si * b + (-co) * lat * s.voie / 2
+        const y = c.y - ctx.penteAvant * b + ctx.penteGauche * lat * s.voie / 2 + 0.045
+        traces.ajouter(o.q.id + (lat < 0 ? 'g' : 'd'), { x, y, z }, actif)
+      }
     }
   }
   function émettreFumée(dt) {
@@ -120,6 +164,7 @@ export function créerJeu(canvas, opts = {}) {
     if (état.impactCaméra > 0) { cam.position.x += (Math.random() - 0.5) * état.impactCaméra * 0.25; cam.position.y += (Math.random() - 0.5) * état.impactCaméra * 0.18; état.impactCaméra = Math.max(0, état.impactCaméra - dt * 2.5) }
     const tremble = (c.surface === 'herbe' || c.surface === 'gravier') ? Math.min(1, vit / 30) * 0.05 : 0
     if (tremble) { cam.position.y += (Math.random() - 0.5) * tremble; cam.position.x += (Math.random() - 0.5) * tremble }
+    if (vit > 25) { const v = Math.min(1, (vit - 25) / 60) * 0.035; cam.position.x += (Math.random() - 0.5) * v; cam.position.y += (Math.random() - 0.5) * v }
     cible.set(c.x + dx * (loin ? 8 : 5.5 + vit * 0.04), c.y + (loin ? 1.2 : 1.0), c.z + dz * (loin ? 8 : 5.5 + vit * 0.04)); cam.lookAt(cible)
     cam.fov = (loin ? 56 : 62) + Math.min(16, vit * 0.14); cam.updateProjectionMatrix()
     void haut
@@ -156,7 +201,7 @@ export function créerJeu(canvas, opts = {}) {
         if (n === 10) état.acc = 0
       }
       traiterÉvénements(); circuit.allumerFeux(course.phase === 'grille' ? course.feux : 0)
-      synchroniser(dt); émettreFumée(dt); fumée.maj(dt); placerCaméra(dt); sonMoteur()
+      synchroniser(dt); laisserTraces(); émettreFumée(dt); fumée.maj(dt); placerCaméra(dt); sonMoteur()
       const c = joueur.voiture; sc.suivreOmbres(c.x, c.y, c.z)
       état.messages = état.messages.filter(m => m.jusqu > état.temps)
       // résolution dynamique : on baisse la définition du rendu si l'appareil peine, on la remonte s'il est à l'aise
@@ -195,7 +240,7 @@ export function créerJeu(canvas, opts = {}) {
       }
     },
     résultats: () => résultats(course),
-    détruire() { fumée.détruire(); circuit.détruire(); for (const o of voitures3D) o.v.détruire(); sc.détruire() },
+    détruire() { traces.détruire(); fumée.détruire(); circuit.détruire(); for (const o of voitures3D) o.v.détruire(); sc.détruire() },
   }
   jeu.taille(canvas.clientWidth || 800, canvas.clientHeight || 450)
   synchroniser(0.016); placerCaméra(0.016)

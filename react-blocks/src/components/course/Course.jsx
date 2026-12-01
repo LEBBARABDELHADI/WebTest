@@ -41,7 +41,7 @@ function Pédale({ k, lib, couleur, taille: [w, h], extra = {}, tenir }) {
   const lâcher = e => { tenir(k, 0); e.currentTarget.style.transform = '' }
   return (
     <button type="button" aria-label={lib} data-commande={k} onContextMenu={e => e.preventDefault()}
-      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); tenir(k, 1); e.currentTarget.style.transform = 'scale(.94)' }}
+      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); tenir(k, 1); try { navigator.vibrate?.(8) } catch { /* ignoré */ } e.currentTarget.style.transform = 'scale(.94)' }}
       onPointerUp={lâcher} onPointerCancel={lâcher} onLostPointerCapture={lâcher}
       style={{ width: w, height: h, borderRadius: 18, border: `2px solid ${couleur}`, background: `${couleur}40`, color: TXT, fontWeight: 900, fontSize: 15, fontFamily: police, letterSpacing: '.06em', touchAction: 'none', cursor: 'pointer', transition: 'transform .06s', ...SANS_SÉLECTION, ...extra }}>{lib}</button>
   )
@@ -49,8 +49,8 @@ function Pédale({ k, lib, couleur, taille: [w, h], extra = {}, tenir }) {
 const BoutonHud = ({ ico, action, aria, côté }) => <button type="button" aria-label={aria} title={aria} onClick={action} style={{ ...puce(), width: côté, height: côté, fontSize: 15, fontWeight: 800, cursor: 'pointer', pointerEvents: 'auto', fontFamily: police, padding: 0 }}>{ico}</button>
 
 export default function Course({ réglages, son: sonExterne = null, onFin, onMenu }) {
-  const zone = useRef(null), cv = useRef(null), carte = useRef(null), jeuRef = useRef(null), entréesRef = useRef(null), sonRef = useRef(null), volantRef = useRef(null), pouceRef = useRef(null)
-  const rChrono = useRef(null), rVitesse = useRef(null), rRapport = useRef(null), rDiodes = useRef(null), rÉcartAvant = useRef(null), rÉcartArrière = useRef(null)
+  const zone = useRef(null), cv = useRef(null), carte = useRef(null), jeuRef = useRef(null), entréesRef = useRef(null), sonRef = useRef(null), volantRef = useRef(null), bagueRef = useRef(null), origineRef = useRef(null), pouceRef = useRef(null)
+  const rChrono = useRef(null), rVignette = useRef(null), rVitesse = useRef(null), rRapport = useRef(null), rDiodes = useRef(null), rÉcartAvant = useRef(null), rÉcartArrière = useRef(null)
   const pauseRef = useRef(false), finRef = useRef(false), quitteRef = useRef(false), autoGazRef = useRef(!!réglages.autoGaz), surFin = useRef(onFin)
   const [chargement, setChargement] = useState(true), [erreur, setErreur] = useState(null)
   const [hud, setHud] = useState(null), [pause, setPause] = useState(false), [bilan, setBilan] = useState(null)
@@ -61,7 +61,11 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
   const [antiAppuiLong] = useState(() => créerRefAntiAppuiLong(true)), [passe, setPasse] = useState(0)
   useEffect(() => { surFin.current = onFin; autoGazRef.current = autoGaz })
 
-  const placerPouce = x => { if (pouceRef.current) pouceRef.current.style.left = `${50 + Math.max(-1, Math.min(1, x)) * 36}%` }
+  const placerPouce = (dx, origine) => {
+    const bague = bagueRef.current, pouce = pouceRef.current; if (!bague || !pouce) return
+    if (origine) { bague.style.left = `${origine.x}px`; bague.style.top = `${origine.y}px`; bague.style.opacity = '1' } else if (dx === 0) { bague.style.opacity = '.55'; bague.style.left = '26%'; bague.style.top = '70%' }
+    pouce.style.transform = `translate(calc(-50% + ${dx}px), -50%)`
+  }
   const définirPause = v => {
     if (finRef.current || pauseRef.current === v) return
     pauseRef.current = v; setPause(v); jeuRef.current?.pause(v); entréesRef.current?.vider(); placerPouce(0)
@@ -94,6 +98,7 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
     // valeurs rapides écrites directement dans le DOM
     const majRapide = s => {
       if (rChrono.current) rChrono.current.textContent = formaterTemps(s.chrono)
+      if (rVignette.current) rVignette.current.style.opacity = String(Math.max(0, Math.min(0.75, (s.vitesse - 90) / 220)))
       if (rVitesse.current) rVitesse.current.textContent = String(Math.round(s.vitesse))
       if (rRapport.current) rRapport.current.textContent = String(s.rapport)
       if (rDiodes.current) { const part = Math.max(0, Math.min(1, s.rpm / s.rpmMax)), d = rDiodes.current.children; for (let i = 0; i < d.length; i++) d[i].style.background = (i + 1) / 12 <= part ? (i < 6 ? VERT : i < 9 ? JAUNE : ROUGE) : ÉTEINT }
@@ -151,16 +156,19 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
   // ----- commandes tactiles -----
   const surVolant = e => {
     const E = entréesRef.current, él = volantRef.current; if (!E || !él) return
-    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') { E.tactile.volant = 0; placerPouce(0); return }
-    const r = él.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * 2, a = Math.abs(x)
-    const v = a < 0.07 ? 0 : Math.sign(x) * Math.min(1, ((a - 0.07) / 0.8) ** 1.1)
-    E.tactile.volant = -v; placerPouce(x)
+    const r = él.getBoundingClientRect(), portée = Math.max(60, Math.min(120, r.width * 0.3))
+    if (e.type === 'pointerdown') { origineRef.current = { x: e.clientX - r.left, y: e.clientY - r.top, cx: e.clientX }; placerPouce(0, origineRef.current); try { navigator.vibrate?.(8) } catch { /* ignoré */ } }
+    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') { origineRef.current = null; E.tactile.volant = 0; placerPouce(0); return }
+    const o = origineRef.current; if (!o) return
+    const dx = Math.max(-portée, Math.min(portée, e.clientX - o.cx)), a = Math.abs(dx) / portée
+    const v = a < 0.04 ? 0 : Math.sign(dx) * Math.min(1, ((a - 0.04) / 0.8) ** 1.05)
+    E.tactile.volant = -v; placerPouce(dx)
   }
   const tenir = (k, v) => { if (entréesRef.current) entréesRef.current.tactile[k] = v; if (v) sonRef.current?.activer() }
   const replacer = () => { if (entréesRef.current) entréesRef.current.tactile.replacer = true }
   const basculerPause = () => définirPause(!pauseRef.current)
   const portrait = dim.h > dim.l, court = dim.h < 520, u = Math.max(0.8, Math.min(1.35, portrait ? dim.l / 390 : Math.min(dim.h / 390, dim.l / 800)))
-  const tailles = portrait ? { volant: [172 * u, 74 * u], frein: [76 * u, 66 * u], gaz: [90 * u, 108 * u] } : { volant: [250 * u, 86 * u], frein: [96 * u, 82 * u], gaz: [112 * u, 128 * u] }
+  const tailles = portrait ? { frein: [96 * u, 96 * u], gaz: [118 * u, 150 * u] } : { frein: [118 * u, 110 * u], gaz: [140 * u, 190 * u] }
 
   const s = hud
   const feux = s && s.phase === 'grille', taillePlan = court ? 104 : portrait ? 112 : 150
@@ -172,6 +180,7 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
   return (
     <div ref={zone} data-course style={{ position: 'relative', width: '100%', height: '100%', background: '#0b0f16', overflow: 'hidden', ...SANS_SÉLECTION }} onPointerDown={() => sonRef.current?.activer()}>
       <canvas key={passe} ref={cv} aria-label="Course en 3D" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+      {s && !erreur && <div ref={rVignette} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0, background: 'radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%)', transition: 'opacity .3s' }} />}
       {s && !erreur && (
         <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', fontFamily: police, color: TXT }} data-hud>
           {/* haut gauche : position et tour */}
@@ -227,17 +236,20 @@ export default function Course({ réglages, son: sonExterne = null, onFin, onMen
       )}
       {/* commandes tactiles */}
       {tactile && s && !pause && !bilan && !erreur && (
-        <div ref={antiAppuiLong} data-tactile style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 'max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10, pointerEvents: 'none', ...SANS_SÉLECTION }}>
-          <div ref={volantRef} role="group" aria-label="Volant : glisse ton doigt à gauche ou à droite" data-commande="volant"
+        <div ref={antiAppuiLong} data-tactile style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...SANS_SÉLECTION }}>
+          {/* volant flottant : pose le doigt n'importe où dans la moitié gauche, puis glisse à gauche ou à droite */}
+          <div ref={volantRef} role="group" aria-label="Volant : pose le doigt dans la moitié gauche de l'écran et glisse à gauche ou à droite" data-commande="volant"
             onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); sonRef.current?.activer(); surVolant(e) }} onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') surVolant(e) }} onPointerUp={surVolant} onPointerCancel={surVolant} onLostPointerCapture={surVolant} onContextMenu={e => e.preventDefault()}
-            style={{ pointerEvents: 'auto', width: tailles.volant[0], height: tailles.volant[1], borderRadius: tailles.volant[1] / 2, border: `2px solid ${CADRE}`, background: 'rgba(12,16,24,.5)', position: 'relative', touchAction: 'none', flexShrink: 0, ...SANS_SÉLECTION }}>
-            <span aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 20, opacity: 0.8, pointerEvents: 'none' }}>◀</span>
-            <span aria-hidden="true" style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 20, opacity: 0.8, pointerEvents: 'none' }}>▶</span>
-            <span ref={pouceRef} aria-hidden="true" style={{ position: 'absolute', top: '50%', left: '50%', width: tailles.volant[1] * 0.68, height: tailles.volant[1] * 0.68, borderRadius: '50%', transform: 'translate(-50%, -50%)', background: OR, border: '3px solid #241a00', boxShadow: '0 3px 10px rgba(0,0,0,.5)', pointerEvents: 'none' }} />
+            style={{ pointerEvents: 'auto', position: 'absolute', left: 0, top: '28%', bottom: 0, width: '54%', touchAction: 'none', ...SANS_SÉLECTION }}>
+            <div ref={bagueRef} aria-hidden="true" style={{ position: 'absolute', left: '26%', top: '70%', width: 150 * u, height: 150 * u, marginLeft: -75 * u, marginTop: -75 * u, borderRadius: '50%', border: `3px solid ${CADRE}`, background: 'rgba(12,16,24,.35)', opacity: 0.55, pointerEvents: 'none' }}>
+              <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 22, opacity: 0.85 }}>◀</span>
+              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 22, opacity: 0.85 }}>▶</span>
+              <span ref={pouceRef} style={{ position: 'absolute', left: '50%', top: '50%', width: 64 * u, height: 64 * u, borderRadius: '50%', transform: 'translate(-50%, -50%)', background: OR, border: '3px solid #241a00', boxShadow: '0 3px 10px rgba(0,0,0,.5)' }} />
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', pointerEvents: 'auto' }}>
-            <div style={{ display: 'grid', gap: 8 }}><Pédale k="freinMain" lib="FM" couleur="#ffb020" taille={[tailles.frein[0], 40]} extra={{ fontSize: 13 }} tenir={tenir} /><Pédale k="frein" lib="FREIN" couleur="#ff4a3a" taille={tailles.frein} tenir={tenir} /></div>
-            <Pédale k="gaz" lib="GAZ" couleur="#3ddc84" taille={tailles.gaz} extra={{ fontSize: 18 }} tenir={tenir} />
+          <div style={{ position: 'absolute', right: 'max(10px, env(safe-area-inset-right))', bottom: 'max(10px, env(safe-area-inset-bottom))', display: 'flex', gap: 12, alignItems: 'flex-end', pointerEvents: 'auto' }}>
+            <div style={{ display: 'grid', gap: 10 }}><Pédale k="freinMain" lib="FREIN À MAIN" couleur="#ffb020" taille={[tailles.frein[0], 52 * u]} extra={{ fontSize: 12 }} tenir={tenir} /><Pédale k="frein" lib="FREIN" couleur="#ff4a3a" taille={tailles.frein} tenir={tenir} /></div>
+            <Pédale k="gaz" lib="GAZ" couleur="#3ddc84" taille={tailles.gaz} extra={{ fontSize: 22 }} tenir={tenir} />
           </div>
         </div>
       )}
