@@ -51,9 +51,11 @@ export function construireDécor(circuit, { qualité = 'moyenne', graine = 5 } =
   const nbA = Math.round((L / 16) * (qualité === 'basse' ? 0.5 : 1) * D.densité)
   const mkPalmier = () => { const g = new THREE.Group(); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 7, 6), tronc); t.position.y = 3.5; g.add(t); for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5, 4), feuillage); f.rotation.z = Math.PI / 2 + 0.5; f.position.set(0, 7, 0); const a = (i / 7) * Math.PI * 2; const w = new THREE.Group(); w.add(f); f.position.x = 2.2; w.rotation.y = a; w.position.y = 0; g.add(w) } return g }
   const mkCactus = () => { const g = new THREE.Group(), m = mat({ color: 0x3f8a4a }); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 6, 8), m); t.position.y = 3; g.add(t); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 2.4, 6), m); b.position.set(s * 1.1, 3.8 + (s > 0 ? 0.6 : 0), 0); g.add(b); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.2, 6), m); c.position.set(s * 1.1, 2.6, 0); c.rotation.z = Math.PI / 2; c.scale.set(1, 1, 1); g.add(c) } return g }
+  const mCris = new THREE.MeshStandardMaterial({ color: 0x30ff80, emissive: 0x20d060, emissiveIntensity: 1.2, roughness: 0.3 }); jetables.push(mCris)
+  const mkCristal = () => { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.5 + Math.random() * 0.4, 3 + Math.random() * 5, 5), mCris); c.position.set((Math.random() - 0.5) * 3, 1.5 + Math.random(), (Math.random() - 0.5) * 3); c.rotation.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5); g.add(c) } const f = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); f.position.y = 2; g.add(f); return g }
   for (let i = 0; i < nbA; i++) {
     const s = (i / nbA) * L + R() * 8, q = piste.point(s % L, 0), hw = piste.LARG[Math.floor((s % L) / piste.pas) % piste.n], sens = i % 2 ? 1 : -1, d = sens * (hw + MUR + 2 + R() * 10)
-    const p = piste.point(s % L, d), arbre = D.arbres === 'cactus' ? mkCactus() : mkPalmier(); arbre.position.set(p.x, q.y + 6 + R() * 2, p.z); arbre.rotation.y = R() * 6; arbre.scale.setScalar(0.8 + R() * 0.7); groupe.add(arbre)
+    const p = piste.point(s % L, d), arbre = D.arbres === 'cactus' ? mkCactus() : D.arbres === 'cristal' ? mkCristal() : mkPalmier(); arbre.position.set(p.x, q.y + 6 + R() * 2, p.z); arbre.rotation.y = R() * 6; arbre.scale.setScalar(0.8 + R() * 0.7); groupe.add(arbre)
   }
   // ligne de départ et portique
   const dam = tex(texture(128, 32, (g, l, h) => { for (let x = 0; x < l; x += 16) for (let y = 0; y < h; y += 16) { g.fillStyle = (x / 16 + y / 16) % 2 ? '#fff' : '#111'; g.fillRect(x, y, 16, 16) } }, { répéter: true }))
@@ -66,10 +68,10 @@ export function construireDécor(circuit, { qualité = 'moyenne', graine = 5 } =
   feuxMat.forEach((m, i) => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), m); l.position.set(-1.5, 9.1, (i - 1) * 3.2); portique.add(l) })
   portique.position.set(p0.x, p0.y, p0.z); portique.rotation.y = p0.cap; groupe.add(portique)
   // objets de jeu : boîtes (cubes translucides), fruits, plaques turbo
-  const tPoint = tex(texture(64, 64, (g, l, h) => { g.fillStyle = '#2bd1c4'; g.fillRect(0, 0, l, h); g.fillStyle = '#fff'; g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', l / 2, h / 2 + 3) }))
-  const mBoîte = mat({ map: tPoint, transparent: true, opacity: 0.85, emissive: 0x1a8f86, emissiveIntensity: 0.6 }), gBoîte = new THREE.BoxGeometry(1.8, 1.8, 1.8)
+  const tPoint = tex(texture(64, 64, (g, l, h) => { g.fillStyle = '#ff8a1f'; g.fillRect(0, 0, l, h); g.strokeStyle = '#a84a00'; g.lineWidth = 6; g.strokeRect(3, 3, l - 6, h - 6); g.fillStyle = '#fff'; g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', l / 2, h / 2 + 3) }))
+  const mBoîte = mat({ map: tPoint, transparent: true, opacity: 0.92, emissive: 0xc85a00, emissiveIntensity: 0.55 }), gBoîte = new THREE.BoxGeometry(2.6, 2.6, 2.6)
   const mFruit = mat({ color: 0xffa31a, emissive: 0xc86a00, emissiveIntensity: 0.4, roughness: 0.4 }), gFruit = new THREE.SphereGeometry(0.5, 12, 10)
-  const objBoîtes = boîtes.map(b => { const m = new THREE.Mesh(gBoîte, mBoîte); m.position.set(b.x, b.y + 1.6, b.z); groupe.add(m); return m })
+  const objBoîtes = boîtes.map(b => { const m = new THREE.Mesh(gBoîte, mBoîte); m.position.set(b.x, b.y + 2.2, b.z); groupe.add(m); return m })
   const objFruits = fruits.map(f => { const m = new THREE.Mesh(gFruit, mFruit); m.position.set(f.x, f.y + 0.9, f.z); groupe.add(m); return m })
   const tFlèche = tex(texture(128, 128, (g, l, h) => { g.fillStyle = '#16324a'; g.fillRect(0, 0, l, h); g.strokeStyle = '#ffe34a'; g.lineWidth = 14; g.lineCap = 'round'; for (const y of [30, 70]) { g.beginPath(); g.moveTo(24, y + 28); g.lineTo(64, y); g.lineTo(104, y + 28); g.stroke() } }))
   const mPlaque = mat({ map: tFlèche, emissive: 0xffd21a, emissiveIntensity: 0.35, roughness: 0.5 })
@@ -77,7 +79,7 @@ export function construireDécor(circuit, { qualité = 'moyenne', graine = 5 } =
   return {
     groupe, objBoîtes, objFruits,
     allumerFeux(n) { feuxMat.forEach((m, i) => { const vert = n >= 4; m.color.setHex(vert ? 0x30ff50 : i < n ? 0xff2a1a : 0x300808); m.emissive.setHex(vert ? 0x10aa30 : i < n ? 0xff1a0a : 0x000000) }) },
-    animer(t, P) { objBoîtes.forEach((m, i) => { m.visible = P.boîtes[i].retour <= 0; m.rotation.y = t * 1.6 + i; m.position.y = boîtes[i].y + 1.7 + Math.sin(t * 2.4 + i) * 0.2 }); objFruits.forEach((m, i) => { m.visible = P.fruits[i].retour <= 0; m.rotation.y = t * 3 }) },
+    animer(t, P) { objBoîtes.forEach((m, i) => { m.visible = P.boîtes[i].retour <= 0; m.rotation.y = t * 1.6 + i; m.position.y = boîtes[i].y + 2.3 + Math.sin(t * 2.4 + i) * 0.2 }); objFruits.forEach((m, i) => { m.visible = P.fruits[i].retour <= 0; m.rotation.y = t * 3 }) },
     détruire() { groupe.traverse(o => { if (o.geometry) o.geometry.dispose() }); for (const m of jetables) m.dispose() },
   }
 }

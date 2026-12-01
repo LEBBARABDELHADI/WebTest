@@ -10,7 +10,7 @@ import { lire, écrire, appliquerBilan, donnerTrophée } from '../lib/kart/progr
 import { créerSon } from '../lib/course/son'
 import { formaterTemps } from '../lib/course/course'
 
-// Page « Kart » : choix du personnage, coupe Aventure (3 circuits, points, trophées) ou course rapide, réglages, records.
+// Page « Kart » : choix du personnage, coupe Aventure (4 circuits, points, trophées) ou course rapide, réglages, records.
 const ROSE = '#e0482a', OR = '#ffd23a'
 const EMOJI = { lézard: '🦎', pingouin: '🐧', robot: '🤖', chouette: '🦉', ours: '🐻', grenouille: '🐸' }
 const DIFFS = [['facile', 'Facile'], ['normal', 'Normal'], ['difficile', 'Difficile']], QUAL = [['auto', 'Auto'], ['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']]

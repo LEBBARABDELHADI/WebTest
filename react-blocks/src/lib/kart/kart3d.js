@@ -48,8 +48,8 @@ export function créerKart3D(perso) {
   const cas = ajoute(new THREE.SphereGeometry(0.53, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), lisse(perso.kart, { roughness: 0.25 }), 0, 0.05, 0, tête); cas.rotation.x = 0.1
   const volant = ajoute(new THREE.TorusGeometry(0.28, 0.05, 6, 14), mN, 0.75, 1.15, 0); volant.rotation.y = Math.PI / 2; volant.rotation.x = 0.4
   // effets : flammes de turbo, bulle de bouclier, ombre
-  const flammeMat = new THREE.MeshBasicMaterial({ color: 0x6ad8ff, transparent: true, opacity: 0.9 })
-  const flammes = [-0.45, 0.45].map(z => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.4, 8), flammeMat); f.rotation.z = Math.PI / 2; f.position.set(-2.3, 0.8, z); f.visible = false; caisse.add(f); return f })
+  const flammeMat = new THREE.MeshBasicMaterial({ color: 0xffa02a, transparent: true, opacity: 0.9 })
+  const flammes = [-0.45, 0.45].map(z => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.4, 8), flammeMat); f.rotation.z = Math.PI / 2; f.position.set(-2.9, 0.8, z); f.visible = false; caisse.add(f); return f })
   const bulle = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.28, depthWrite: false })); bulle.position.y = 1.1; bulle.visible = false; racine.add(bulle)
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); ombre.rotation.x = -Math.PI / 2; ombre.position.y = 0.04; racine.add(ombre)
   racine.scale.setScalar(0.95)
@@ -68,8 +68,8 @@ export function animerKart3D(o, k, t) {
   for (const r of o.roues) { r.tourne.rotation.z = -rot; if (r.avant) r.piv.rotation.y = k.volant * 0.45 }
   o.tête.rotation.y = -k.volant * 0.35
   const tb = k.turbo > 0
-  for (const f of o.flammes) { f.visible = tb; if (tb) { f.scale.set(1 + Math.random() * 0.4, 1, 1); } }
-  o.flammeMat.color.setHex(k.puissance > 1.45 ? 0xff6a2a : 0x6ad8ff)
+  for (const f of o.flammes) { f.visible = tb; if (tb) { f.scale.set(1 + Math.random() * 0.6, 1 + Math.random() * 0.3, 1); } }
+  o.flammeMat.color.setHex(k.puissance > 1.45 ? 0xff3a1a : 0xffa02a)
   o.bulle.visible = k.bouclier > 0; o.bulle.rotation.y = t
   g.visible = true
 }

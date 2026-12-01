@@ -17,6 +17,8 @@ export const CIRCUITS = [
     déco: { sol: 0x9c6b3e, route: '#c98f5b', bord: '#ffe2b8', ciel: { élévation: 14, azimut: 200 }, brume: 0xf2b88a, mur: ['#a4522f', '#d98a52'], eau: 0x3a8fb0, arbres: 'cactus', densité: 0.7 } },
   { id: 'ile', nom: 'Île des Cocotiers', description: 'Jungle luxuriante, route étroite et pente raide : réservée aux pilotes habiles.', échelle: 1, points: boucle({ R: 195, a: 0.24, b: 0.2, c: 0.06, phi: 2.1, psi: 1.7, haut: 5, fh: 2, largeur: 23 }),
     déco: { sol: 0x2f7d3a, route: '#9a8a6a', bord: '#f5f0d0', ciel: { élévation: 22, azimut: 140 }, brume: 0xb8d8c8, mur: ['#6b5a3a', '#9a8458'], eau: 0x2b86a8, arbres: 'palmier', densité: 1.6 } },
+  { id: 'caverne', nom: 'Caverne Lumineuse', description: 'Galeries sombres éclairées de cristaux verts et de torches : brouillard épais et virages à l\'aveugle.', échelle: 1, points: boucle({ R: 200, a: 0.3, b: 0.22, c: 0.07, phi: 0.9, psi: 2.6, haut: 6, fh: 3, largeur: 23 }),
+    déco: { sol: 0x1c4a48, route: '#566a72', bord: '#9fe8d0', ciel: { élévation: 3, azimut: 90 }, brume: 0x123a3c, mur: ['#34464a', '#5a7468'], eau: 0x0f6a5a, arbres: 'cristal', densité: 1.5, fog: [40, 520] } },
 ]
 
 // Éléments posés sur la piste, en abscisse curviligne s et décalage latéral d (gauche positif)

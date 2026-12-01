@@ -14,7 +14,7 @@ const COULEUR_DÉRIVE = [0xffffff, 0x66ccff, 0xffa030, 0xff4ad0]
 function créerParticules(scène, capacité = 360) {
   const pos = new Float32Array(capacité * 3), col = new Float32Array(capacité * 3), vit = new Float32Array(capacité * 3), âge = new Float32Array(capacité).fill(9), vie = new Float32Array(capacité).fill(1)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  const m = new THREE.PointsMaterial({ size: 0.9, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })
+  const m = new THREE.PointsMaterial({ size: 1.7, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 3; scène.add(pts)
   let k = 0, c = new THREE.Color()
   return {
@@ -40,7 +40,7 @@ export function créerJeuKart(canvas, opts = {}) {
   const P = créerPartie({ circuit, participants, tours, difficulté, graine, rangJoueur: Math.min(adversaires, Math.max(1, Math.floor(adversaires * 0.7))) })
   const joueur = P.joueur
   if (auto) { joueur.auto = true; joueur.ia = { off: 0, phase: 1, délai: 0, vitesse: 1 } }
-  const sc = créerScène(canvas, { qualité, soleil: D.ciel }); sc.couleurHorizon.setHex(D.brume); sc.scène.fog.near = 200; sc.scène.fog.far = 1700
+  const sc = créerScène(canvas, { qualité, soleil: D.ciel }); sc.couleurHorizon.setHex(D.brume); sc.scène.fog.near = D.fog ? D.fog[0] : 200; sc.scène.fog.far = D.fog ? D.fog[1] : 1700
   const décor = construireDécor(circuit, { qualité }); sc.scène.add(décor.groupe)
   const karts3D = P.karts.map(k => { const o = créerKart3D(persoPar(k.perso.id)); sc.scène.add(o.groupe); return { o, k } })
   const part = créerParticules(sc.scène)
@@ -72,7 +72,7 @@ export function créerJeuKart(canvas, opts = {}) {
       else if (e.type === 'explosion') { const d = Math.hypot(e.x - joueur.x, e.z - joueur.z); const q = circuit.piste.projeter(e.x, e.z); boom(e.x, q.y, e.z, 5); if (d < 60) son?.choc(Math.max(0.3, 0.9 - d / 70)) }
       else if (e.type === 'touché' && e.id === 'joueur') { message('Touché !', 'mal', 1.2); try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(120) } catch { /* ignoré */ } }
       else if (e.type === 'bouclier') message('Bouclier brisé', 'info', 1)
-      else if (e.type === 'tour') message(e.tour === tours ? 'DERNIER TOUR !' : `Tour ${e.tour}`, 'bien', 1.6)
+      else if (e.type === 'tour') message(e.tour === tours ? 'DERNIER TOUR !' : `Tour ${e.tour}`, e.tour === tours ? 'dernier' : 'bien', e.tour === tours ? 2.6 : 1.6)
       else if (e.type === 'arrivée' && e.id === 'joueur') message(joueur.position === 1 ? 'VICTOIRE !' : `${joueur.position}ᵉ place`, 'bien', 6)
       else if (e.type === 'choc') son?.choc(e.force)
       else if (e.type === 'mur') son?.choc(0.3)
@@ -91,7 +91,7 @@ export function créerJeuKart(canvas, opts = {}) {
       const co = Math.cos(k.cap), si = Math.sin(k.cap), proche = Math.hypot(k.x - joueur.x, k.z - joueur.z) < 90
       if (!proche) continue
       if (k.dérive) { const niv = k.charge > 2.1 ? 3 : k.charge > 1.3 ? 2 : k.charge > 0.55 ? 1 : 0; for (const lat of [-0.9, 0.9]) part.émettre(k.x - co * 1.4 - si * lat, k.y + 0.3, k.z + si * 1.4 - co * lat, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5, COULEUR_DÉRIVE[niv], 0.35) }
-      if (k.turbo > 0) part.émettre(k.x - co * 2.3, k.y + 0.8, k.z + si * 2.3, -co * 6 + (Math.random() - 0.5) * 2, 1, si * 6 + (Math.random() - 0.5) * 2, k.puissance > 1.45 ? 0xff7a2a : 0x7adcff, 0.3)
+      if (k.turbo > 0) for (let q = 0; q < 2; q++) part.émettre(k.x - co * 2.3, k.y + 0.8, k.z + si * 2.3, -co * 6 + (Math.random() - 0.5) * 2, 1, si * 6 + (Math.random() - 0.5) * 2, k.puissance > 1.45 ? 0xff7a2a : 0x7adcff, 0.3)
       if (k.surface === 'herbe' && Math.abs(k.u) > 5) part.émettre(k.x - co * 1.4, k.y + 0.3, k.z + si * 1.4, (Math.random() - 0.5) * 3, 2, (Math.random() - 0.5) * 3, 0x8a7a4a, 0.5)
     }
     part.maj(dt)

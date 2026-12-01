@@ -73,7 +73,7 @@ export default function Jeux() {
     {
       id: 'kart', to: `/jeux/${espace}/kart`, emoji: '🏁', nom: 'Kart', accroche: 'Course de karts façon arcade',
       détail: 'Dérape pour charger des turbos, ramasse des fruits, lance fusées et bombes, et gagne des trophées dans la coupe Aventure.',
-      stats: kart.courses ? `🏆 ${kart.or} trophée${kart.or > 1 ? 's' : ''} d'or · ${kart.courses} course${kart.courses > 1 ? 's' : ''}` : '6 pilotes, 3 circuits',
+      stats: kart.courses ? `🏆 ${kart.or} trophée${kart.or > 1 ? 's' : ''} d'or · ${kart.courses} course${kart.courses > 1 ? 's' : ''}` : '6 pilotes, 4 circuits',
       style: { background: 'linear-gradient(135deg, #2a1450, #d0482a 70%, #ffb02a)', color: '#fff', border: '3px solid rgba(255,255,255,.25)' },
       pastille: { background: '#ffd23a', color: '#2a1a00' },
     },
