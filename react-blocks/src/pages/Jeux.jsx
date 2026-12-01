@@ -6,7 +6,7 @@ import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { NIVEAUX as NIVEAUX_PLOMBIER } from '../lib/jeux/niveaux'
 import { NIVEAUX_NORMAUX, migrer, étoilesTotal, pourcentageTotal } from '../lib/tarzan/progression'
 
-// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy), Tarzan (aventure 2,5D dans la jungle), Mots secrets (jeu d'indices à deux ou en équipes) et Course (course de voitures en 3D).
+// Page « Jeux » : on y choisit entre Super Plombier (plateforme rétro façon Game Boy), Tarzan (aventure 2,5D dans la jungle), Mots secrets (jeu d'indices à deux ou en équipes) et Course (course de voitures en 3D) et Kart (course de karts façon arcade).
 const GB = { fond: '#0f380f', moyen: '#306230', clair: '#8bac0f', pâle: '#9bbc0f' }
 
 function lireJSON(clé) {
@@ -26,6 +26,7 @@ function bilanTarzan() {
   const p = migrer(lireJSON('react-blocs-tarzan'))
   return { étoiles: étoilesTotal(p.niveaux), total: NIVEAUX_NORMAUX * 3, pourcent: pourcentageTotal(p.niveaux), parties: p.parties || 0 }
 }
+function bilanKart() { const p = lireJSON('react-blocs-kart'), s = p?.stats || {}, t = p?.trophées || {}; return { courses: Number(s.courses) || 0, or: Number(t.or) || 0 } }
 function bilanCourse() {
   const p = lireJSON('react-blocs-course'), s = p?.stats || {}
   return { courses: Number(s.courses) || 0, victoires: Number(s.victoires) || 0 }
@@ -39,7 +40,7 @@ export default function Jeux() {
   const [params] = useSearchParams()
   // ancien lien direct vers le Super Plombier (/jeux/perso?jeu=plateforme&niveau=2) : on le garde valable
   if (params.get('jeu') === 'plateforme') return <Navigate to={`/jeux/${espace}/plombier?${params.toString()}`} replace />
-  const plombier = bilanPlombier(), tarzan = bilanTarzan(), mots = bilanMots(), course = bilanCourse()
+  const plombier = bilanPlombier(), tarzan = bilanTarzan(), mots = bilanMots(), course = bilanCourse(), kart = bilanKart()
   const choix = [
     {
       id: 'plombier', to: `/jeux/${espace}/plombier`, emoji: '🍄', nom: 'Super Plombier', accroche: 'Plateforme rétro façon Game Boy',
@@ -68,6 +69,13 @@ export default function Jeux() {
       stats: course.courses ? `🏆 ${course.victoires} victoire${course.victoires > 1 ? 's' : ''} · ${course.courses} course${course.courses > 1 ? 's' : ''}` : '4 voitures, 1 circuit',
       style: { background: 'linear-gradient(135deg, #14161d, #3b1a17 60%, #7a2418)', color: '#fff', border: '3px solid rgba(255,255,255,.2)' },
       pastille: { background: '#ffcf3a', color: '#241a00' },
+    },
+    {
+      id: 'kart', to: `/jeux/${espace}/kart`, emoji: '🏁', nom: 'Kart', accroche: 'Course de karts façon arcade',
+      détail: 'Dérape pour charger des turbos, ramasse des fruits, lance fusées et bombes, et gagne des trophées dans la coupe Aventure.',
+      stats: kart.courses ? `🏆 ${kart.or} trophée${kart.or > 1 ? 's' : ''} d'or · ${kart.courses} course${kart.courses > 1 ? 's' : ''}` : '6 pilotes, 3 circuits',
+      style: { background: 'linear-gradient(135deg, #2a1450, #d0482a 70%, #ffb02a)', color: '#fff', border: '3px solid rgba(255,255,255,.25)' },
+      pastille: { background: '#ffd23a', color: '#2a1a00' },
     },
   ]
   return (

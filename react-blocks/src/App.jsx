@@ -48,6 +48,7 @@ const PAGES = {
   Tarzan: () => import('./pages/Tarzan'),
   MotsSecrets: () => import('./pages/MotsSecrets'),
   Course: () => import('./pages/Course'),
+  Kart: () => import('./pages/Kart'),
 }
 const NotionPage = charger(PAGES.NotionPage)
 const Taches = charger(PAGES.Taches)
@@ -75,6 +76,7 @@ const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
 const MotsSecrets = charger(PAGES.MotsSecrets)
 const Course = charger(PAGES.Course)
+const Kart = charger(PAGES.Kart)
 
 // Une fois la page affichée, les autres outils sont préchargés en douceur
 // (ouverture instantanée ensuite, et disponibles hors ligne).
@@ -204,6 +206,7 @@ function App() {
       <Route path="/jeux/:espace/plombier" element={<EspaceRoute Page={SuperPlombier} />} />
       <Route path="/jeux/:espace/mots" element={<EspaceRoute Page={MotsSecrets} />} />
       <Route path="/jeux/:espace/course" element={<EspaceRoute Page={Course} />} />
+      <Route path="/jeux/:espace/kart" element={<EspaceRoute Page={Kart} />} />
       <Route path="/tarzan" element={<Navigate to="/tarzan/perso" replace />} />
       <Route path="/tarzan/:espace" element={<EspaceRoute Page={Tarzan} />} />
     </Routes>
