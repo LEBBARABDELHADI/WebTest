@@ -1,55 +1,90 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CIRCUITS, créerCircuit } from '../../src/lib/kart/pistes.js'
-import { PERSOS, nouveauKart, avancerKart } from '../../src/lib/kart/kart.js'
-import { créerPartie, avancerPartie, résultats } from '../../src/lib/kart/partie.js'
+import { PERSOS, BOSS, nouveauKart, avancerKart, FENÊTRE, SAUTS_TNT } from '../../src/lib/kart/kart.js'
+import { créerPartie, avancerPartie, résultats, utiliserObjet } from '../../src/lib/kart/partie.js'
 
-const participants = n => Array.from({ length: n }, (_, i) => ({ id: 'k' + i, nom: 'K' + i, perso: PERSOS[i % 6].id, humain: i === n - 1 }))
-const course = (id, tours, n = 8, diff = 'normal', graine = 3) => { const P = créerPartie({ circuit: créerCircuit(id), participants: participants(n), tours, difficulté: diff, graine, rangJoueur: 3 }); P.joueur.auto = true; P.joueur.ia = { off: 0, phase: 1, délai: 0, vitesse: 0.97 }; return P }
-const ok = P => P.karts.every(k => ['x', 'z', 'y', 'cap', 'u', 'w'].every(c => Number.isFinite(k[c])))
+const participants = (n, boss = false) => Array.from({ length: n }, (_, i) => (boss && i === 0 ? { id: 'boss', nom: BOSS.nom, perso: BOSS.id, boss: true } : { id: 'k' + i, nom: 'K' + i, perso: PERSOS[i % 6].id, humain: i === n - 1 }))
+const course = (id, tours, n = 8, diff = 'normal', graine = 3, opts = {}) => { const P = créerPartie({ circuit: créerCircuit(id), participants: participants(n, opts.boss), tours, difficulté: diff, graine, rangJoueur: 3, ...opts }); P.joueur.auto = true; P.joueur.ia = { off: 0, phase: 1, délai: 0, vitesse: 0.97, adresse: 0.6, prochainSaut: 0, piège: 99 }; return P }
+const ok = P => P.karts.every(k => ['x', 'z', 'y', 'cap', 'u', 'w', 'h'].every(c => Number.isFinite(k[c])))
+const plat = { mur: 500, projeter: x => ({ i: 0, s: x, d: 0, hw: 500, y: 0, nx: 0, nz: 1, tx: 1, tz: 0, cap: 0 }) }
 
-test('les trois circuits sont fermés, avec des éléments posés sur la piste', () => {
+test('les quatre circuits : fermés, sans portions qui se touchent, éléments posés sur la route', () => {
   for (const c of CIRCUITS) {
-    const C = créerCircuit(c.id); assert.ok(C.L > 900 && C.L < 2200, `${c.id} ${C.L}`)
-    assert.ok(C.boîtes.length === 12 && C.turbos.length === 4 && C.fruits.length >= 20)
-    for (const b of C.boîtes) { const p = C.piste.projeter(b.x, b.z); assert.ok(Math.abs(p.d) < p.hw, 'boîte sur la route') }
+    const C = créerCircuit(c.id), p = C.piste; assert.ok(C.L > 800 && C.L < 2000, `${c.id} ${C.L}`)
+    assert.ok(C.boîtes.length === 16 && C.turbos.length === 4 && C.fruits.length >= 30 && C.tremplins.length >= 1)
+    for (const b of [...C.boîtes, ...C.turbos, ...C.tremplins]) { const q = p.projeter(b.x, b.z); assert.ok(Math.abs(q.d) < q.hw, `${c.id} : élément hors de la route`) }
+    let pire = Infinity
+    for (let i = 0; i < p.n; i += 2) for (let j = i + 2; j < p.n; j += 2) { const ds = Math.min(Math.abs(i - j), p.n - Math.abs(i - j)) * p.pas; if (ds < 70) continue; pire = Math.min(pire, Math.hypot(p.X[i] - p.X[j], p.Z[i] - p.Z[j]) - (p.LARG[i] + p.LARG[j] + 2 * p.mur)) }
+    assert.ok(pire > 15, `${c.id} : deux portions de route trop proches (${pire.toFixed(1)} m)`)
   }
 })
 
 test('course complète sur chaque circuit : tout le monde finit, objets utilisés, aucune valeur aberrante', () => {
   for (const c of CIRCUITS) {
-    const P = course(c.id, 2); let touchés = 0, objets = 0, boom = 0, i = 0
-    for (; i < 60 * 600 && !P.fini; i++) { avancerPartie(P); for (const e of P.événements.splice(0)) { if (e.type === 'touché') touchés++; if (e.type === 'objet') objets++; if (e.type === 'explosion') boom++ } if (i % 600 === 0) assert.ok(ok(P)) }
+    const P = course(c.id, 2); const n = {}
+    for (let i = 0; i < 60 * 600 && !P.fini; i++) { avancerPartie(P); for (const e of P.événements.splice(0)) n[e.type] = (n[e.type] || 0) + 1; if (i % 600 === 0) assert.ok(ok(P)) }
     assert.ok(P.fini, `${c.id} non terminée`); assert.ok(ok(P))
     const r = résultats(P), temps = P.tCourse / 2
-    assert.ok(temps > 25 && temps < 120, `${c.id} : ${temps.toFixed(1)} s par tour`)
-    assert.ok(objets > 3, `${c.id} : ${objets} objets utilisés`); assert.ok(r.length === 8 && new Set(r.map(x => x.position)).size === 8)
-    console.log(c.id, 'tour', temps.toFixed(1), 's, objets', objets, 'explosions', boom, 'touchés', touchés, 'position joueur', P.joueur.position)
+    assert.ok(temps > 22 && temps < 110, `${c.id} : ${temps.toFixed(1)} s par tour`)
+    assert.ok((n.objet || 0) > 5, `${c.id} : ${n.objet} objets utilisés`); assert.ok(r.length === 8 && new Set(r.map(x => x.position)).size === 8)
+    console.log(c.id, 'tour', temps.toFixed(1), 's · objets', n.objet, '· explosions', n.explosion || 0, '· touchés', n.touché || 0, '· tremplins', n.tremplin || 0, '· caisses sur la tête', n['tnt-posée'] || 0)
   }
 })
 
-test('départ : feux, départ parfait avec le turbo, moteur noyé si on accélère trop tôt', () => {
+test('départ : turbo si on accélère au dernier moment, moteur noyé si on accélère trop tôt', () => {
   const P1 = course('plage', 1); P1.joueur.auto = false
-  for (let i = 0; i < 60 * 3.7; i++) avancerPartie(P1, { gaz: 0 }); for (let i = 0; i < 60 * 0.8; i++) avancerPartie(P1, { gaz: 1 })
-  assert.ok(P1.feux === 0 && P1.phase === 'course'); assert.ok(P1.joueur.turbo > 0 || P1.joueur.u > 0)
+  for (let i = 0; i < 60 * 3.7; i++) avancerPartie(P1, { gaz: 0 }); for (let i = 0; i < 60 * 0.4; i++) avancerPartie(P1, { gaz: 1 })
+  assert.equal(P1.phase, 'course'); assert.ok(P1.joueur.réserve > 0, 'départ turbo')
   const P2 = course('plage', 1); P2.joueur.auto = false
-  for (let i = 0; i < 60 * 4.1; i++) avancerPartie(P2, { gaz: 1 }); assert.ok(P2.joueur.noyé > 0 || P2.joueur.u < 5, 'moteur noyé')
+  for (let i = 0; i < 60 * 4.1; i++) avancerPartie(P2, { gaz: 1 }); assert.ok(P2.joueur.noyé > 0, 'moteur noyé')
 })
 
-test('dérapage : charge un turbo, qui accélère au relâchement', () => {
-  const plat = { projeter: (x, z) => ({ i: 0, s: x, d: 0, hw: 500, y: 0, nx: 0, nz: 1, tx: 1, tz: 0, cap: 0 }) }
+test('glissade : la jauge se remplit, une tape dans la zone donne un turbo (3 au plus), trop tard = raté', () => {
   const k = nouveauKart(PERSOS[0], { x: 0, y: 0, z: 0, cap: 0 })
   for (let i = 0; i < 60 * 6; i++) avancerKart(k, { gaz: 1, volant: 0 }, plat); assert.ok(k.u > 30, 'vitesse ' + k.u)
-  for (let i = 0; i < 60 * 2.4; i++) avancerKart(k, { gaz: 1, volant: 0.8, dérive: true }, plat); assert.ok(k.dérive !== 0 && k.charge > 1.3, 'charge ' + k.charge)
-  const cap0 = k.cap; assert.ok(Math.abs(cap0) > 1, 'le kart a tourné')
-  avancerKart(k, { gaz: 1, volant: 0, dérive: false }, plat); assert.ok(k.turbo > 0.5, 'turbo ' + k.turbo)
-  const u0 = k.u; for (let i = 0; i < 30; i++) avancerKart(k, { gaz: 1, volant: 0 }, plat); assert.ok(Number.isFinite(k.u) && k.u >= u0 - 1)
+  avancerKart(k, { gaz: 1, volant: 0.8, saut: true }, plat); assert.ok(k.dérive === 1 && k.enLair, 'saut + glissade')
+  let turbos = 0
+  for (let n = 0; n < 4; n++) {
+    let i = 0; while (k.jauge < (FENÊTRE[0] + FENÊTRE[1]) / 2 && i++ < 200) avancerKart(k, { gaz: 1, volant: 0.8, saut: true }, plat)
+    const r0 = k.réserve; avancerKart(k, { gaz: 1, volant: 0.8, saut: true, turbo: true }, plat); if (k.réserve > r0 + 0.5) turbos++
+  }
+  assert.equal(turbos, 3, 'trois turbos par glissade'); assert.ok(k.puissance > 1.3, 'le troisième est le plus fort')
+  // nouvelle glissade : on laisse déborder la jauge
+  avancerKart(k, { gaz: 1, volant: 0.8, saut: false }, plat); for (let i = 0; i < 30; i++) avancerKart(k, { gaz: 1, volant: 0 }, plat)
+  avancerKart(k, { gaz: 1, volant: 0.8, saut: true }, plat); let raté = false
+  for (let i = 0; i < 120; i++) { avancerKart(k, { gaz: 1, volant: 0.8, saut: true }, plat); if (k.signaux.includes('raté')) raté = true }
+  assert.ok(raté, 'jauge dépassée = raté'); assert.ok(['x', 'z', 'u', 'cap'].every(c => Number.isFinite(k[c])))
 })
 
-test('objets : bouclier absorbe, bombe et caisse font un tête-à-queue', () => {
-  const P = course('plage', 2); P.phase = 'course'; const [a, b] = P.karts
-  a.bouclier = 5; b.x = a.x; b.z = a.z
-  P.pièges.push({ type: 'caisse', x: a.x, z: a.z, y: 0, id: 'x', armé: 0 }); avancerPartie(P)
-  assert.equal(a.bouclier, 0); assert.equal(a.spin, 0, 'le bouclier a protégé')
-  P.pièges.push({ type: 'caisse', x: a.x, z: a.z, y: 0, id: 'x', armé: 0 }); a.invul = 0; b.invul = 5; avancerPartie(P); assert.ok(a.spin > 1, 'touché')
+test('tremplin : le kart s\'envole, et un long saut donne un turbo à l\'atterrissage', () => {
+  const k = nouveauKart(PERSOS[0], { x: 0, y: 0, z: 0, cap: 0 })
+  for (let i = 0; i < 60 * 5; i++) avancerKart(k, { gaz: 1 }, plat)
+  k.vh = 13; k.enLair = true; let hMax = 0
+  for (let i = 0; i < 120 && (k.enLair || i < 2); i++) { avancerKart(k, { gaz: 1 }, plat); hMax = Math.max(hMax, k.h) }
+  assert.ok(hMax > 2.5, 'hauteur ' + hMax); assert.ok(!k.enLair && k.réserve > 0.3, 'turbo à l\'atterrissage')
+})
+
+test('objets : caisse piégée sur la tête (secouer en sautant, sinon explosion), bouclier, horloge, masque', () => {
+  const P = course('plage', 2); P.phase = 'course'; const [a, b, c] = P.karts
+  // caisse sur la tête puis secousses
+  P.pièges.push({ type: 'tnt', x: a.x, z: a.z, y: 0, id: 'x', armé: 0 }); avancerPartie(P); assert.ok(a.tnt > 0, 'caisse posée')
+  a.ia.adresse = 1; for (let i = 0; i < 60 * 2.9 && a.tnt > 0; i++) avancerPartie(P); assert.equal(a.tnt, 0)
+  // sans sauter : explosion au bout de 3 s
+  b.ia = null; b.auto = false; b.humain = false; b.tnt = 0.05; b.invul = 0; b.bouclier = 0
+  P.karts.splice(P.karts.indexOf(b), 1)
+  for (let i = 0; i < 10; i++) avancerKart(b, { gaz: 1 }, P.piste); assert.ok(b.signaux.includes('tnt-boum') || b.tnt === 0)
+  // bouclier
+  c.bouclier = 5; c.invul = 0; P.pièges.push({ type: 'fiole', x: c.x, z: c.z, y: 0, id: 'x', armé: 0 }); avancerPartie(P); assert.equal(c.bouclier, 0); assert.equal(c.spin, 0, 'le bouclier protège')
+  // horloge et masque
+  const j = P.joueur; j.objet = 'horloge'; j.roulette = 0; utiliserObjet(P, j); assert.ok(P.karts.filter(q => q !== j).every(q => q.ralenti > 0 || q.masque > 0))
+  j.objet = 'masque'; j.roulette = 0; utiliserObjet(P, j); assert.ok(j.masque > 5 && j.invul > 5)
+  // objets boostés avec 10 fruits
+  j.fruits = 10; j.objet = 'bouclier'; j.roulette = 0; utiliserObjet(P, j); assert.ok(j.bouclier > 20, 'bouclier boosté')
+})
+
+test('course du boss : le boss sème des pièges, la course se termine', () => {
+  const P = course('lave', 2, 2, 'normal', 5, { boss: true }); let pièges = 0
+  for (let i = 0; i < 60 * 400 && !P.fini; i++) { avancerPartie(P); for (const e of P.événements.splice(0)) if (e.type === 'objet' && e.id === 'boss') pièges++ }
+  assert.ok(P.fini && pièges >= 4, `pièges du boss : ${pièges}`); assert.ok(ok(P))
 })

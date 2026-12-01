@@ -8,10 +8,10 @@ export const QUALITÉS = {
   haute: { nom: 'Haute', ratio: 2, ombres: 2048, antialias: true },
 }
 
-export function créerScène(canvas, { qualité = 'moyenne', soleil: { élévation = 38, azimut = 215 } = {} } = {}) {
+export function créerScène(canvas, { qualité = 'moyenne', soleil: { élévation = 38, azimut = 215 } = {}, ciel: avecCiel = true, exposition = 0.62 } = {}) {
   const Q = QUALITÉS[qualité] || QUALITÉS.moyenne
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.antialias, powerPreference: 'high-performance', alpha: false })
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposition
   renderer.shadowMap.enabled = Q.ombres > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap
   const scène = new THREE.Scene()
   const couleurHorizon = new THREE.Color(0xc4d6e8)
@@ -22,6 +22,7 @@ export function créerScène(canvas, { qualité = 'moyenne', soleil: { élévati
     const u = ciel.material.uniforms; u.turbidity.value = 3.6; u.rayleigh.value = 1.5; u.mieCoefficient.value = 0.0035; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(dirSoleil)
   }
   const ciel = new Sky(); réglerCiel(ciel); scène.add(ciel)
+  if (!avecCiel) { ciel.visible = false; scène.background = couleurHorizon }        // grottes : fond de la couleur du brouillard
   // reflets : le ciel est photographié une fois dans une carte d'environnement
   const pm = new THREE.PMREMGenerator(renderer), tmp = new THREE.Scene(), cielEnv = new Sky(); réglerCiel(cielEnv); tmp.add(cielEnv)
   const cibleEnv = pm.fromScene(tmp, 0, 1, 6000, { size: 256 }); scène.environment = cibleEnv.texture; scène.environmentIntensity = 1
@@ -38,7 +39,7 @@ export function créerScène(canvas, { qualité = 'moyenne', soleil: { élévati
   const caméra = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 3200)
   const surface = { ratio: Q.ratio, largeur: 0, hauteur: 0 }
   return {
-    renderer, scène, caméra, soleil: lumière, ciel, couleurHorizon, qualité: Q, dirSoleil,
+    renderer, scène, caméra, soleil: lumière, hémi, ciel, couleurHorizon, qualité: Q, dirSoleil,
     taille(l, h, ratioDemandé) {
       const r = Math.min(window.devicePixelRatio || 1, ratioDemandé ?? Q.ratio)
       surface.ratio = r; surface.largeur = l; surface.hauteur = h

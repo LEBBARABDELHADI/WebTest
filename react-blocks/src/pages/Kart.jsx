@@ -4,21 +4,22 @@ import Icon from '../components/Icon'
 import Kart from '../components/kart/Kart'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
-import { PERSOS } from '../lib/kart/kart'
+import { PERSOS, BOSS } from '../lib/kart/kart'
 import { CIRCUITS } from '../lib/kart/pistes'
-import { lire, écrire, appliquerBilan, donnerTrophée } from '../lib/kart/progression'
+import { lire, écrire, appliquerBilan, donnerTrophée, circuitOuvert, bossOuvert } from '../lib/kart/progression'
 import { créerSon } from '../lib/course/son'
-import { formaterTemps } from '../lib/course/course'
 
-// Page « Kart » : choix du personnage, coupe Aventure (4 circuits, points, trophées) ou course rapide, réglages, records.
-const ROSE = '#e0482a', OR = '#ffd23a'
-const EMOJI = { lézard: '🦎', pingouin: '🐧', robot: '🤖', chouette: '🦉', ours: '🐻', grenouille: '🐸' }
+// Page « Kart » : choix du pilote, mode Aventure (un trophée par circuit, puis le boss), coupe en 4 courses, course rapide,
+// contre-la-montre, réglages, palmarès et explications des commandes.
+const ROUGE = '#e0482a', OR = '#ffd23a'
 const DIFFS = [['facile', 'Facile'], ['normal', 'Normal'], ['difficile', 'Difficile']], QUAL = [['auto', 'Auto'], ['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']]
-const TOURS = [2, 3, 5], ADV = [3, 5, 7]
-const DÉF = { perso: 'zephyr', tours: 3, adversaires: 5, difficulté: 'normal', qualité: 'auto', autoGaz: null }
+const TOURS = [2, 3, 5], ADV = [3, 5, 7], IDS = CIRCUITS.map(c => c.id)
 const tactileAppareil = () => !!window.matchMedia?.('(pointer: coarse)').matches
 function qualitéAuto() { const t = tactileAppareil(), c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4; return !t ? (c >= 6 ? 'haute' : 'moyenne') : c <= 4 && m <= 2 ? 'basse' : 'moyenne' }
-const réglagesDe = p => { const r = p.réglages || {}; return { perso: PERSOS.some(x => x.id === r.perso) ? r.perso : DÉF.perso, tours: TOURS.includes(r.tours) ? r.tours : 3, adversaires: ADV.includes(r.adversaires) ? r.adversaires : 5, difficulté: DIFFS.some(d => d[0] === r.difficulté) ? r.difficulté : 'normal', qualité: QUAL.some(q => q[0] === r.qualité) ? r.qualité : 'auto', autoGaz: typeof r.autoGaz === 'boolean' ? r.autoGaz : null } }
+const réglagesDe = p => { const r = p.réglages || {}; return { perso: PERSOS.some(x => x.id === r.perso) ? r.perso : 'zephyr', tours: TOURS.includes(r.tours) ? r.tours : 3, adversaires: ADV.includes(r.adversaires) ? r.adversaires : 5, difficulté: DIFFS.some(d => d[0] === r.difficulté) ? r.difficulté : 'normal', qualité: QUAL.some(q => q[0] === r.qualité) ? r.qualité : 'auto', autoGaz: typeof r.autoGaz === 'boolean' ? r.autoGaz : null } }
+const chrono = t => { if (!Number.isFinite(t)) return '–'; const m = Math.floor(t / 60), s = Math.floor(t % 60), c = Math.floor((t * 100) % 100); return `${m}:${String(s).padStart(2, '0')}:${String(c).padStart(2, '0')}` }
+const couleurCircuit = c => `linear-gradient(120deg, ${c.déco.couleurRoute}, #${(c.déco.lave ? 0xff5a10 : c.déco.eau).toString(16).padStart(6, '0')})`
+const AMBIANCE = { plage: '🏖️', canyon: '🌵', temple: '🗿', lave: '🌋' }
 
 export default function KartPage() {
   const { espace } = useParams(), T = useTheme(), { mode, basculer } = useThemeMode(), [params, setParams] = useSearchParams()
@@ -28,17 +29,18 @@ export default function KartPage() {
   const autoGaz = r.autoGaz === null ? tactileAppareil() : r.autoGaz
   const changer = useCallback(ch => setR(av => { const nv = { ...av, ...ch }; setProfil(p => { const q = { ...p, réglages: nv }; écrire(q); return q }); return nv }), [])
 
-  const lancer = (circuitId, coupe) => {
+  // modes : 'aventure' (trophée du circuit), 'boss', 'coupe', 'rapide', 'clm' (contre-la-montre)
+  const lancer = (modeJeu, circuitId) => {
     let son; try { sonRef.current?.détruire(); son = créerSon(); son.activer() } catch { son = null }
     sonRef.current = son; setSonCourse(son); totauxRef.current = {}
-    setCourse({ circuitId, coupe: coupe ? { numéro: 1, total: CIRCUITS.length, totaux: {} } : null, recordAvant: profil.records[circuitId]?.temps ?? null })
+    setCourse({ mode: modeJeu, circuitId, coupe: modeJeu === 'coupe' ? { titre: 'Coupe des 4 circuits', numéro: 1, total: CIRCUITS.length, totaux: {} } : null, recordAvant: profil.records[circuitId]?.temps ?? null })
     if (tactileAppareil() && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {})
     setParams({ jeu: 'kart' })
   }
   const menu = useCallback(() => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); try { screen.orientation?.unlock?.() } catch { /* non supporté */ } setParams({}, { replace: true }) }, [setParams])
   const fin = useCallback(b => {
     setProfil(p => {
-      let q = appliquerBilan(p, b)
+      let q = appliquerBilan(p, { ...b, mode: course?.mode })
       if (course?.coupe) {
         const tot = { ...course.coupe.totaux }; for (const x of b.résultats) tot[x.id] = (tot[x.id] || 0) + x.points; totauxRef.current = tot
         if (course.coupe.numéro === course.coupe.total) { const rang = Object.entries(tot).sort((a, c) => c[1] - a[1]).findIndex(([id]) => id === 'joueur') + 1; q = donnerTrophée(q, rang) }
@@ -46,20 +48,23 @@ export default function KartPage() {
       écrire(q); return q
     })
   }, [course])
-  const suivant = useCallback(() => setCourse(c => c && c.coupe ? { circuitId: CIRCUITS[c.coupe.numéro % CIRCUITS.length].id, coupe: { ...c.coupe, numéro: c.coupe.numéro + 1, totaux: totauxRef.current }, recordAvant: null } : c), [])
+  const suivant = useCallback(() => setCourse(c => (c && c.coupe ? { ...c, circuitId: CIRCUITS[c.coupe.numéro % CIRCUITS.length].id, coupe: { ...c.coupe, numéro: c.coupe.numéro + 1, totaux: totauxRef.current }, recordAvant: null } : c)), [])
   useEffect(() => { if (!jouer && sonRef.current) { sonRef.current.détruire(); sonRef.current = null } }, [jouer])
   useEffect(() => () => { sonRef.current?.détruire(); sonRef.current = null }, [])
 
   const carte = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, padding: 16, marginBottom: 14 }
-  const titre = { fontFamily: grotesk, fontSize: 11.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '16px 0 10px' }
-  const choix = a => ({ minHeight: 42, padding: '0 14px', borderRadius: 12, border: `2px solid ${a ? ROSE : T.border}`, background: a ? ROSE : 'transparent', color: a ? '#fff' : T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 14, cursor: 'pointer' })
+  const titre = { fontFamily: grotesk, fontSize: 11.5, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '18px 0 10px' }
+  const choix = a => ({ minHeight: 42, padding: '0 14px', borderRadius: 12, border: `2px solid ${a ? ROUGE : T.border}`, background: a ? ROUGE : 'transparent', color: a ? '#fff' : T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 14, cursor: 'pointer' })
   const seg = (vals, val, f, lib = v => v, aria) => <div role="radiogroup" aria-label={aria} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{vals.map(v => <button key={String(v)} type="button" role="radio" aria-checked={v === val} onClick={() => f(v)} style={choix(v === val)}>{lib(v)}</button>)}</div>
-  const perso = PERSOS.find(p => p.id === r.perso) || PERSOS[0], st = profil.stats, tr = profil.trophées
-  const barre = (nom, v) => <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: 8, alignItems: 'center', fontSize: 12 }}><span>{nom}</span><div style={{ height: 7, borderRadius: 4, background: T.border, overflow: 'hidden' }}><div style={{ width: `${Math.round(Math.max(0.1, Math.min(1, (v - 0.75) / 0.55)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${OR}, ${ROSE})` }} /></div></div>
+  const perso = PERSOS.find(p => p.id === r.perso) || PERSOS[0], st = profil.stats, tr = profil.trophées, av = profil.aventure
+  const barre = (nom, v) => <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: 8, alignItems: 'center', fontSize: 12 }}><span>{nom}</span><div style={{ height: 7, borderRadius: 4, background: T.border, overflow: 'hidden' }}><div style={{ width: `${Math.round(Math.max(0.1, Math.min(1, (v - 0.75) / 0.55)) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${OR}, ${ROUGE})` }} /></div></div>
+  const gros = (primaire = true) => ({ ...choix(primaire), minHeight: 46, padding: '0 20px', fontSize: 15 })
+  const nbTrophées = IDS.filter(id => av.trophées[id]).length
 
   if (jouer && course) {
-    const réglagesCourse = { circuitId: course.circuitId, persoId: r.perso, adversaires: r.adversaires, tours: r.tours, difficulté: r.difficulté, qualité: r.qualité === 'auto' ? qualitéAuto() : r.qualité, autoGaz, recordAvant: course.recordAvant }
-    return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#000' }}><Kart key={`${course.circuitId}-${course.coupe?.numéro || 0}`} réglages={réglagesCourse} son={sonCourse} coupe={course.coupe} onFin={fin} onSuivant={suivant} onMenu={menu} /></div>
+    const clm = course.mode === 'clm', boss = course.mode === 'boss'
+    const réglagesCourse = { mode: course.mode, circuitId: course.circuitId, persoId: r.perso, adversaires: clm ? 0 : course.mode === 'aventure' ? 5 : r.adversaires, tours: boss || course.mode === 'aventure' ? 3 : r.tours, difficulté: course.mode === 'aventure' ? ['facile', 'normal', 'normal', 'difficile'][IDS.indexOf(course.circuitId)] || 'normal' : r.difficulté, qualité: r.qualité === 'auto' ? qualitéAuto() : r.qualité, autoGaz, recordAvant: course.recordAvant, boss, objets: !clm }
+    return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#000' }}><Kart key={`${course.mode}-${course.circuitId}-${course.coupe?.numéro || 0}`} réglages={réglagesCourse} son={sonCourse} coupe={course.coupe} onFin={fin} onSuivant={suivant} onMenu={menu} /></div>
   }
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 40px' }}>
@@ -69,47 +74,80 @@ export default function KartPage() {
           <BoutonIcone icon={mode === 'sombre' ? 'soleil' : 'lune'} title={mode === 'sombre' ? 'Thème clair' : 'Thème sombre'} onClick={basculer} />
         </div>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 6px', lineHeight: 1.1 }}>🏁 Kart</h1>
-        <p style={{ margin: '0 0 14px', color: T.textMuted, fontSize: 14.5, lineHeight: 1.55 }}>Course de karts façon arcade : dérape dans les virages pour charger un turbo, ramasse des fruits et des boîtes à objets (fusée, bombe, caisse piégée, turbo, bouclier) et finis premier pour gagner des trophées. Personnages, circuits et sons 100 % originaux, inspirés du genre des jeux de kart.</p>
+        <p style={{ margin: '0 0 14px', color: T.textMuted, fontSize: 14.5, lineHeight: 1.55 }}>Course de karts façon jeux de kart des années 1990 : saute et glisse dans les virages, tape TURBO quand la jauge passe au rouge (jusqu'à 3 turbos par glissade), ramasse les fruits et les caisses « ? », et gagne les 4 trophées pour défier le boss. Personnages, circuits, musique et sons 100 % originaux.</p>
         {profil.avertissement && <div role="alert" style={{ ...carte, borderColor: '#d97706', fontSize: 13 }}>Ta sauvegarde n'a pas pu être lue ; une copie est conservée dans ce navigateur.</div>}
+
         <h2 style={{ ...titre, marginTop: 4 }}>Ton pilote</h2>
         <div style={carte}>
-          <div role="radiogroup" aria-label="Personnage" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 12 }}>
-            {PERSOS.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === r.perso} data-perso={p.id} onClick={() => changer({ perso: p.id })} style={{ ...choix(p.id === r.perso), minHeight: 74, display: 'grid', gap: 2, padding: '6px 8px', textAlign: 'center' }}><span style={{ fontSize: 30 }}>{EMOJI[p.espèce]}</span><span>{p.nom}</span></button>)}
+          <div role="radiogroup" aria-label="Personnage" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginBottom: 12 }}>
+            {PERSOS.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === r.perso} data-perso={p.id} onClick={() => changer({ perso: p.id })} style={{ ...choix(p.id === r.perso), minHeight: 78, display: 'grid', gap: 2, padding: '6px 8px', textAlign: 'center' }}><span style={{ fontSize: 32 }}>{p.emoji}</span><span>{p.nom}</span></button>)}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}><span style={{ width: 22, height: 22, borderRadius: 11, background: `#${perso.kart.toString(16).padStart(6, '0')}`, border: `2px solid ${T.border}` }} /><strong data-perso-nom>{perso.nom}</strong><span style={{ color: T.textMuted, fontSize: 13 }}>{perso.espèce}</span></div>
           <div style={{ color: T.textMuted, fontSize: 13, marginBottom: 8 }}>{perso.desc}</div>
           <div style={{ display: 'grid', gap: 5 }}>{barre('Vitesse', perso.vitesse)}{barre('Accélération', perso.accél)}{barre('Maniabilité', perso.adhérence)}{barre('Poids', perso.poids)}</div>
         </div>
-        <h2 style={titre}>Jouer</h2>
+
+        <h2 style={titre}>Aventure</h2>
+        <div style={carte} data-aventure>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+            <strong style={{ fontFamily: grotesk, fontSize: 16 }}>Gagne un trophée sur chaque circuit</strong>
+            <span style={{ fontFamily: grotesk, fontWeight: 800 }}>🏆 {nbTrophées}/{IDS.length}{av.boss ? ' · 👑 boss battu' : ''}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+            {CIRCUITS.map((c, i) => {
+              const ouvert = circuitOuvert(profil, IDS, i), gagné = !!av.trophées[c.id]
+              return (
+                <button key={c.id} type="button" disabled={!ouvert} data-aventure-circuit={c.id} onClick={() => lancer('aventure', c.id)} aria-label={ouvert ? `Aventure : ${c.nom}` : `${c.nom} verrouillé : gagne d'abord le trophée précédent`}
+                  style={{ textAlign: 'left', padding: 12, borderRadius: 14, border: `2px solid ${gagné ? OR : T.border}`, background: T.bg, color: T.text, opacity: ouvert ? 1 : 0.5, cursor: ouvert ? 'pointer' : 'not-allowed', display: 'grid', gap: 4 }}>
+                  <div style={{ height: 8, borderRadius: 4, background: couleurCircuit(c) }} />
+                  <span style={{ fontFamily: grotesk, fontWeight: 800 }}>{AMBIANCE[c.id]} {c.nom}</span>
+                  <span style={{ fontSize: 12.5, color: T.textMuted }}>{gagné ? '🏆 Trophée gagné — rejouer' : ouvert ? 'Finis 1er pour gagner le trophée' : '🔒 Gagne le trophée précédent'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 14, border: `2px solid ${bossOuvert(profil, IDS) ? '#ff3a3a' : T.border}`, flexWrap: 'wrap', opacity: bossOuvert(profil, IDS) ? 1 : 0.55 }}>
+            <span style={{ fontSize: 36 }}>{BOSS.emoji}</span>
+            <div style={{ flex: '1 1 200px' }}><strong>Défier {BOSS.nom}</strong><div style={{ fontSize: 12.5, color: T.textMuted }}>{bossOuvert(profil, IDS) ? 'Course en duel sur la Grotte de Lave. Il sème des caisses et des fioles derrière lui.' : 'Gagne les 4 trophées pour l\'affronter.'}</div></div>
+            <button type="button" data-action="boss" disabled={!bossOuvert(profil, IDS)} onClick={() => lancer('boss', 'lave')} style={{ ...gros(true), background: '#c81a1a', borderColor: '#c81a1a', cursor: bossOuvert(profil, IDS) ? 'pointer' : 'not-allowed' }}>{av.boss ? 'Revanche ▶' : 'Défier ▶'}</button>
+          </div>
+        </div>
+
+        <h2 style={titre}>Coupe et course rapide</h2>
         <div style={{ ...carte, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 230px' }}><strong>🏆 Coupe Aventure</strong><div style={{ color: T.textMuted, fontSize: 13 }}>{CIRCUITS.length} circuits à la suite, des points à chaque course (10 au premier) et un trophée au classement final.</div></div>
-          <button type="button" data-action="coupe" onClick={() => lancer(CIRCUITS[0].id, true)} style={{ ...choix(true), minHeight: 50, padding: '0 24px', fontSize: 16 }}>Lancer la coupe ▶</button>
+          <div style={{ flex: '1 1 230px' }}><strong>🏆 Coupe des 4 circuits</strong><div style={{ color: T.textMuted, fontSize: 13 }}>4 courses à la suite, des points à chaque course (10 au premier) et un trophée d'or, d'argent ou de bronze au classement final.</div></div>
+          <button type="button" data-action="coupe" onClick={() => lancer('coupe', CIRCUITS[0].id)} style={gros(true)}>Lancer la coupe ▶</button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 14 }}>
-          {CIRCUITS.map(c => { const rec = profil.records[c.id]; return (
-            <button key={c.id} type="button" data-circuit={c.id} onClick={() => lancer(c.id, false)} style={{ ...carte, margin: 0, textAlign: 'left', cursor: 'pointer', color: T.text, display: 'grid', gap: 4 }}>
-              <div style={{ height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${c.déco.route}, #${c.déco.eau.toString(16).padStart(6, '0')})` }} />
-              <strong style={{ fontFamily: grotesk, fontSize: 16 }}>{c.nom}</strong><span style={{ color: T.textMuted, fontSize: 12.5 }}>{c.description}</span>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>{rec ? `Record : ${formaterTemps(rec.temps)}` : 'Course rapide ▶'}</span>
-            </button>) })}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 14 }}>
+          {CIRCUITS.map(c => { const rec = profil.records[c.id], clm = profil.recordsClm[c.id]; return (
+            <div key={c.id} style={{ ...carte, margin: 0, display: 'grid', gap: 6 }}>
+              <div style={{ height: 8, borderRadius: 4, background: couleurCircuit(c) }} />
+              <strong style={{ fontFamily: grotesk, fontSize: 15.5 }}>{AMBIANCE[c.id]} {c.nom}</strong><span style={{ color: T.textMuted, fontSize: 12.5 }}>{c.description}</span>
+              <span style={{ fontSize: 12 }}>{rec ? `Meilleur tour : ${chrono(rec.temps)}` : 'Pas encore de record'}{clm ? ` · chrono : ${chrono(clm.temps)}` : ''}</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" data-circuit={c.id} onClick={() => lancer('rapide', c.id)} style={{ ...choix(true), minHeight: 38 }}>Course ▶</button><button type="button" data-clm={c.id} onClick={() => lancer('clm', c.id)} style={{ ...choix(false), minHeight: 38 }}>⏱️ Contre-la-montre</button></div>
+            </div>) })}
         </div>
+
         <h2 style={titre}>Réglages</h2>
         <div style={{ ...carte, display: 'grid', gap: 14 }}>
-          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Tours par course</div>{seg(TOURS, r.tours, v => changer({ tours: v }), v => v, 'Tours')}</div>
-          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Adversaires</div>{seg(ADV, r.adversaires, v => changer({ adversaires: v }), v => v, 'Adversaires')}</div>
-          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Niveau</div>{seg(DIFFS.map(d => d[0]), r.difficulté, v => changer({ difficulté: v }), v => DIFFS.find(d => d[0] === v)[1], 'Niveau')}</div>
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, minHeight: 32 }}><input type="checkbox" checked={autoGaz} onChange={e => changer({ autoGaz: e.target.checked })} style={{ accentColor: ROSE, width: 20, height: 20 }} /><span><strong>Accélération automatique</strong> <span style={{ color: T.textMuted, fontSize: 13 }}>— tu gères le volant, le dérapage, le frein et les objets</span></span></label>
+          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Tours (coupe, course rapide, contre-la-montre)</div>{seg(TOURS, r.tours, v => changer({ tours: v }), v => v, 'Tours')}</div>
+          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Adversaires (coupe, course rapide)</div>{seg(ADV, r.adversaires, v => changer({ adversaires: v }), v => v, 'Adversaires')}</div>
+          <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Niveau (coupe, course rapide)</div>{seg(DIFFS.map(d => d[0]), r.difficulté, v => changer({ difficulté: v }), v => DIFFS.find(d => d[0] === v)[1], 'Niveau')}</div>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, minHeight: 32 }}><input type="checkbox" checked={autoGaz} onChange={e => changer({ autoGaz: e.target.checked })} style={{ accentColor: ROUGE, width: 20, height: 20 }} /><span><strong>Accélération automatique</strong> <span style={{ color: T.textMuted, fontSize: 13 }}>— conseillée sur téléphone</span></span></label>
           <div><div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Qualité graphique</div>{seg(QUAL.map(q => q[0]), r.qualité, v => changer({ qualité: v }), v => QUAL.find(q => q[0] === v)[1], 'Qualité')}</div>
         </div>
+
         <h2 style={titre}>Palmarès</h2>
-        <div style={{ ...carte, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, textAlign: 'center' }}>
-          {[['🥇 Or', tr.or], ['🥈 Argent', tr.argent], ['🥉 Bronze', tr.bronze], ['Courses', st.courses], ['Victoires', st.victoires], ['Podiums', st.podiums]].map(([n, v]) => <div key={n} style={{ border: `1px solid ${T.border}`, borderRadius: 12, padding: '8px 4px' }}><div style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 22 }}>{v}</div><div style={{ color: T.textMuted, fontSize: 12 }}>{n}</div></div>)}
+        <div style={{ ...carte, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 10, textAlign: 'center' }}>
+          {[['🏆 Aventure', `${nbTrophées}/${IDS.length}`], ['👑 Boss', av.boss ? 'battu' : '–'], ['🥇 Or', tr.or], ['🥈 Argent', tr.argent], ['🥉 Bronze', tr.bronze], ['Courses', st.courses], ['Victoires', st.victoires], ['Podiums', st.podiums]].map(([n, v]) => <div key={n} style={{ border: `1px solid ${T.border}`, borderRadius: 12, padding: '8px 4px' }}><div style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 20 }}>{v}</div><div style={{ color: T.textMuted, fontSize: 12 }}>{n}</div></div>)}
         </div>
-        <h2 style={titre}>Commandes</h2>
+
+        <h2 style={titre}>Comment jouer</h2>
         <div style={{ ...carte, fontSize: 13.5, lineHeight: 1.8 }}>
-          <div><strong>Téléphone</strong> : pose le doigt dans la moitié gauche de l'écran et glisse pour tourner. À droite : DÉRAPAGE (maintiens-le en tournant, relâche pour un turbo), OBJET, FREIN (et GAZ si l'accélération automatique est coupée).</div>
-          <div><strong>Clavier</strong> : ← → volant · ↑ gaz · ↓ frein/recul · Espace dérapage · E objet (frein tenu : lâché derrière) · P pause · M son. <strong>Manette</strong> : stick, RT gaz, LT frein, R1 dérapage, X objet.</div>
-          <div style={{ color: T.textMuted }}>Astuces : accélère pile quand les feux s'éteignent pour un départ turbo (trop tôt, le moteur se noie). Chaque fruit (jusqu'à 10) augmente ta vitesse. Les plaques jaunes au sol donnent un turbo.</div>
+          <div><strong>Glissade et turbo</strong> : maintiens SAUT en tournant pour partir en glissade. La jauge sous le compteur se remplit : quand elle passe dans le rouge (et que la fumée devient noire, le bouton TURBO s'allume), tape TURBO. Jusqu'à 3 turbos par glissade, de plus en plus forts. Trop tard, le moteur pétarade.</div>
+          <div><strong>Objets</strong> : 🚀 fusée à tête chercheuse · 💣 bombe qui roule (ré-appuie pour la faire exploser) · 🧨 caisse TNT : posée derrière toi, elle se colle sur la tête de celui qui la touche (il doit sauter 4 fois avant qu'elle explose) · 🧪 fiole · 🛡️ bouclier · ⚡ turbo · ⏰ horloge (ralentit tout le monde) · 🗿 masque (invincible et rapide). Avec 10 fruits, les objets sont plus puissants (cadre rouge). Frein tenu : l'objet part derrière.</div>
+          <div><strong>Départ turbo</strong> : accélère pile au feu vert (trop tôt, le moteur se noie). <strong>Tremplins</strong> : un long saut donne un turbo à l'atterrissage. <strong>Plaques vertes</strong> : turbo.</div>
+          <div><strong>Téléphone</strong> : volant à gauche (pose le doigt et glisse), SAUT, TURBO, OBJET et FREIN à droite. <strong>Clavier</strong> : ← → volant · ↑ gaz · ↓ frein · Espace saut/glissade · Maj turbo · E objet · P pause · M son. <strong>Manette</strong> : stick, RT gaz, LT frein, R1 glissade, L1 turbo, B objet.</div>
         </div>
       </div>
     </div>

@@ -26,7 +26,7 @@ function bilanTarzan() {
   const p = migrer(lireJSON('react-blocs-tarzan'))
   return { étoiles: étoilesTotal(p.niveaux), total: NIVEAUX_NORMAUX * 3, pourcent: pourcentageTotal(p.niveaux), parties: p.parties || 0 }
 }
-function bilanKart() { const p = lireJSON('react-blocs-kart'), s = p?.stats || {}, t = p?.trophées || {}; return { courses: Number(s.courses) || 0, or: Number(t.or) || 0 } }
+function bilanKart() { const p = lireJSON('react-blocs-kart'), s = p?.stats || {}, a = p?.aventure?.trophées || {}; return { courses: Number(s.courses) || 0, trophées: Object.keys(a).length } }
 function bilanCourse() {
   const p = lireJSON('react-blocs-course'), s = p?.stats || {}
   return { courses: Number(s.courses) || 0, victoires: Number(s.victoires) || 0 }
@@ -71,9 +71,9 @@ export default function Jeux() {
       pastille: { background: '#ffcf3a', color: '#241a00' },
     },
     {
-      id: 'kart', to: `/jeux/${espace}/kart`, emoji: '🏁', nom: 'Kart', accroche: 'Course de karts façon arcade',
-      détail: 'Dérape pour charger des turbos, ramasse des fruits, lance fusées et bombes, et gagne des trophées dans la coupe Aventure.',
-      stats: kart.courses ? `🏆 ${kart.or} trophée${kart.or > 1 ? 's' : ''} d'or · ${kart.courses} course${kart.courses > 1 ? 's' : ''}` : '6 pilotes, 4 circuits',
+      id: 'kart', to: `/jeux/${espace}/kart`, emoji: '🏁', nom: 'Kart', accroche: 'Karts façon années 1990 : glissades, turbos, objets',
+      détail: 'Saute, glisse et tape TURBO au bon moment, ramasse les fruits et les caisses « ? », lance fusées et caisses TNT, gagne les 4 trophées de l\'Aventure puis bats le boss.',
+      stats: kart.courses ? `🏆 ${kart.trophées}/4 trophées · ${kart.courses} course${kart.courses > 1 ? 's' : ''}` : '6 pilotes, 4 circuits, 1 boss',
       style: { background: 'linear-gradient(135deg, #2a1450, #d0482a 70%, #ffb02a)', color: '#fff', border: '3px solid rgba(255,255,255,.25)' },
       pastille: { background: '#ffd23a', color: '#2a1a00' },
     },

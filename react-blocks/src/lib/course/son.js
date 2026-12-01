@@ -54,6 +54,8 @@ export function créerSon() {
   return {
     activer,
     actif: () => !!ctx && ctx.state === 'running',
+    // contexte audio et sortie générale (pour brancher une musique qui suit le volume et la coupure du son)
+    contexte: () => (ctx && maître ? { ctx, sortie: maître, bruit: tampon } : null),
     estMuet: () => muet,
     volume: () => volume,
     régler(v) { muet = !!v; écrire(CLÉ_MUET, muet ? '1' : '0'); if (maître) maître.gain.setTargetAtTime(muet ? 0 : volume, t(), 0.02) },
