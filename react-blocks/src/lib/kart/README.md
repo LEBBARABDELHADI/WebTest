@@ -12,7 +12,9 @@ Jeu original inspiré du genre des jeux de kart PlayStation : aucun personnage, 
 | `persos3d.js` | Pilotes articulés façon mascottes : grosse tête, yeux qui clignent, sourcils, bouche, bras sur le volant, expressions (turbo, peur, saut, joie, tristesse), portraits rendus en 3D |
 | `vitrine.js` | Aperçu 3D du pilote choisi dans le menu |
 | `jeu.js` | Relie la simulation et le rendu : caméra basse de poursuite, particules, sons, musique, état pour l'interface |
-| `musique.js` | Musiques originales jouées par WebAudio : un morceau par circuit (calypso, western, tribal, rock), le boss, jingles de victoire et de défaite ; accélère au dernier tour |
+| `musique.js` | Musiques originales jouées par WebAudio : un morceau par circuit (calypso, western, tribal, rock), le boss, jingles de victoire et de défaite ; accélère au dernier tour ; lecture en boucle d'une musique choisie par le joueur |
+| `fichiers.js` | Fichiers personnels du joueur gardés dans le navigateur (IndexedDB) : musiques par circuit ou pour toutes les courses, modèle 3D du pilote |
+| `modele.js` | Modèle 3D personnel (.glb) : lecture, mise à l'échelle (y compris modèles à squelette), orientation, choix de l'animation (assise ou d'attente par défaut, déplacement de la racine figé pour rester dans le kart), portrait pour le classement |
 | `entrees.js` | Clavier, manette, écran tactile → `{ volant, gaz, frein, saut, turbo, objet }` |
 | `progression.js` | Sauvegarde : réglages, records, contre-la-montre, trophées de coupe, Aventure (trophées par circuit, boss) |
 

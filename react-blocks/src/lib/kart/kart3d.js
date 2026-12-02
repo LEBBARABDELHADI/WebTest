@@ -49,7 +49,8 @@ function masque() {
   return m
 }
 
-export function créerKart3D(perso) {
+// options.pilote : pilote déjà construit (modèle 3D personnel), à la place du pilote dessiné par le jeu
+export function créerKart3D(perso, { pilote: piloteFourni = null } = {}) {
   const M = matériaux(), racine = new THREE.Group(), caisse = new THREE.Group(); racine.add(caisse)
   const k = perso.kart, sombre = 0x1a1b20, métal = 0xb8bec8
   // ----- châssis (une géométrie) -----
@@ -76,7 +77,7 @@ export function créerKart3D(perso) {
   const volantG = new THREE.Group(); volantG.position.set(0.52, 1.0, 0); volantG.rotation.z = 0.75; caisse.add(volantG)
   const volant = new THREE.Mesh(vl.géométrie(), M.mat); volant.rotation.y = Math.PI / 2; volantG.add(volant)
   // ----- pilote articulé (buste, tête expressive, bras sur le volant) -----
-  const pilote = créerPilote3D(perso); pilote.groupe.position.set(-0.32, 0.72, 0); caisse.add(pilote.groupe)
+  const pilote = piloteFourni || créerPilote3D(perso); pilote.groupe.position.set(-0.32, 0.72, 0); caisse.add(pilote.groupe)
   // ----- roues (pneu + jante dans une géométrie) -----
   const roues = []
   for (const [x, z, av] of [[1.12, 0.86, true], [1.12, -0.86, true], [-1.02, 0.92, false], [-1.02, -0.92, false]]) {

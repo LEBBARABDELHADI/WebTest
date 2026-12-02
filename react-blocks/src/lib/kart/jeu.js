@@ -8,7 +8,8 @@ import { PERSOS, PAS, persoPar, BOSS, FENÊTRE } from './kart.js'
 import { créerPartie, avancerPartie, résultats } from './partie.js'
 import { construireDécor } from './decor.js'
 import { créerKart3D, animerKart3D } from './kart3d.js'
-import { créerMusique } from './musique.js'
+import { créerMusique, créerMusiquePerso } from './musique.js'
+import { créerPilotePerso, portraitPerso } from './modele.js'
 import { portraitsDe } from './persos3d.js'
 
 export const NOMS_OBJETS = { fusée: 'Fusée', bombe: 'Bombe', tnt: 'Caisse TNT', fiole: 'Fiole', bouclier: 'Bouclier', turbo: 'Turbo', horloge: 'Horloge', masque: 'Masque' }
@@ -45,7 +46,7 @@ function créerParticules(scène, capacité, additif) {
 }
 
 export function créerJeuKart(canvas, opts = {}) {
-  const { circuitId = 'plage', persoId = 'zephyr', adversaires = 5, tours = 3, difficulté = 'normal', qualité = 'moyenne', graine = 1, son = null, auto = false, boss = false, objets = true, musique: avecMusique = true } = opts
+  const { circuitId = 'plage', persoId = 'zephyr', adversaires = 5, tours = 3, difficulté = 'normal', qualité = 'moyenne', graine = 1, son = null, auto = false, boss = false, objets = true, musique: avecMusique = true, musiquePerso = null, pilotePerso = null } = opts
   const circuit = créerCircuit(circuitId), D = circuit.def.déco
   const participants = [{ id: 'joueur', nom: 'Toi', humain: true, perso: persoId }]
   if (boss) participants.push({ id: 'boss', nom: BOSS.nom, perso: BOSS.id, boss: true })
@@ -59,10 +60,11 @@ export function créerJeuKart(canvas, opts = {}) {
   sc.hémi.color.setHex(D.lumière.hémi[0]); sc.hémi.groundColor.setHex(D.lumière.hémi[1]); sc.hémi.intensity = D.lumière.hémi[2]
   sc.soleil.color.setHex(D.lumière.soleil[0]); sc.soleil.intensity = D.lumière.soleil[1]; sc.scène.environmentIntensity = caverne ? 0.35 : 0.8
   const décor = construireDécor(circuit, { qualité }); sc.scène.add(décor.groupe)
-  const karts3D = P.karts.map(k => { const o = créerKart3D(persoPar(k.perso.id)); sc.scène.add(o.groupe); return { o, k } })
+  const karts3D = P.karts.map(k => { let pilote = null; if (k.humain && pilotePerso) { try { pilote = créerPilotePerso(pilotePerso.modèle, pilotePerso.réglages) } catch { pilote = null } } const o = créerKart3D(persoPar(k.perso.id), { pilote }); sc.scène.add(o.groupe); return { o, k } })
   const fumée = créerParticules(sc.scène, 420, false), feu = créerParticules(sc.scène, 520, true)
-  const musique = son && avecMusique ? créerMusique(son, { thème: boss ? 'boss' : circuitId }) : null
+  const musique = son && avecMusique ? (musiquePerso ? créerMusiquePerso(son, musiquePerso) : créerMusique(son, { thème: boss ? 'boss' : circuitId })) : null
   const portraits = portraitsDe([...new Set(P.karts.map(k => k.perso.id))].map(persoPar))
+  if (pilotePerso) { const image = portraitPerso(pilotePerso.modèle, pilotePerso.réglages); if (image) portraits[persoId] = image }     // les adversaires n'ont jamais le personnage du joueur
   const etat = { capVue: joueur.cap, posCam: new THREE.Vector3(), init: false, acc: 0, t: 0, messages: [], pause: false, ratio: sc.qualité.ratio, moyenne: 16.7, images: 0, orbite: 0, secousse: 0, fov: 72, dernierTour: false }
   const message = (texte, ton = 'info', durée = 1.6) => { etat.messages = etat.messages.filter(m => m.texte !== texte); etat.messages.push({ texte, ton, jusqu: etat.t + durée }) }
   const projMesh = new Map(), sphère = new THREE.SphereGeometry(1, 16, 12), boules = []

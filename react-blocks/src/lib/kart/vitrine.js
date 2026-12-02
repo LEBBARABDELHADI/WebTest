@@ -4,6 +4,7 @@ import { THREE } from '../course/geo3d.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { créerKart3D, animerKart3D } from './kart3d.js'
 import { persoPar } from './kart.js'
+import { créerPilotePerso } from './modele.js'
 
 export function créerVitrine(canvas, { qualité = 'moyenne' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: qualité !== 'basse', alpha: true, powerPreference: 'high-performance' })
@@ -16,17 +17,31 @@ export function créerVitrine(canvas, { qualité = 'moyenne' } = {}) {
   scène.add(plateau, anneau)
   const caméra = new THREE.PerspectiveCamera(30, 1, 0.1, 100), cache = new Map()
   const FACE = -Math.PI / 2 + 0.55          // le pilote regarde la caméra, de trois quarts
-  const état = { décalage: 0, lacet: FACE, glisse: null, reprise: 0, visible: true, kart: null, id: 0, dernier: 0, t: 0, fête: 0, largeur: 0 }
+  const état = { décalage: 0, lacet: FACE, glisse: null, reprise: 0, visible: true, kart: null, montré: null, id: 0, dernier: 0, t: 0, fête: 0, largeur: 0 }
   const faux = { x: 0, y: 0, z: 0, cap: 0, giration: 0, dérive: 0, spin: 0, h: 0, vh: 0, enLair: false, réserve: 0, puissance: 1, masque: 0, bouclier: 0, tnt: 0, volant: 0, dist: 0, arrivé: false, position: 1, fruits: 0 }
   function cadrer() {
     if (!état.largeur) return
     const fovV = (caméra.fov * Math.PI) / 360, fovH = Math.atan(Math.tan(fovV) * caméra.aspect), d = Math.max(3.1 / Math.sin(fovH), 2.1 / Math.sin(fovV))
     caméra.position.set(0, 1.6 + d * 0.13, d); caméra.lookAt(0, 1.3, 0)
   }
-  function montrer(id) {
+  // libère les géométries d'un kart, sauf celles du modèle personnel (partagées avec le fichier chargé)
+  const libérer = o => { const garder = new Set(); if (o.pilote?.perso) o.pilote.groupe.traverse(x => { if (x.geometry) garder.add(x.geometry) }); o.groupe.traverse(x => { if (x.geometry && !garder.has(x.geometry)) x.geometry.dispose() }) }
+  // perso : { modèle, réglages } pour montrer le modèle 3D personnel à la place du pilote du jeu
+  function montrer(id, perso = null) {
     if (état.kart) scène.remove(état.kart.groupe)
-    let o = cache.get(id); if (!o) { o = créerKart3D(persoPar(id)); cache.set(id, o) }
-    scène.add(o.groupe); état.kart = o; état.fête = 1.8; état.décalage = 0
+    const clé = perso ? `${id}|perso|${perso.version}` : id
+    let o = cache.get(clé)
+    if (!o) {
+      let pilote = null
+      if (perso) {
+        // un seul kart à modèle personnel en mémoire : chaque réglage (taille, hauteur, animation…) en construit un nouveau
+        for (const [c, ancien] of cache) if (c.includes('|perso|')) { libérer(ancien); cache.delete(c) }
+        try { pilote = créerPilotePerso(perso.modèle, perso.réglages) } catch { pilote = null }
+      }
+      o = créerKart3D(persoPar(id), { pilote }); cache.set(clé, o)
+    }
+    scène.add(o.groupe); état.kart = o
+    if (id !== état.montré) { état.fête = 1.8; état.décalage = 0; état.montré = id }       // la fête seulement quand on change de pilote, pas à chaque réglage
   }
   function taille(l, h) { if (!l || !h) return; état.largeur = l; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(l, h, false); caméra.aspect = l / h; caméra.updateProjectionMatrix(); cadrer() }
   const bas = e => { état.glisse = { x: e.clientX, l: état.décalage }; try { canvas.setPointerCapture(e.pointerId) } catch { /* ignoré */ } }
@@ -49,7 +64,8 @@ export function créerVitrine(canvas, { qualité = 'moyenne' } = {}) {
   }
   état.id = requestAnimationFrame(t => { état.dernier = t; boucle(t) })
   return {
-    montrer, taille, voir(v) { état.visible = !!v },
+    scène, montrer, taille, voir(v) { état.visible = !!v },
+    mémoire: () => ({ karts: cache.size, géométries: renderer.info.memory.geometries }),
     détruire() {
       cancelAnimationFrame(état.id); canvas.removeEventListener('pointerdown', bas); canvas.removeEventListener('pointermove', bouge); canvas.removeEventListener('pointerup', haut); canvas.removeEventListener('pointercancel', haut)
       scène.traverse(o => { if (o.geometry) o.geometry.dispose() }); env.dispose(); renderer.dispose(); renderer.forceContextLoss?.()

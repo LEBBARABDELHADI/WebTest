@@ -185,3 +185,27 @@ export function créerMusique(son, { thème = 'plage' } = {}) {
     },
   }
 }
+
+// Musique personnelle (fichier audio choisi par le joueur) : jouée en boucle à la place de la musique du jeu, avec la même interface.
+// Elle passe par la sortie générale du jeu (volume et coupure du son), accélère légèrement au dernier tour, et laisse place au jingle de fin.
+export function créerMusiquePerso(son, données, { volume = 0.8 } = {}) {
+  let tampon = null, source = null, gain = null, voulu = musiqueActivée(), en = false, vitesse = 1, décodage = null, minuteur = 0
+  const décoder = () => {
+    const c = son.contexte?.(); if (!c || décodage || tampon) return
+    décodage = c.ctx.decodeAudioData(données.slice(0)).then(b => { tampon = b; if (en) jouer() }).catch(() => { tampon = null })
+  }
+  function jouer() {
+    const c = son.contexte?.(); if (!c || !tampon || source || !voulu || c.ctx.state !== 'running') return
+    gain = c.ctx.createGain(); gain.gain.value = volume; gain.connect(c.sortie)
+    source = c.ctx.createBufferSource(); source.buffer = tampon; source.loop = true; source.playbackRate.value = vitesse; source.connect(gain); source.start()
+  }
+  function couper() { try { source?.stop() } catch { /* déjà arrêtée */ } source = null; try { gain?.disconnect() } catch { /* déjà débranché */ } gain = null }
+  return {
+    démarrer() { en = true; décoder(); jouer(); clearInterval(minuteur); minuteur = setInterval(() => { décoder(); if (en && !source) jouer() }, 400) },
+    arrêter() { en = false; clearInterval(minuteur); couper() },
+    accélérer(f = 1.12) { vitesse = f > 1 ? 1.06 : 1; if (source) source.playbackRate.value = vitesse },
+    activer(v) { voulu = !!v; réglerMusique(voulu); if (!voulu) couper(); else if (en) jouer() },
+    activée: () => voulu,
+    jingle(type) { en = false; clearInterval(minuteur); couper(); créerMusique(son).jingle(type) },
+  }
+}

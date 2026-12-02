@@ -172,16 +172,16 @@ function construireBras(espèce, côté) {
 
 // Pilote complet, articulé ; ses origines : le siège
 export function créerPilote3D(perso) {
-  const M = mats(), esp = perso.espèce, groupe = new THREE.Group()
-  const buste = new THREE.Mesh(construireBuste(esp), M.mat); buste.castShadow = true; groupe.add(buste)
+  const M = mats(), esp = perso.espèce, groupe = new THREE.Group(), corps = new THREE.Group(); groupe.add(corps)        // groupe : placé par le kart ; corps : animé
+  const buste = new THREE.Mesh(construireBuste(esp), M.mat); buste.castShadow = true; corps.add(buste)
   const t = construireTête(esp), échelleTête = t.P.tête ?? 1
-  const tête = new THREE.Group(); tête.position.set(0.06, 1.32, 0); tête.scale.setScalar(échelleTête); groupe.add(tête)
+  const tête = new THREE.Group(); tête.position.set(0.06, 1.32, 0); tête.scale.setScalar(échelleTête); corps.add(tête)
   const tm = new THREE.Mesh(t.H, M.mat); tm.castShadow = true; tête.add(tm)
   const yeux = new THREE.Group(); yeux.position.set(0, 0.1, 0); tête.add(yeux)
   if (t.Y) { const m = new THREE.Mesh(t.Y, M.brillant); m.position.y = -0.1; yeux.add(m) }
   const sourcils = new THREE.Group(); tête.add(sourcils); if (t.S) sourcils.add(new THREE.Mesh(t.S, M.mat))
   const bouche = new THREE.Group(); bouche.position.set(t.bouche[0], t.bouche[1], 0); tête.add(bouche); if (t.B) bouche.add(new THREE.Mesh(t.B, M.mat))
-  const bras = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.02, 0.7, s * 0.36); const m = new THREE.Mesh(construireBras(esp, s), M.mat); m.castShadow = true; g.add(m); groupe.add(g); return { g, s } })
+  const bras = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(0.02, 0.7, s * 0.36); const m = new THREE.Mesh(construireBras(esp, s), M.mat); m.castShadow = true; g.add(m); corps.add(g); return { g, s } })
   const état = { prochainClin: 1 + Math.random() * 3, clin: 0, dernier: 0 }
   return {
     groupe, tête, yeux, sourcils, bouche, bras,
@@ -194,9 +194,9 @@ export function créerPilote3D(perso) {
       yeux.scale.y = état.clin > 0 ? 0.12 : expression === 'peur' ? 1.25 : 1
       const joie = expression === 'joie', triste = expression === 'triste'
       // buste et tête
-      groupe.rotation.x = -(volant * 0.1 + dérive * 0.2) + (joie ? Math.sin(t * 6) * 0.08 : 0)
-      groupe.rotation.z = expression === 'turbo' ? -0.1 : triste ? 0.12 : 0
-      groupe.position.y = joie ? Math.abs(Math.sin(t * 7)) * 0.12 : 0
+      corps.rotation.x = -(volant * 0.1 + dérive * 0.2) + (joie ? Math.sin(t * 6) * 0.08 : 0)
+      corps.rotation.z = expression === 'turbo' ? -0.1 : triste ? 0.12 : 0
+      corps.position.y = joie ? Math.abs(Math.sin(t * 7)) * 0.12 : 0
       tête.rotation.y = volant * 0.35 + dérive * 0.3 + (joie ? Math.sin(t * 3) * 0.3 : 0)
       tête.rotation.z = expression === 'turbo' ? 0.12 : triste ? -0.3 : expression === 'saut' ? 0.15 : Math.sin(t * 8) * 0.025
       tête.rotation.x = expression === 'peur' ? Math.sin(t * 28) * 0.18 : 0

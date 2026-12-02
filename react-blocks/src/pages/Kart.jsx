@@ -10,6 +10,8 @@ import { CIRCUITS } from '../lib/kart/pistes'
 import { lire, écrire, appliquerBilan, donnerTrophée, circuitOuvert, bossOuvert } from '../lib/kart/progression'
 import { créerSon } from '../lib/course/son'
 import { portraitsDe } from '../lib/kart/persos3d'
+import { lireFichier, écrireFichier, effacerFichier, listerFichiers, tailleLisible, TAILLE_MAX } from '../lib/kart/fichiers'
+import { analyserGlb, animationParDéfaut } from '../lib/kart/modele'
 
 // Page « Kart » : choix du pilote, mode Aventure (un trophée par circuit, puis le boss), coupe en 4 courses, course rapide,
 // contre-la-montre, réglages, palmarès et explications des commandes.
@@ -31,15 +33,59 @@ export default function KartPage() {
   const [portraits, setPortraits] = useState({})
   useEffect(() => { const id = setTimeout(() => setPortraits(portraitsDe([...PERSOS, BOSS])), 200); return () => clearTimeout(id) }, [])
   const autoGaz = r.autoGaz === null ? tactileAppareil() : r.autoGaz
+  // fichiers personnels : musiques (une par circuit, ou pour toutes les courses) et modèle 3D du pilote
+  const [fichiers, setFichiers] = useState({}), [modèle, setModèle] = useState(null), [avisFichier, setAvisFichier] = useState(null), [occupé, setOccupé] = useState(false)
+  const entréeMusique = useRef(null), entréeModèle = useRef(null), emplacement = useRef('toutes')
+  const pp = { quarts: 0, taille: 1, hauteur: 0, animation: null, actif: true, ...(profil.réglages.pilotePerso || {}) }
+  const réglerPilote = ch => setProfil(p => { const q = { ...p, réglages: { ...p.réglages, pilotePerso: { ...pp, ...(p.réglages.pilotePerso || {}), ...ch } } }; écrire(q); return q })
+  const rafraîchir = useCallback(() => listerFichiers().then(setFichiers), [])
+  useEffect(() => {
+    let vivant = true
+    rafraîchir()
+    lireFichier('pilote').then(f => { if (f?.données && vivant) analyserGlb(f.données).then(m => { if (vivant) setModèle({ ...m, nom: f.nom }) }).catch(() => {}) })
+    return () => { vivant = false }
+  }, [rafraîchir])
+  const réglagesModèle = { quarts: pp.quarts, taille: pp.taille, hauteur: pp.hauteur, animation: pp.animation }
+  const persoVitrine = modèle && pp.actif ? { modèle, réglages: réglagesModèle, version: `${pp.quarts}|${pp.taille}|${pp.hauteur}|${pp.animation}|${modèle.nom}` } : null
+  const choisirMusique = async e => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+    if (f.size > TAILLE_MAX.musique) { setAvisFichier(`« ${f.name} » est trop lourd (${tailleLisible(f.size)}, maximum ${tailleLisible(TAILLE_MAX.musique)}).`); return }
+    setOccupé(true); setAvisFichier(null)
+    try {
+      const données = await f.arrayBuffer()
+      let durée = null
+      try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const b = await new OC(1, 1, 44100).decodeAudioData(données.slice(0)); durée = b.duration } catch { throw new Error('format audio non lu par ce navigateur (essaie un MP3 ou un M4A)') }
+      await écrireFichier('musique:' + emplacement.current, { nom: f.name, type: f.type, taille: f.size, date: new Date().toISOString().slice(0, 10), données, durée })
+      await rafraîchir(); setAvisFichier(`Musique « ${f.name} » enregistrée (${Math.floor(durée / 60)} min ${String(Math.round(durée % 60)).padStart(2, '0')} s).`)
+    } catch (err) { setAvisFichier(`Impossible d'utiliser « ${f.name} » : ${err.message || err}.`) }
+    setOccupé(false)
+  }
+  const choisirModèle = async e => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+    if (f.size > TAILLE_MAX.modèle) { setAvisFichier(`« ${f.name} » est trop lourd (${tailleLisible(f.size)}, maximum ${tailleLisible(TAILLE_MAX.modèle)}).`); return }
+    setOccupé(true); setAvisFichier(null)
+    try {
+      const données = await f.arrayBuffer(), m = await analyserGlb(données)
+      await écrireFichier('pilote', { nom: f.name, type: f.type, taille: f.size, date: new Date().toISOString().slice(0, 10), données })
+      setModèle({ ...m, nom: f.name }); réglerPilote({ actif: true, quarts: 0, taille: 1, hauteur: 0, animation: null }); await rafraîchir()
+      setAvisFichier(`Modèle « ${f.name} » chargé : ${m.triangles.toLocaleString('fr-FR')} triangles${m.animations.length ? `, ${m.animations.length} animation${m.animations.length > 1 ? 's' : ''}` : ''}. Regarde l'aperçu en haut et ajuste l'orientation et la taille.`)
+    } catch (err) { setAvisFichier(`Impossible d'utiliser « ${f.name} » : ${err.message || err}.`) }
+    setOccupé(false)
+  }
+  const retirer = async clé => { await effacerFichier(clé).catch(() => {}); if (clé === 'pilote') setModèle(null); await rafraîchir() }
+  // musique de la course : celle du circuit, sinon celle « pour toutes les courses »
+  const musiqueDe = async (modeJeu, circuitId) => { const f = (await lireFichier('musique:' + (modeJeu === 'boss' ? 'boss' : circuitId))) || (await lireFichier('musique:toutes')); return f?.données || null }
   const changer = useCallback(ch => setR(av => { const nv = { ...av, ...ch }; setProfil(p => { const q = { ...p, réglages: nv }; écrire(q); return q }); return nv }), [])
 
   // modes : 'aventure' (trophée du circuit), 'boss', 'coupe', 'rapide', 'clm' (contre-la-montre)
   const lancer = (modeJeu, circuitId) => {
     let son; try { sonRef.current?.détruire(); son = créerSon(); son.activer() } catch { son = null }
     sonRef.current = son; setSonCourse(son); totauxRef.current = {}
-    setCourse({ mode: modeJeu, circuitId, coupe: modeJeu === 'coupe' ? { titre: 'Coupe des 4 circuits', numéro: 1, total: CIRCUITS.length, totaux: {} } : null, recordAvant: profil.records[circuitId]?.temps ?? null })
     if (tactileAppareil() && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {})
-    setParams({ jeu: 'kart' })
+    musiqueDe(modeJeu, circuitId).catch(() => null).then(musiquePerso => {
+      setCourse({ mode: modeJeu, circuitId, musiquePerso, coupe: modeJeu === 'coupe' ? { titre: 'Coupe des 4 circuits', numéro: 1, total: CIRCUITS.length, totaux: {} } : null, recordAvant: profil.records[circuitId]?.temps ?? null })
+      setParams({ jeu: 'kart' })
+    })
   }
   const menu = useCallback(() => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); try { screen.orientation?.unlock?.() } catch { /* non supporté */ } setParams({}, { replace: true }) }, [setParams])
   const fin = useCallback(b => {
@@ -52,7 +98,11 @@ export default function KartPage() {
       écrire(q); return q
     })
   }, [course])
-  const suivant = useCallback(() => setCourse(c => (c && c.coupe ? { ...c, circuitId: CIRCUITS[c.coupe.numéro % CIRCUITS.length].id, coupe: { ...c.coupe, numéro: c.coupe.numéro + 1, totaux: totauxRef.current }, recordAvant: null } : c)), [])
+  const suivant = useCallback(() => {
+    const c0 = course; if (!c0 || !c0.coupe) return
+    const id = CIRCUITS[c0.coupe.numéro % CIRCUITS.length].id
+    musiqueDe('coupe', id).catch(() => null).then(musiquePerso => setCourse(c => (c && c.coupe ? { ...c, circuitId: id, musiquePerso, coupe: { ...c.coupe, numéro: c.coupe.numéro + 1, totaux: totauxRef.current }, recordAvant: null } : c)))
+  }, [course])
   useEffect(() => { if (!jouer && sonRef.current) { sonRef.current.détruire(); sonRef.current = null } }, [jouer])
   useEffect(() => () => { sonRef.current?.détruire(); sonRef.current = null }, [])
 
@@ -67,7 +117,7 @@ export default function KartPage() {
 
   if (jouer && course) {
     const clm = course.mode === 'clm', boss = course.mode === 'boss'
-    const réglagesCourse = { mode: course.mode, circuitId: course.circuitId, persoId: r.perso, adversaires: clm ? 0 : course.mode === 'aventure' ? 5 : r.adversaires, tours: boss || course.mode === 'aventure' ? 3 : r.tours, difficulté: course.mode === 'aventure' ? ['facile', 'normal', 'normal', 'difficile'][IDS.indexOf(course.circuitId)] || 'normal' : r.difficulté, qualité: r.qualité === 'auto' ? qualitéAuto() : r.qualité, autoGaz, recordAvant: course.recordAvant, boss, objets: !clm }
+    const réglagesCourse = { mode: course.mode, circuitId: course.circuitId, persoId: r.perso, adversaires: clm ? 0 : course.mode === 'aventure' ? 5 : r.adversaires, tours: boss || course.mode === 'aventure' ? 3 : r.tours, difficulté: course.mode === 'aventure' ? ['facile', 'normal', 'normal', 'difficile'][IDS.indexOf(course.circuitId)] || 'normal' : r.difficulté, qualité: r.qualité === 'auto' ? qualitéAuto() : r.qualité, autoGaz, recordAvant: course.recordAvant, boss, objets: !clm, musiquePerso: course.musiquePerso || null, pilotePerso: modèle && pp.actif ? { modèle, réglages: réglagesModèle } : null }
     return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#000' }}><Kart key={`${course.mode}-${course.circuitId}-${course.coupe?.numéro || 0}`} réglages={réglagesCourse} son={sonCourse} coupe={course.coupe} onFin={fin} onSuivant={suivant} onMenu={menu} /></div>
   }
   return (
@@ -83,7 +133,7 @@ export default function KartPage() {
 
         <h2 style={{ ...titre, marginTop: 4 }}>Ton pilote</h2>
         <div style={carte}>
-          <Vitrine persoId={r.perso} />
+          <Vitrine persoId={r.perso} perso={persoVitrine} />
           <div role="radiogroup" aria-label="Personnage" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginBottom: 12 }}>
             {PERSOS.map(p => <button key={p.id} type="button" role="radio" aria-checked={p.id === r.perso} data-perso={p.id} onClick={() => changer({ perso: p.id })} style={{ ...choix(p.id === r.perso), minHeight: 78, display: 'grid', gap: 2, padding: '6px 8px', textAlign: 'center' }}>{portraits[p.id] ? <img src={portraits[p.id]} alt="" style={{ width: 46, height: 46, margin: '0 auto' }} /> : <span style={{ fontSize: 32 }}>{p.emoji}</span>}<span>{p.nom}</span></button>)}
           </div>
@@ -131,6 +181,55 @@ export default function KartPage() {
               <span style={{ fontSize: 12 }}>{rec ? `Meilleur tour : ${chrono(rec.temps)}` : 'Pas encore de record'}{clm ? ` · chrono : ${chrono(clm.temps)}` : ''}</span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" data-circuit={c.id} onClick={() => lancer('rapide', c.id)} style={{ ...choix(true), minHeight: 38 }}>Course ▶</button><button type="button" data-clm={c.id} onClick={() => lancer('clm', c.id)} style={{ ...choix(false), minHeight: 38 }}>⏱️ Contre-la-montre</button></div>
             </div>) })}
+        </div>
+
+        <h2 style={titre}>Ta musique et ton pilote 3D</h2>
+        <div style={{ ...carte, display: 'grid', gap: 12 }} data-fichiers>
+          <div style={{ fontSize: 13, color: T.textMuted, lineHeight: 1.5 }}>Charge tes propres fichiers depuis ton téléphone ou ton ordinateur : ils restent dans ce navigateur, rien n'est envoyé ailleurs. Utilise des fichiers que tu as le droit d'utiliser.</div>
+          <input ref={entréeMusique} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" onChange={choisirMusique} style={{ display: 'none' }} data-entree-musique />
+          <input ref={entréeModèle} type="file" accept=".glb,model/gltf-binary" onChange={choisirModèle} style={{ display: 'none' }} data-entree-modele />
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>🎵 Musiques des courses</div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {[['toutes', 'Toutes les courses'], ...CIRCUITS.map(c => [c.id, `${AMBIANCE[c.id]} ${c.nom}`]), ['boss', `${BOSS.emoji} Course du boss`]].map(([id, lib]) => { const f = fichiers['musique:' + id]; return (
+                <div key={id} data-musique={id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '6px 0', borderBottom: `1px solid ${T.border}` }}>
+                  <span style={{ flex: '1 1 150px', fontSize: 13.5 }}>{lib}<br /><span style={{ color: T.textMuted, fontSize: 12 }}>{f ? `${f.nom} · ${tailleLisible(f.taille)}` : id === 'toutes' ? 'Musiques du jeu' : 'Comme « Toutes les courses »'}</span></span>
+                  <button type="button" disabled={occupé} onClick={() => { emplacement.current = id; entréeMusique.current?.click() }} style={{ ...choix(false), minHeight: 36 }}>{f ? 'Changer…' : 'Choisir…'}</button>
+                  {f && <button type="button" onClick={() => retirer('musique:' + id)} style={{ ...choix(false), minHeight: 36 }}>Retirer</button>}
+                </div>) })}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>🧍 Ton pilote en 3D (fichier .glb)</div>
+            {modèle ? (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <div style={{ fontSize: 13 }}><strong>{modèle.nom}</strong> <span style={{ color: T.textMuted }}>· {modèle.triangles.toLocaleString('fr-FR')} triangles{modèle.animations.length ? ` · ${modèle.animations.length} animation${modèle.animations.length > 1 ? 's' : ''}` : ''}</span></div>
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={pp.actif} onChange={e => réglerPilote({ actif: e.target.checked })} style={{ accentColor: ROUGE, width: 20, height: 20 }} /> Utiliser mon modèle à la place du pilote</label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button type="button" onClick={() => réglerPilote({ quarts: (pp.quarts + 1) % 4 })} style={{ ...choix(false), minHeight: 38 }}>↻ Tourner d'un quart</button>
+                  <button type="button" onClick={() => document.querySelector('[data-vitrine]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })} style={{ ...choix(false), minHeight: 38 }}>Voir l'aperçu ↑</button>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>Taille <input type="range" min="0.4" max="2" step="0.05" value={pp.taille} onChange={e => réglerPilote({ taille: +e.target.value })} style={{ accentColor: ROUGE, width: 120 }} aria-label="Taille du modèle" /></label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>Hauteur <input type="range" min="-0.8" max="0.8" step="0.05" value={pp.hauteur} onChange={e => réglerPilote({ hauteur: +e.target.value })} style={{ accentColor: ROUGE, width: 120 }} aria-label="Hauteur du modèle" /></label>
+                  {modèle.animations.length > 0 && (
+                    <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>Animation
+                      <select data-animation value={pp.animation === '' || modèle.animations.some(a => a.name === pp.animation) ? pp.animation : animationParDéfaut(modèle.animations)} onChange={e => réglerPilote({ animation: e.target.value })} style={{ minHeight: 36, maxWidth: 200, borderRadius: 10, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: 14, padding: '0 8px' }}>
+                        {modèle.animations.map((a, i) => <option key={i} value={a.name}>{a.name}</option>)}
+                        <option value="">Aucune</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button type="button" disabled={occupé} onClick={() => entréeModèle.current?.click()} style={{ ...choix(false), minHeight: 38 }}>Changer de modèle…</button><button type="button" onClick={() => retirer('pilote')} style={{ ...choix(false), minHeight: 38 }}>Retirer</button></div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 220px', fontSize: 12.5, color: T.textMuted }}>Un fichier .glb (modèle 3D en un seul fichier, non compressé). Il remplace le pilote dans ton kart, en course et dans l'aperçu ; s'il contient des animations, tu choisis laquelle est jouée (le personnage reste sur place dans le kart).</span>
+                <button type="button" disabled={occupé} data-action="modele" onClick={() => entréeModèle.current?.click()} style={{ ...choix(true), minHeight: 40 }}>Choisir un modèle .glb…</button>
+              </div>
+            )}
+          </div>
+          {occupé && <div role="status" style={{ fontSize: 13 }}>Lecture du fichier…</div>}
+          {avisFichier && <div role="status" data-avis style={{ fontSize: 13, padding: '8px 10px', borderRadius: 10, background: T.bg, border: `1px solid ${T.border}` }}>{avisFichier}</div>}
         </div>
 
         <h2 style={titre}>Réglages</h2>
