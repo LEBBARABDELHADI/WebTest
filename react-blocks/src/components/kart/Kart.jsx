@@ -13,7 +13,7 @@ const OR = '#ffd23a', TXT = '#fff'
 const fonte = '"Arial Black", Impact, "Segoe UI", system-ui, sans-serif'
 const contour = (c = '#2a0e00', e = 3) => ({ WebkitTextStroke: `${e}px ${c}`, paintOrder: 'stroke fill', textShadow: `0 3px 0 ${c}` })
 const hex = c => `#${c.toString(16).padStart(6, '0')}`
-const ICÔNES = { fusée: '🚀', bombe: '💣', tnt: '🧨', fiole: '🧪', bouclier: '🛡️', turbo: '⚡', horloge: '⏰', masque: '🗿' }
+const ICÔNES = { fusée: '🚀', bombe: '💣', tnt: '🧨', fiole: '🧪', bouclier: '🛡️', turbo: '⚡', horloge: '⏰', masque: '🗿', comète: '☄️' }
 const suffixe = n => (n === 1 ? 'er' : 'e')
 const chronoCTR = t => { if (t === null || t === undefined || !Number.isFinite(t)) return '–:––:––'; const m = Math.floor(t / 60), s = Math.floor(t % 60), c = Math.floor((t * 100) % 100); return `${m}:${String(s).padStart(2, '0')}:${String(c).padStart(2, '0')}` }
 
@@ -240,8 +240,26 @@ export default function Kart({ réglages, son: sonExterne = null, coupe = null, 
         <div style={panneau} role="dialog" aria-label="Résultats" data-resultats><div style={{ display: 'grid', gap: 10, justifyItems: 'center', margin: 'auto 0', textAlign: 'center', width: 'min(100%, 480px)' }}>
           <div style={{ fontSize: 'clamp(30px, 7vw, 48px)', fontWeight: 900, fontStyle: 'italic', background: 'linear-gradient(180deg, #ffe23a, #ff7a1a 60%, #e01a0a)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', WebkitTextStroke: '2px #2a0600' }}>{bilan.position === 1 ? (bilan.boss ? 'BOSS BATTU !' : 'VICTOIRE !') : `${bilan.position}${suffixe(bilan.position)} PLACE`}</div>
           {coupe && <div style={{ fontSize: 13, opacity: 0.85, fontFamily: 'system-ui' }}>{coupe.titre || 'Coupe'} · course {coupe.numéro}/{coupe.total}</div>}
+          {(() => {
+            const liste = coupe ? totaux : bilan.résultats, trois = liste.slice(0, 3), ordre = [trois[1], trois[0], trois[2]].filter(Boolean)
+            return (
+              <div data-podium style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 6, width: '100%', marginTop: 2, paddingBottom: 4, borderBottom: '4px solid #2a0600', marginBottom: 4 }}>
+                {ordre.map(r => {
+                  const rang = trois.indexOf(r) + 1, h = [78, 56, 40][rang - 1], c = ['#ffd23a', '#d4dae2', '#d98e4e'][rang - 1]
+                  return (
+                    <div key={r.id} style={{ flex: '1 1 0', maxWidth: 124, display: 'grid', justifyItems: 'center', gap: 1, fontFamily: 'system-ui' }}>
+                      {rang === 1 && <span style={{ fontSize: 20, lineHeight: 1 }}>👑</span>}
+                      <span style={{ width: rang === 1 ? 54 : 44, height: rang === 1 ? 54 : 44, borderRadius: 10, border: `3px solid ${r.humain ? '#ffd23a' : '#fff'}`, overflow: 'hidden', display: 'grid', placeItems: 'center', background: '#2a1a40', transform: `rotate(${rang === 1 ? 0 : rang === 2 ? -4 : 4}deg)` }}>{portraits[r.perso] ? <img src={portraits[r.perso]} alt="" style={{ width: '125%', height: '125%', objectFit: 'cover' }} /> : <span>🏁</span>}</span>
+                      <span style={{ fontWeight: 800, fontSize: 12, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.nom}</span>
+                      <div style={{ height: h, width: '100%', background: `linear-gradient(180deg, ${c}, ${c}99)`, borderRadius: '8px 8px 0 0', border: '2px solid #2a0600', borderBottom: 'none', display: 'grid', placeItems: 'center', fontSize: 26, fontWeight: 900, color: '#2a0600', fontStyle: 'italic' }}>{rang}</div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
           <div style={{ width: '100%', display: 'grid', gap: 3, fontSize: 14, textAlign: 'left', fontFamily: 'system-ui', fontWeight: 600 }}>
-            {(coupe ? totaux : bilan.résultats).map((r, i) => (
+            {(coupe ? totaux : bilan.résultats).map((r, i) => i < 3 ? null : (
               <div key={r.id} style={{ display: 'grid', gridTemplateColumns: '26px 1fr auto', gap: 8, padding: '5px 10px', borderRadius: 8, background: r.humain ? 'rgba(255,210,58,.25)' : 'rgba(255,255,255,.08)', fontWeight: r.humain ? 800 : 500, fontVariantNumeric: 'tabular-nums' }}>
                 <span>{i + 1}</span><span>{r.nom}</span><span>{coupe ? `${r.total} pts (+${r.points})` : r.arrivé ? chronoCTR(r.temps) : 'En course'}</span>
               </div>

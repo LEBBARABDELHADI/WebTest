@@ -25,6 +25,31 @@ const chrono = t => { if (!Number.isFinite(t)) return '–'; const m = Math.floo
 const couleurCircuit = c => `linear-gradient(120deg, ${c.déco.couleurRoute}, #${(c.déco.lave ? 0xff5a10 : c.déco.eau).toString(16).padStart(6, '0')})`
 const AMBIANCE = { plage: '🏖️', canyon: '🌵', temple: '🗿', lave: '🌋' }
 
+
+// Carte du monde de l'Aventure : un chemin qui serpente d'un circuit à l'autre jusqu'au repaire du boss (décor : les nœuds se touchent ou se tapent)
+const POS_CARTE = [[70, 150], [200, 70], [330, 140], [450, 70], [548, 150]]
+function CarteMonde({ noeuds, surChoix }) {
+  const chemin = `M${POS_CARTE[0].join(' ')} ` + POS_CARTE.slice(1).map((q, i) => { const a = POS_CARTE[i], mx = (a[0] + q[0]) / 2; return `C${mx} ${a[1]} ${mx} ${q[1]} ${q[0]} ${q[1]}` }).join(' ')
+  return (
+    <svg viewBox="0 0 620 215" role="img" aria-label="Carte du monde de l'Aventure : quatre circuits puis le repaire du boss" data-carte-monde style={{ width: '100%', height: 'auto', display: 'block', borderRadius: 14, marginBottom: 12, background: 'linear-gradient(180deg, #2b6f9c 0%, #6fb5c9 38%, #2f7a42 39%, #1d4a2a 100%)' }}>
+      <circle cx="560" cy="34" r="20" fill="#ffe08a" opacity=".9" /><path d="M0 92 L60 58 L110 92 L170 44 L240 92 L310 52 L380 92 L450 40 L520 92 L620 60 V110 H0Z" fill="#244f66" opacity=".55" />
+      <path d={chemin} fill="none" stroke="#3a2410" strokeWidth="19" strokeLinecap="round" opacity=".55" /><path d={chemin} fill="none" stroke="#e8c98a" strokeWidth="13" strokeLinecap="round" /><path d={chemin} fill="none" stroke="#fff6dc" strokeWidth="3" strokeDasharray="2 12" strokeLinecap="round" />
+      {noeuds.map((n, i) => {
+        const [x, y] = POS_CARTE[i], r = n.boss ? 33 : 27, bord = n.gagné ? '#ffd23a' : n.ouvert ? '#ffffff' : '#6b7280'
+        return (
+          <g key={n.id} data-carte-noeud={n.id} onClick={() => n.ouvert && surChoix(n)} style={{ cursor: n.ouvert ? 'pointer' : 'not-allowed' }} opacity={n.ouvert ? 1 : 0.6}>
+            <ellipse cx={x} cy={y + r - 2} rx={r + 4} ry="7" fill="#000" opacity=".3" />
+            <circle cx={x} cy={y} r={r} fill={n.boss ? '#8a1a1a' : n.couleur} stroke={bord} strokeWidth={n.gagné ? 5 : 4} />
+            <text x={x} y={y + 9} textAnchor="middle" fontSize={n.boss ? 30 : 26}>{n.ouvert ? n.emoji : '🔒'}</text>
+            {n.gagné && <text x={x + r - 4} y={y - r + 8} textAnchor="middle" fontSize="20">🏆</text>}
+            <text x={x} y={y + r + 17} textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#fff" stroke="#0a1a10" strokeWidth="3" paintOrder="stroke" style={{ fontFamily: 'system-ui, sans-serif' }}>{n.nom}</text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 export default function KartPage() {
   const { espace } = useParams(), T = useTheme(), { mode, basculer } = useThemeMode(), [params, setParams] = useSearchParams()
   const [profil, setProfil] = useState(lire), [r, setR] = useState(() => réglagesDe(lire()))
@@ -148,6 +173,7 @@ export default function KartPage() {
             <strong style={{ fontFamily: grotesk, fontSize: 16 }}>Gagne un trophée sur chaque circuit</strong>
             <span style={{ fontFamily: grotesk, fontWeight: 800 }}>🏆 {nbTrophées}/{IDS.length}{av.boss ? ' · 👑 boss battu' : ''}</span>
           </div>
+          <CarteMonde surChoix={n => (n.boss ? lancer('boss', 'lave') : lancer('aventure', n.id))} noeuds={[...CIRCUITS.map((c, i) => ({ id: c.id, nom: { plage: 'Plage', canyon: 'Canyon', temple: 'Temple', lave: 'Lave' }[c.id] || c.nom, emoji: AMBIANCE[c.id], couleur: `#${(c.déco.lave ? 0xff5a10 : c.déco.eau).toString(16).padStart(6, '0')}`, ouvert: circuitOuvert(profil, IDS, i), gagné: !!av.trophées[c.id] })), { id: 'boss', nom: 'Vorax', emoji: BOSS.emoji, boss: true, ouvert: bossOuvert(profil, IDS), gagné: !!av.boss }]} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
             {CIRCUITS.map((c, i) => {
               const ouvert = circuitOuvert(profil, IDS, i), gagné = !!av.trophées[c.id]
@@ -249,8 +275,8 @@ export default function KartPage() {
         <h2 style={titre}>Comment jouer</h2>
         <div style={{ ...carte, fontSize: 13.5, lineHeight: 1.8 }}>
           <div><strong>Glissade et turbo</strong> : maintiens SAUT en tournant pour partir en glissade. La jauge sous le compteur se remplit : quand elle passe dans le rouge (et que la fumée devient noire, le bouton TURBO s'allume), tape TURBO. Jusqu'à 3 turbos par glissade, de plus en plus forts. Trop tard, le moteur pétarade.</div>
-          <div><strong>Objets</strong> : 🚀 fusée à tête chercheuse · 💣 bombe qui roule (ré-appuie pour la faire exploser) · 🧨 caisse TNT : posée derrière toi, elle se colle sur la tête de celui qui la touche (il doit sauter 4 fois avant qu'elle explose) · 🧪 fiole · 🛡️ bouclier · ⚡ turbo · ⏰ horloge (ralentit tout le monde) · 🗿 masque (invincible et rapide). Avec 10 fruits, les objets sont plus puissants (cadre rouge). Frein tenu : l'objet part derrière.</div>
-          <div><strong>Départ turbo</strong> : accélère pile au feu vert (trop tôt, le moteur se noie). <strong>Tremplins</strong> : un long saut donne un turbo à l'atterrissage. <strong>Plaques vertes</strong> : turbo.</div>
+          <div><strong>Objets</strong> : 🚀 fusée à tête chercheuse · 💣 bombe qui roule (ré-appuie pour la faire exploser) · 🧨 caisse TNT : posée derrière toi, elle se colle sur la tête de celui qui la touche (il doit sauter 4 fois avant qu'elle explose) · 🧪 fiole · 🛡️ bouclier · ⚡ turbo · ⏰ horloge (ralentit tout le monde) · 🗿 masque (invincible et rapide) · ☄️ comète (file droit sur le premier, où qu'il soit : réservée à ceux qui sont derrière). Avec 10 fruits, les objets sont plus puissants (cadre rouge). Frein tenu : l'objet part derrière.</div>
+          <div><strong>Caisses sur la piste</strong> : 🧨 TNT rouges (elles se collent sur ta tête : saute 4 fois pour t'en débarrasser) et 💥 Nitro vertes (elles explosent au contact). Évite-les ou fais-les subir aux autres : elles réapparaissent après quelques secondes. <strong>Départ turbo</strong> : accélère pile au feu vert (trop tôt, le moteur se noie). <strong>Tremplins</strong> : un long saut donne un turbo à l'atterrissage. <strong>Plaques vertes</strong> : turbo.</div>
           <div><strong>Téléphone</strong> : volant à gauche (pose le doigt et glisse), SAUT, TURBO, OBJET et FREIN à droite. <strong>Clavier</strong> : ← → volant · ↑ gaz · ↓ frein · Espace saut/glissade · Maj turbo · E objet · P pause · M son. <strong>Manette</strong> : stick, RT gaz, LT frein, R1 glissade, L1 turbo, B objet.</div>
         </div>
       </div>

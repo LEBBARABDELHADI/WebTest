@@ -5,8 +5,8 @@ Jeu original inspiré du genre des jeux de kart PlayStation : aucun personnage, 
 | Fichier | Rôle |
 | --- | --- |
 | `kart.js` | Physique d'un kart (pas de 1/60 s) : saut, glissade avec jauge et tapes turbo (3 par glissade, raté si trop tard), réserves de turbo, sauts et atterrissage turbo, caisse TNT sur la tête, masque, personnages et boss |
-| `partie.js` | Une course : feux (3 rouges + vert), départ turbo / moteur noyé, boîtes « ? », fruits, plaques turbo, tremplins, objets (fusée, bombe, TNT, fiole, bouclier, turbo, horloge, masque, versions boostées à 10 fruits), adversaires, remise en piste, tours, classement |
-| `pistes.js` | Les 4 circuits (plage, canyon, temple, grotte de lave) : tracé, tunnels, tremplins, plaques, rangées de boîtes |
+| `partie.js` | Une course : feux (3 rouges + vert), départ turbo / moteur noyé, boîtes « ? », fruits, plaques turbo, tremplins, objets (fusée, bombe, TNT, fiole, bouclier, turbo, horloge, masque, comète qui vise le premier, versions boostées à 10 fruits), caisses TNT et Nitro posées sur la piste (réapparition après 14 s, esquivées par l'IA), adversaires, remise en piste, tours, classement |
+| `pistes.js` | Les 4 circuits (plage, canyon, temple, grotte de lave) : tracé, tunnels, tremplins, plaques, rangées de boîtes, caisses piégées |
 | `decor.js` | Décor 3D : route, murs de roche, voûtes et stalactites, statues, torches, braseros, cristaux, lave, palmiers, cactus, portique de départ, halos lumineux |
 | `kart3d.js` | Karts 3D (pièces fusionnées, colorées par sommets), volant, effets (flammes, bulle, masque, caisse sur la tête) |
 | `persos3d.js` | Pilotes articulés façon mascottes : grosse tête, yeux qui clignent, sourcils, bouche, bras sur le volant, expressions (turbo, peur, saut, joie, tristesse), portraits rendus en 3D |

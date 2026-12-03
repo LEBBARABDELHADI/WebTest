@@ -1,17 +1,18 @@
 // Une course de kart : départ (3 feux rouges puis vert), tours, fruits, boîtes à objets, plaques turbo, tremplins, adversaires, classement.
-// Objets : fusée à tête chercheuse, bombe roulante, caisse piégée (posée sur la tête de celui qui la touche), fiole, bouclier, turbo, horloge, masque.
+// Objets : fusée à tête chercheuse, bombe roulante, caisse piégée (posée sur la tête de celui qui la touche), fiole, bouclier, turbo, horloge, masque,
+// comète (vise le premier, où qu'il soit). Des caisses TNT et Nitro sont aussi posées sur la piste : on les évite, ou on saute pour se les enlever.
 // Avec 10 fruits, les objets sont « boostés » (plus puissants).
 import { PAS, nouveauKart, avancerKart, toucher, persoPar, ajouterTurbo, sauter, FENÊTRE } from './kart.js'
 import { normaliserAngle } from '../course/piste.js'
 
 export const DURÉE_FEUX = 4
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1]
-export const OBJETS = ['fusée', 'bombe', 'tnt', 'fiole', 'bouclier', 'turbo', 'horloge', 'masque']
+export const OBJETS = ['fusée', 'bombe', 'tnt', 'fiole', 'bouclier', 'turbo', 'horloge', 'masque', 'comète']
 const borner = (x, a, b) => (x < a ? a : x > b ? b : x)
 // niveau des adversaires : vitesse, adresse (tapes turbo, réflexes) et goût pour les objets
 export const NIVEAUX = { facile: { vitesse: 0.9, adresse: 0.25, objets: 0.5 }, normal: { vitesse: 0.96, adresse: 0.55, objets: 0.8 }, difficile: { vitesse: 1.0, adresse: 0.85, objets: 1 } }
 // poids de tirage des objets selon le rang (premier quart … dernier quart) : les derniers reçoivent les meilleurs objets
-const POIDS = { fusée: [1, 3, 4, 4], bombe: [3, 3, 2, 1], tnt: [4, 3, 2, 1], fiole: [4, 3, 2, 1], bouclier: [3, 2, 2, 1], turbo: [2, 3, 3, 3], horloge: [0, 0, 1, 2], masque: [0, 0, 1, 2] }
+const POIDS = { fusée: [1, 3, 4, 4], bombe: [3, 3, 2, 1], tnt: [4, 3, 2, 1], fiole: [4, 3, 2, 1], bouclier: [3, 2, 2, 1], turbo: [2, 3, 3, 3], horloge: [0, 0, 1, 2], masque: [0, 0, 1, 2], comète: [0, 0, 1, 3] }
 const ROULETTE = 0.9                     // durée pendant laquelle l'objet « tourne » avant d'être utilisable
 
 export function créerPartie({ circuit, participants, tours = 3, difficulté = 'normal', graine = 1, rangJoueur = null, objets = true }) {
@@ -30,7 +31,7 @@ export function créerPartie({ circuit, participants, tours = 3, difficulté = '
   })
   return {
     circuit, piste, L, tours, difficulté, niv, karts, joueur: karts.find(k => k.humain) || null, phase: 'grille', t: 0, tCourse: 0, feux: 0, événements: [], fini: false, rnd, objets,
-    boîtes: circuit.boîtes.map(b => ({ ...b, retour: objets ? 0 : 1e9 })), fruits: circuit.fruits.map(f => ({ ...f, retour: 0 })), turbos: circuit.turbos, tremplins: circuit.tremplins || [], projectiles: [], pièges: [], classement: karts.slice(),
+    boîtes: circuit.boîtes.map(b => ({ ...b, retour: objets ? 0 : 1e9 })), fruits: circuit.fruits.map(f => ({ ...f, retour: 0 })), turbos: circuit.turbos, tremplins: circuit.tremplins || [], projectiles: [], pièges: objets ? (circuit.caisses || []).map(c => ({ type: c.type, x: c.x, y: c.y, z: c.z, id: 'piste', armé: 0, fixe: true })) : [], retours: [], classement: karts.slice(),
   }
 }
 
@@ -71,6 +72,10 @@ export function utiliserObjet(P, k, enArrière = false) {
   } else if (o === 'bombe') {
     if (enArrière) P.projectiles.push({ type: 'bombe', fort, ...derrièreK, vx: -fx * 6, vz: -fz * 6, mèche: 3, id: k.id, armé: 0.5 })
     else P.projectiles.push({ type: 'bombe', fort, x: k.x + fx * 3, z: k.z + fz * 3, y: k.y, vx: k.vx + fx * 26, vz: k.vz + fz * 26, mèche: 3, id: k.id, armé: 0.3 })
+  } else if (o === 'comète') {
+    const cible = P.classement.find(q => q !== k && !q.arrivé && q.position < k.position)
+    if (cible) { P.projectiles.push({ type: 'comète', fort, x: k.x + fx * 3, z: k.z + fz * 3, y: k.y, cap: k.cap, vit: Math.max(fort ? 90 : 78, k.u + 30), cible, ttl: 14, id: k.id, armé: 0.3 }); P.événements.push({ type: 'comète', id: k.id, cible: cible.id }) }
+    else ajouterTurbo(k, 1.6, 1.32)           // déjà premier : l'objet devient un turbo
   } else if (o === 'fusée') {
     const cible = enArrière ? null : devant(P, k, 400, 60)
     P.projectiles.push({ type: 'fusée', fort, x: k.x + fx * 3, z: k.z + fz * 3, y: k.y, cap: k.cap, vit: Math.max(fort ? 62 : 52, k.u + 20), cible, ttl: 7, id: k.id, armé: 0.2 })
@@ -82,6 +87,7 @@ function commandesIA(P, k) {
   const { piste, L } = P, ia = k.ia, v = Math.abs(k.u)
   let off = ia.off
   for (const q of P.karts) { if (q === k) continue; const ds = dsBoucle(L, q.p.s, k.p.s); if (ds > 0 && ds < 10 && Math.abs(q.p.d - k.p.d) < 3) off = borner(k.p.d + (k.p.d > q.p.d ? 4 : -4), -k.p.hw + 2, k.p.hw - 2) }
+  for (const c of P.pièges) { if (c.armé > 0 && c.id === k.id) continue; c.p = c.p || piste.projeter(c.x, c.z); const ds = dsBoucle(L, c.p.s, k.p.s); if (ds > 1 && ds < 26 + 0.4 * v && Math.abs(c.p.d - k.p.d) < 3.2) off = borner(c.p.d + (k.p.d >= c.p.d ? 4.2 : -4.2), -k.p.hw + 2, k.p.hw - 2) }
   off = borner(off, -(k.p.hw || 7) + 2, (k.p.hw || 7) - 2)
   const cible = piste.point((k.p.s + 9 + 0.4 * v) % L, off)
   const err = normaliserAngle(Math.atan2(-(cible.z - k.z), cible.x - k.x) - k.cap)
@@ -100,6 +106,7 @@ function commandesIA(P, k) {
       const o = k.objet, av = devant(P, k), ar = derrière(P, k)
       let ok = false, arrière = false
       if (o === 'turbo' || o === 'masque' || o === 'horloge') ok = true
+      else if (o === 'comète') ok = true
       else if (o === 'bouclier') ok = ar || P.projectiles.some(p => p.cible === k)
       else if (o === 'fusée') ok = !!devant(P, k, 220, 40)
       else if (o === 'bombe') { ok = !!av || ar; arrière = !av }
@@ -181,16 +188,16 @@ export function avancerPartie(P, entrée = {}, dt = PAS) {
       let boum = pr.mèche <= 0; if (pr.armé <= 0) for (const k of karts) if (Math.hypot(k.x - pr.x, k.z - pr.z) < 2.2) boum = true
       if (Math.abs(q.d) > q.hw + (piste.mur ?? 4)) boum = true
       if (boum) { pr.mort = true; explosion(P, pr.x, pr.z, pr.fort ? 8.5 : 6, { id: pr.id }, 7) }
-    } else if (pr.type === 'fusée') {
+    } else if (pr.type === 'fusée' || pr.type === 'comète') {
       pr.ttl -= dt
-      if (pr.cible && (pr.cible.arrivé || dsBoucle(L, pr.cible.p.s, piste.projeter(pr.x, pr.z).s) < -20)) pr.cible = null
+      if (pr.cible && (pr.cible.arrivé || (pr.type === 'fusée' && dsBoucle(L, pr.cible.p.s, piste.projeter(pr.x, pr.z).s) < -20))) pr.cible = null
       let ang
       if (pr.cible) ang = Math.atan2(-(pr.cible.z - pr.z), pr.cible.x - pr.x)
       else { const q = piste.projeter(pr.x, pr.z), c = piste.point((q.s + 14) % L, 0); ang = Math.atan2(-(c.z - pr.z), c.x - pr.x) }
-      pr.cap += borner(normaliserAngle(ang - pr.cap), -3.4 * dt, 3.4 * dt)
+      const vir = pr.type === 'comète' ? 5 : 3.4; pr.cap += borner(normaliserAngle(ang - pr.cap), -vir * dt, vir * dt)
       pr.x += Math.cos(pr.cap) * pr.vit * dt; pr.z += -Math.sin(pr.cap) * pr.vit * dt; pr.y = piste.projeter(pr.x, pr.z).y
-      let boum = pr.ttl <= 0; if (pr.armé <= 0) for (const k of karts) if (k.id !== pr.id && Math.hypot(k.x - pr.x, k.z - pr.z) < 2.1) boum = true
-      if (boum) { pr.mort = true; explosion(P, pr.x, pr.z, pr.fort ? 5.5 : 3.6, { id: pr.id }, 7) }
+      let boum = pr.ttl <= 0; if (pr.armé <= 0) for (const k of karts) if (k.id !== pr.id && (pr.type !== 'comète' || k === pr.cible) && Math.hypot(k.x - pr.x, k.z - pr.z) < 2.3) boum = true      // la comète traverse le peloton : elle ne touche que sa cible
+      if (boum) { pr.mort = true; if (pr.type === 'comète') explosion(P, pr.x, pr.z, pr.fort ? 7 : 5, { id: pr.id }, 9); else explosion(P, pr.x, pr.z, pr.fort ? 5.5 : 3.6, { id: pr.id }, 7) }
     } else if (pr.type === 'fiole-lancée') {
       pr.x += pr.vx * dt; pr.z += pr.vz * dt; pr.vh -= 25 * dt; pr.h += pr.vh * dt
       const q = piste.projeter(pr.x, pr.z); pr.y = q.y + Math.max(0, pr.h)
@@ -203,6 +210,7 @@ export function avancerPartie(P, entrée = {}, dt = PAS) {
     for (const k of karts) {
       if (k.h > 1.6 || Math.hypot(k.x - c.x, k.z - c.z) > 2.2) continue
       c.mort = true
+      if (c.fixe) P.retours.push({ type: c.type, x: c.x, y: c.y, z: c.z, id: 'piste', armé: 0, fixe: true, t: 14 })
       if (c.type === 'tnt') {
         if (k.masque > 0 || k.bouclier > 0) { if (k.bouclier > 0) { k.bouclier = 0; k.invul = 0.6 } P.événements.push({ type: 'explosion', x: c.x, z: c.z }) }
         else if (k.tnt <= 0) { k.tnt = 3; k.secousses = 0; P.événements.push({ type: 'tnt-posée', id: k.id }) }
@@ -212,6 +220,8 @@ export function avancerPartie(P, entrée = {}, dt = PAS) {
     }
   }
   P.projectiles = P.projectiles.filter(x => !x.mort); P.pièges = P.pièges.filter(x => !x.mort)
+  for (const r of P.retours) { r.t -= dt; if (r.t <= 0 && !karts.some(k => Math.hypot(k.x - r.x, k.z - r.z) < 6)) { r.fait = true; delete r.t; P.pièges.push(r) } }
+  P.retours = P.retours.filter(r => !r.fait)
   // karts bloqués contre un mur ou à contresens : remis au milieu de la piste, dans le bon sens
   if (enCourse) for (const k of karts) {
     if (k.arrivé && !k.humain) continue

@@ -12,7 +12,7 @@ import { créerMusique, créerMusiquePerso } from './musique.js'
 import { créerPilotePerso, portraitPerso } from './modele.js'
 import { portraitsDe } from './persos3d.js'
 
-export const NOMS_OBJETS = { fusée: 'Fusée', bombe: 'Bombe', tnt: 'Caisse TNT', fiole: 'Fiole', bouclier: 'Bouclier', turbo: 'Turbo', horloge: 'Horloge', masque: 'Masque' }
+export const NOMS_OBJETS = { fusée: 'Fusée', bombe: 'Bombe', tnt: 'Caisse TNT', fiole: 'Fiole', bouclier: 'Bouclier', turbo: 'Turbo', horloge: 'Horloge', masque: 'Masque', comète: 'Comète' }
 const COULEUR_ÉTINCELLES = [0xffffff, 0x66ccff, 0xffa030, 0xff4ad0]
 
 // particules (fumée, étincelles, explosions) : un seul nuage de points, taille et transparence par point, mélange normal ou additif
@@ -68,11 +68,12 @@ export function créerJeuKart(canvas, opts = {}) {
   const etat = { capVue: joueur.cap, posCam: new THREE.Vector3(), init: false, acc: 0, t: 0, messages: [], pause: false, ratio: sc.qualité.ratio, moyenne: 16.7, images: 0, orbite: 0, secousse: 0, fov: 72, dernierTour: false }
   const message = (texte, ton = 'info', durée = 1.6) => { etat.messages = etat.messages.filter(m => m.texte !== texte); etat.messages.push({ texte, ton, jusqu: etat.t + durée }) }
   const projMesh = new Map(), sphère = new THREE.SphereGeometry(1, 16, 12), boules = []
-  const mats = { blanc: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 }), rouge: new THREE.MeshStandardMaterial({ color: 0xe02a2a, roughness: 0.4 }), noir: new THREE.MeshStandardMaterial({ color: 0x15151c, roughness: 0.3, metalness: 0.4 }), verre: new THREE.MeshStandardMaterial({ color: 0xe03a3a, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x801010, emissiveIntensity: 0.6 }), verreVert: new THREE.MeshStandardMaterial({ color: 0x3ae04a, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x108020, emissiveIntensity: 0.6 }), mèche: new THREE.MeshBasicMaterial({ color: 0xffc040 }) }
+  const mats = { blanc: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 }), rouge: new THREE.MeshStandardMaterial({ color: 0xe02a2a, roughness: 0.4 }), noir: new THREE.MeshStandardMaterial({ color: 0x15151c, roughness: 0.3, metalness: 0.4 }), verre: new THREE.MeshStandardMaterial({ color: 0xe03a3a, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x801010, emissiveIntensity: 0.6 }), verreVert: new THREE.MeshStandardMaterial({ color: 0x3ae04a, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x108020, emissiveIntensity: 0.6 }), mèche: new THREE.MeshBasicMaterial({ color: 0xffc040 }), comète: new THREE.MeshBasicMaterial({ color: 0xfff2c0 }), halo: new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }) }
   const caisseMats = { tnt: null, nitro: null }
   const mkProj = p => {
     const g = new THREE.Group()
     if (p.type === 'fusée') { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 2.2, 12), mats.blanc); c.rotation.z = Math.PI / 2; const n = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 12), mats.rouge); n.rotation.z = -Math.PI / 2; n.position.x = 1.5; g.add(c, n); for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.5), mats.rouge); a.position.set(-0.9, 0, s * 0.3); g.add(a) } }
+    else if (p.type === 'comète') { const c = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), mats.comète); const h = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), mats.halo); g.add(c, h) }
     else if (p.type === 'bombe') { g.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), mats.noir)); const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mats.mèche); m.position.y = 1.0; g.add(m) }
     else if (p.type === 'fiole' || p.type === 'fiole-verte' || p.type === 'fiole-lancée') { const v = (p.type === 'fiole-verte' || p.vert) ? mats.verreVert : mats.verre; const b = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10), v); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.6, 10), v); col.position.y = 0.65; const bouchon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.2, 8), mats.blanc); bouchon.position.y = 1.0; g.add(b, col, bouchon) }
     else { const o = karts3D[0].o; caisseMats.tnt = caisseMats.tnt || o.caisseTnt.material; const mat = p.type === 'nitro' ? (caisseMats.nitro || (caisseMats.nitro = new THREE.MeshStandardMaterial({ color: 0x2ab83a, emissive: 0x1a8a20, emissiveIntensity: 0.5, roughness: 0.6 }))) : caisseMats.tnt; g.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), mat)) }
@@ -102,6 +103,7 @@ export function créerJeuKart(canvas, opts = {}) {
       else if (e.type === 'tnt-posée' && moi) message('SAUTE POUR LA FAIRE TOMBER !', 'mal', 2.4)
       else if (e.type === 'tnt-éjectée') { const k = P.karts.find(q => q.id === e.id); if (k) { boom(k.x, k.y + 2, k.z, false) } if (moi) message('OUF !', 'bien', 1) }
       else if (e.type === 'horloge') { message(e.id === 'joueur' ? 'TOUT LE MONDE RALENTIT !' : 'HORLOGE : TU RALENTIS !', e.id === 'joueur' ? 'bien' : 'mal', 1.8); son?.bip(false) }
+      else if (e.type === 'comète') { if (e.cible === 'joueur') message('COMÈTE EN APPROCHE !', 'mal', 2.2); else if (moi) message('COMÈTE LANCÉE SUR LE PREMIER !', 'bien', 1.8); son?.bip(false) }
       else if (e.type === 'bouclier' && moi) message('BOUCLIER BRISÉ', 'info', 1)
       else if (e.type === 'tour' && moi) { if (e.tour === tours) { message('DERNIER TOUR !', 'dernier', 2.6); etat.dernierTour = true; musique?.accélérer(1.12) } else message(`TOUR ${e.tour}`, 'bien', 1.4) }
       else if (e.type === 'arrivée' && moi) { message(joueur.position === 1 ? 'VICTOIRE !' : `${joueur.position}${joueur.position === 1 ? 'er' : 'e'} !`, 'dernier', 6); if (musique) musique.jingle(joueur.position <= 3 ? 'victoire' : 'défaite') }
@@ -116,8 +118,9 @@ export function créerJeuKart(canvas, opts = {}) {
     const vus = new Set()
     for (const p of [...P.projectiles, ...P.pièges]) {
       vus.add(p); let m = projMesh.get(p); if (!m) { m = mkProj(p); projMesh.set(p, m) }
-      m.position.set(p.x, p.y + (p.type === 'bombe' ? 0.9 : p.type === 'fusée' ? 1.0 : p.type === 'tnt' || p.type === 'nitro' ? 0.85 : 0.6), p.z)
+      m.position.set(p.x, p.y + (p.type === 'bombe' ? 0.9 : p.type === 'fusée' ? 1.0 : p.type === 'comète' ? 1.3 : p.type === 'tnt' || p.type === 'nitro' ? 0.85 : 0.6), p.z)
       if (p.type === 'fusée') { m.rotation.y = p.cap; feu.émettre(p.x - Math.cos(p.cap) * 1.4, p.y + 1, p.z + Math.sin(p.cap) * 1.4, 0, 1, 0, 0xffa040, { durée: 0.3, t: 1.2, croissance: 2 }); fumée.émettre(p.x, p.y + 1, p.z, 0, 0.6, 0, 0xcccccc, { durée: 0.8, t: 1.2, croissance: 3 }) }
+      else if (p.type === 'comète') { m.scale.setScalar(1 + 0.12 * Math.sin(etat.t * 25)); for (let i = 0; i < 3; i++) feu.émettre(p.x + (Math.random() - 0.5), p.y + 1.3 + (Math.random() - 0.5), p.z + (Math.random() - 0.5), (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, i % 2 ? 0xfff2c0 : 0xff8a20, { durée: 0.5, t: 1.4, croissance: 1.5 }) }
       else if (p.type === 'bombe') { m.rotation.x += dt * 8; m.scale.setScalar(1 + 0.08 * Math.sin(etat.t * 20)) }
       else if (p.type === 'fiole-lancée') m.rotation.z += dt * 10
       else if (p.type === 'tnt' || p.type === 'nitro') m.rotation.y = Math.sin(etat.t * 2) * 0.2
