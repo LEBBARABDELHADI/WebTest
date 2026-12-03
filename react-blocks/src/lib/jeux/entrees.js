@@ -4,9 +4,9 @@ const ZONE_MORTE = 0.35
 
 export function créerEntrées(rappels = {}) {
   const clavier = { gauche: false, droite: false, saut: false, course: false }
-  const tactile = { gauche: false, droite: false, saut: false, course: false }
+  const tactile = { gauche: false, droite: false, saut: false, course: false, courseCroix: false }     // courseCroix : course déclenchée en poussant la croix à fond (indépendante du bouton B)
   const manette = { gauche: false, droite: false, saut: false, course: false }
-  const sortie = { gauche: false, droite: false, saut: false, course: false, appareil: 'clavier', manette: null }
+  const sortie = { gauche: false, droite: false, saut: false, course: false, appareil: rappels.appareil || 'clavier', manette: null }     // appareil de départ : « tactile » sur un écran tactile, pour afficher la bonne aide
   let startAvant = false, actif = false
 
   const touche = (v, e) => {
@@ -65,7 +65,7 @@ export function créerEntrées(rappels = {}) {
       sortie.gauche = clavier.gauche || tactile.gauche || manette.gauche
       sortie.droite = clavier.droite || tactile.droite || manette.droite
       sortie.saut = clavier.saut || tactile.saut || manette.saut
-      sortie.course = clavier.course || tactile.course || manette.course
+      sortie.course = clavier.course || tactile.course || tactile.courseCroix || manette.course
       return sortie
     },
     toucherTactile(k, v) { tactile[k] = v; if (v) { sortie.appareil = 'tactile'; rappels.geste?.() } },

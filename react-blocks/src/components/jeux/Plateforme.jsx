@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SANS_SÉLECTION, créerRefAntiAppuiLong } from '../../lib/jeux/tactile'
+import Commandes from './Commandes'
 import { nouvelÉtat, pas, hauteurJ, étoiles, critères } from '../../lib/jeux/moteur'
 import { NIVEAUX, COMPTE_NIVEAUX } from '../../lib/jeux/niveaux'
 import { VUE_L, VUE_H } from '../../lib/jeux/config'
@@ -12,7 +13,13 @@ import * as audio from '../../lib/jeux/audio'
 const INTRO = 100
 const PAS = 1000 / 60
 const SFX = { saut: 'saut', pièce: 'piece', bloc: 'bloc', coup: 'coup', brique: 'brique', écrase: 'ecrase', rapetisse: 'degat', mort: 'mort', agrandir: 'agrandir', bonus: 'piece', point: 'point', vie: 'vie', secret: 'secret', atterrit: 'atterrit', victoire_mat: 'victoire_mat' }
-const AIDES = { clavier: 'FLECHES:BOUGER ESPACE:SAUTER MAJ:COURIR', tactile: 'CROIX:BOUGER A:SAUTER B:COURIR', manette: 'STICK:BOUGER A:SAUTER X:COURIR' }
+const AIDES = { clavier: 'FLECHES:BOUGER ESPACE:SAUTER MAJ:COURIR', tactile: 'GLISSE:BOUGER A:SAUTER B:COURIR', manette: 'STICK:BOUGER A:SAUTER X:COURIR' }
+const CLÉ_TOUCHES = 'react-blocs-jeux-touches'
+// réglages des touches tactiles : taille, gaucher (côtés inversés), course en poussant la croix à fond
+const lireTouches = () => {
+  const p = (() => { try { return JSON.parse(localStorage.getItem(CLÉ_TOUCHES) || '{}') || {} } catch { return {} } })()
+  return { taille: ['petites', 'normales', 'grandes'].includes(p.taille) ? p.taille : 'normales', gaucher: p.gaucher === true, courseAuto: p.courseAuto !== false }
+}
 const GB = { fond: '#0f380f', moyen: '#306230', clair: '#8bac0f', pâle: '#9bbc0f' }
 
 const pref = (k, déf) => { try { const v = localStorage.getItem(k); return v === null ? déf : v } catch { return déf } }
@@ -33,6 +40,8 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
   const [toast, setToast] = useState('')
   const [appareil, setAppareil] = useState('clavier')
   const [manette, setManette] = useState(null)
+  const [touches, setTouches] = useState(lireTouches)
+  const changerTouches = ch => { const n = { ...touches, ...ch }; setTouches(n); try { localStorage.setItem(CLÉ_TOUCHES, JSON.stringify(n)) } catch { /* ignore */ } }
   const pleinRef = useRef(plein), pauseRef = useRef(false), finRef = useRef(null), réel = useRef(false), essayé = useRef(false)
   const surFin = useRef(onFin), basculerRef = useRef(() => {}), pauseFnRef = useRef(() => {})
 
@@ -71,6 +80,7 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
   useEffect(() => {
     const s0 = nouvelÉtat(niveau)
     const entrées = créerEntrées({
+      appareil: tactile ? 'tactile' : 'clavier',
       pause: () => pauseFnRef.current(!pauseRef.current),
       plein: () => basculerRef.current(),
       muet: () => { const v = !audio.estMuet(); audio.régler(v); setVol(x => ({ ...x, muet: v })) },
@@ -149,7 +159,7 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
         if ((ir.v > 0 && ir.r >= ir.vers) || (ir.v < 0 && ir.r <= ir.vers)) { ir.r = ir.vers; if (ir.après) { const f = ir.après; ir.après = null; f() } if (ir.v > 0) J.iris = null }
       }
       const s = J.s
-      const aide = niveau === 0 && s.statut === 'jeu' && s.temps < 420 && J.intro === 0 ? AIDES[J.appareil || 'clavier'] : null
+      const aide = niveau === 0 && s.statut === 'jeu' && s.temps < 420 && J.intro === 0 ? AIDES[J.appareil || (tactile ? 'tactile' : 'clavier')] : null
       const avert = J.intro === 0 && s.statut === 'jeu' && !audio.estMuet() && !J.sonOk ? 'SON INACTIF : TOUCHE L\'ECRAN' : (J.intro === 0 && s.temps < 240 && audio.estMuet() ? 'SON COUPE : TOUCHE M' : null)
       const ui = { intro: J.intro, aide, avert, iris: J.iris ? { r: J.iris.r, cx: J.iris.cx ?? Math.round(s.x + 5 - J.cam.x), cy: J.iris.cy ?? Math.round(s.y - J.cam.y) } : null }
       J.rendu.dessiner(g, s, J.cam, J.fx, now, ui)
@@ -171,21 +181,10 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
     return () => { document.body.style.overflow = a; document.documentElement.style.overscrollBehavior = b; window.dispatchEvent(new Event('resize')) }
   }, [plein])
 
-  // ---------- commandes tactiles : croix glissante + A/B ----------
-  const croix = useRef(null)
-  const [antiAppuiLong] = useState(créerRefAntiAppuiLong), [antiAppuiLongJeu] = useState(() => créerRefAntiAppuiLong(false))
-  const surCroix = e => {
-    const J = jeu.current; if (!J) return
-    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') { J.entrées.toucherTactile('gauche', false); J.entrées.toucherTactile('droite', false); return }
-    const r = croix.current.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5
-    J.entrées.toucherTactile('gauche', x < -0.08); J.entrées.toucherTactile('droite', x > 0.08)
-  }
-  const bouton = (k, lib, taille, extra = {}) => (
-    <button type="button" aria-label={k === 'saut' ? 'Sauter' : 'Courir'} onContextMenu={e => e.preventDefault()}
-      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); jeu.current?.entrées.toucherTactile(k, true); navigator.vibrate?.(8) }}
-      onPointerUp={() => jeu.current?.entrées.toucherTactile(k, false)} onPointerCancel={() => jeu.current?.entrées.toucherTactile(k, false)}
-      style={{ width: taille, height: taille, borderRadius: taille / 2, border: `3px solid ${GB.pâle}`, background: 'rgba(15,56,15,.6)', color: GB.pâle, fontSize: taille / 3, fontWeight: 900, fontFamily: 'ui-monospace, monospace', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', ...SANS_SÉLECTION, ...extra }}>{lib}</button>
-  )
+  // ---------- commandes tactiles (croix flottante, A/B) : voir Commandes.jsx ----------
+  const [antiAppuiLongJeu] = useState(() => créerRefAntiAppuiLong(false))
+  const commandes = tactile && !fin && !pause ? <Commandes toucher={(k, v) => jeu.current?.entrées.toucherTactile(k, v)} réglages={touches} /> : null
+  const caseÀCocher = on => ({ appearance: 'none', WebkitAppearance: 'none', width: 18, height: 18, margin: 0, border: `3px solid ${GB.pâle}`, background: on ? GB.pâle : 'transparent', cursor: 'pointer', flex: 'none' })
 
   const changerVolume = (type, v) => { audio.régler_volume(type, v); setVol(x => ({ ...x, [type]: v })) }
   const style = { fontFamily: 'ui-monospace, "Courier New", monospace', textTransform: 'uppercase', letterSpacing: '.04em' }
@@ -209,30 +208,37 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
             <BoutonCoin lib={plein ? 'Quitter le grand écran' : 'Grand écran'} ico={plein ? '▭' : '⛶'} onClick={basculerPlein} />
           </div>
           {toast && <div role="status" style={{ position: 'absolute', bottom: 6, left: '50%', transform: 'translateX(-50%)', background: GB.fond, color: GB.pâle, border: `2px solid ${GB.pâle}`, padding: '4px 10px', fontSize: 12, ...style, lineHeight: 1.4, zIndex: 30, whiteSpace: 'nowrap' }}>{toast}</div>}
-          {tactile && !fin && !pause && (
-            <div ref={antiAppuiLong} style={{ position: 'absolute', left: 10, right: 10, bottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', pointerEvents: 'none', lineHeight: 1, ...SANS_SÉLECTION }}>
-              <div ref={croix} onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); surCroix(e) }} onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') surCroix(e) }} onPointerUp={surCroix} onPointerCancel={surCroix} onLostPointerCapture={surCroix} onContextMenu={e => e.preventDefault()}
-                style={{ pointerEvents: 'auto', width: 150, height: 70, borderRadius: 35, border: `3px solid ${GB.pâle}`, background: 'rgba(15,56,15,.55)', color: GB.pâle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 18px', fontSize: 24, fontWeight: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }} aria-label="Croix directionnelle gauche et droite" role="group"><span style={{ pointerEvents: 'none' }}>◀</span><span style={{ pointerEvents: 'none' }}>▶</span></div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', pointerEvents: 'auto' }}>{bouton('course', 'B', 58)}{bouton('saut', 'A', 76, { background: 'rgba(139,172,15,.55)' })}</div>
-            </div>
-          )}
+          {!plein && commandes}
           {tactile && plein && portrait && !fin && (
             <div style={{ ...panneau, zIndex: 40 }}><div style={{ fontSize: 40 }}>↻ 📱</div><div style={{ fontWeight: 900 }}>Tourne ton téléphone en paysage</div><div style={{ fontSize: 12, opacity: .8 }}>Le jeu est en pause</div></div>
           )}
           {pause && !fin && (
             <div style={panneau} role="dialog" aria-label="Pause">
               <div style={{ fontSize: 22, fontWeight: 900 }}>Pause</div>
-              <div style={{ display: 'grid', gap: 6, fontSize: 12, textAlign: 'left' }}>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Musique <input type="range" min="0" max="1" step="0.05" value={vol.musique} onChange={e => changerVolume('musique', +e.target.value)} style={{ accentColor: GB.pâle, width: 130 }} aria-label="Volume de la musique" /></label>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Effets <input type="range" min="0" max="1" step="0.05" value={vol.effets} onChange={e => changerVolume('effets', +e.target.value)} style={{ accentColor: GB.pâle, width: 130 }} aria-label="Volume des effets" /></label>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={vol.muet} onChange={e => { audio.régler(e.target.checked); setVol(x => ({ ...x, muet: e.target.checked })) }} style={{ appearance: 'none', WebkitAppearance: 'none', width: 18, height: 18, margin: 0, border: `3px solid ${GB.pâle}`, background: vol.muet ? GB.pâle : 'transparent', cursor: 'pointer' }} /> Couper tout le son (M)</label>
+              <div style={{ display: 'grid', gridTemplateColumns: tactile ? 'auto auto' : 'auto', gap: '8px 22px', alignItems: 'start' }}>
+                <div style={{ display: 'grid', gap: 6, fontSize: 12, textAlign: 'left' }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Musique <input type="range" min="0" max="1" step="0.05" value={vol.musique} onChange={e => changerVolume('musique', +e.target.value)} style={{ accentColor: GB.pâle, width: 110 }} aria-label="Volume de la musique" /></label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Effets <input type="range" min="0" max="1" step="0.05" value={vol.effets} onChange={e => changerVolume('effets', +e.target.value)} style={{ accentColor: GB.pâle, width: 110 }} aria-label="Volume des effets" /></label>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={vol.muet} onChange={e => { audio.régler(e.target.checked); setVol(x => ({ ...x, muet: e.target.checked })) }} style={caseÀCocher(vol.muet)} /> Couper tout le son{tactile ? '' : ' (M)'}</label>
+                </div>
+                {tactile && (
+                  <div style={{ display: 'grid', gap: 6, fontSize: 12, textAlign: 'left' }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>Touches
+                      <span role="radiogroup" aria-label="Taille des touches" style={{ display: 'flex', gap: 4 }}>
+                        {[['petites', 'S'], ['normales', 'M'], ['grandes', 'L']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={touches.taille === v} aria-label={`Touches ${v}`} onClick={() => changerTouches({ taille: v })} style={{ ...style, minWidth: 36, minHeight: 30, padding: 0, border: `2px solid ${GB.pâle}`, background: touches.taille === v ? GB.pâle : 'transparent', color: touches.taille === v ? GB.fond : GB.pâle, fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>{l}</button>)}
+                      </span>
+                    </div>
+                    <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={touches.gaucher} onChange={e => changerTouches({ gaucher: e.target.checked })} style={caseÀCocher(touches.gaucher)} /> Gaucher (côtés inversés)</label>
+                    <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={touches.courseAuto} onChange={e => changerTouches({ courseAuto: e.target.checked })} style={caseÀCocher(touches.courseAuto)} /> Courir en poussant à fond</label>
+                  </div>
+                )}
               </div>
               <button type="button" autoFocus onClick={() => définirPause(false)} style={btn(true)}>Reprendre</button>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
                 <button type="button" onClick={recommencer} style={btn()}>Recommencer</button>
                 <button type="button" onClick={() => quitterVers(onMenu)} style={btn()}>Menu</button>
               </div>
-              <div style={{ fontSize: 11, opacity: .8, maxWidth: 300, lineHeight: 1.5, textTransform: 'none' }}>{appareil === 'manette' ? 'Manette : croix/stick bouger · A sauter · X/B/gâchette courir · Start pause' : appareil === 'tactile' ? 'Croix et boutons A/B à l\'écran' : '← → ou Q/D · Espace ou ↑ sauter · Maj ou B courir · Échap/P pause · F grand écran · M son'}{manette ? ' · manette détectée' : ''}</div>
+              <div style={{ fontSize: 11, opacity: .8, maxWidth: 300, lineHeight: 1.5, textTransform: 'none' }}>{appareil === 'manette' ? 'Manette : croix/stick bouger · A sauter · X/B/gâchette courir · Start pause' : appareil === 'tactile' ? 'Glisse : bouger (à fond : courir) · A saute · B court' : '← → ou Q/D · Espace ou ↑ sauter · Maj ou B courir · Échap/P pause · F grand écran · M son'}{manette ? ' · manette détectée' : ''}</div>
             </div>
           )}
           {fin && (
@@ -260,6 +266,7 @@ export default function Plateforme({ niveau, aSuivant, meilleur, profilNiveaux, 
           )}
         </div>
       </div>
+      {plein && commandes}
     </div>
   )
 }
