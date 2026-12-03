@@ -13,14 +13,14 @@ export const PHYS = {
   gravitéChute: 0.29,       // descente (plus lourde : sensation de poids)
   gravitéApex: 0.13,        // au sommet du saut, bouton maintenu : « flottement » court
   chuteMax: 5.6,
-  marche: 1.3,
-  course: 2.0,
-  accélSol: 0.14,
-  accélAir: 0.085,
-  accélCourse: 0.09,        // montée en vitesse de course (plus progressive)
-  frein: 0.26,              // changement de direction au sol (dérapage)
-  freinAir: 0.13,
-  frottement: 0.11,         // décélération au sol sans commande
+  marche: 1.1,
+  course: 1.75,
+  accélSol: 0.11,
+  accélAir: 0.065,
+  accélCourse: 0.07,        // montée en vitesse de course (plus progressive)
+  frein: 0.2,               // changement de direction au sol (dérapage)
+  freinAir: 0.1,
+  frottement: 0.085,         // décélération au sol sans commande
   traînéeAir: 0.01,
   saut: 4.95,               // vitesse initiale du saut
   bonusCourse: 0.4,         // saut plus haut quand on court
