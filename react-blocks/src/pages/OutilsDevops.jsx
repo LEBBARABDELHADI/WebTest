@@ -1,3 +1,5 @@
+import GuideOutil from '../components/devops/GuideOutil'
+import { GUIDES } from '../lib/guidesDevops'
 import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import yaml from 'js-yaml'
@@ -67,9 +69,9 @@ function Ligne({ T, nom, valeur, copier = true }) {
   )
 }
 
-function OutilCidr({ T, S }) {
-  const [cidr, setCidr] = useState('10.0.0.0/24')
-  const [découpe, setDécoupe] = useState(26)
+function OutilCidr({ T, S, exemple }) {
+  const [cidr, setCidr] = useState(exemple?.cidr ?? '10.0.0.0/24')
+  const [découpe, setDécoupe] = useState(exemple?.découpe ?? 26)
   const a = analyserCidr(cidr)
   const d = !a.erreur ? découperCidr(cidr, découpe) : null
   return (
@@ -106,8 +108,8 @@ function OutilCidr({ T, S }) {
   )
 }
 
-function OutilCron({ T, S }) {
-  const [expr, setExpr] = useState('0 2 * * 1-5')
+function OutilCron({ T, S, exemple }) {
+  const [expr, setExpr] = useState(exemple?.expr ?? '0 2 * * 1-5')
   const r = analyserCron(expr)
   return (
     <div style={S.carte}>
@@ -129,9 +131,9 @@ function OutilCron({ T, S }) {
   )
 }
 
-function OutilChmod({ T, S }) {
-  const [droits, setDroits] = useState(chmodDepuisOctal('750'))
-  const [saisie, setSaisie] = useState('750')
+function OutilChmod({ T, S, exemple }) {
+  const [droits, setDroits] = useState(() => chmodDepuisOctal(exemple?.saisie ?? '750'))
+  const [saisie, setSaisie] = useState(exemple?.saisie ?? '750')
   const appliquer = v => { setSaisie(v); const d = chmodDepuisOctal(v) || chmodDepuisSymbolique(v); if (d) setDroits(d) }
   const basculer = (i, j) => { const d = droits.map(r => [...r]); d[i][j] = !d[i][j]; setDroits(d); setSaisie(chmodOctal(d)) }
   return (
@@ -151,8 +153,8 @@ function OutilChmod({ T, S }) {
   )
 }
 
-function OutilBase64({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilBase64({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const [url, setUrl] = useState(false)
   let encodé = '', décodé = '', erreur = ''
   try { encodé = base64Encoder(texte, url) } catch { encodé = '' }
@@ -171,8 +173,8 @@ function OutilBase64({ T, S }) {
   )
 }
 
-function OutilJwt({ T, S }) {
-  const [jeton, setJeton] = useState('')
+function OutilJwt({ T, S, exemple }) {
+  const [jeton, setJeton] = useState(exemple?.jeton ?? '')
   const r = jeton.trim() ? décoderJwt(jeton) : null
   return (
     <div style={S.carte}>
@@ -190,8 +192,8 @@ function OutilJwt({ T, S }) {
   )
 }
 
-function OutilTemps({ T, S }) {
-  const [texte, setTexte] = useState(String(Math.floor(Date.now() / 1000)))
+function OutilTemps({ T, S, exemple }) {
+  const [texte, setTexte] = useState(() => exemple?.texte ?? String(Math.floor(Date.now() / 1000)))
   const r = analyserHorodatage(texte)
   return (
     <div style={S.carte}>
@@ -212,8 +214,8 @@ function OutilTemps({ T, S }) {
   )
 }
 
-function OutilJson({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilJson({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const r = useMemo(() => {
     const t = texte.trim()
     if (!t) return null
@@ -283,8 +285,8 @@ spec:
 `
 const NIVEAUX = { erreur: ['⛔', '#d33'], alerte: ['⚠️', '#c98a00'], info: ['ℹ️', '#3b6fd8'] }
 
-function OutilK8s({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilK8s({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const [détails, setDétails] = useState(true)
   const r = useMemo(() => {
     if (!texte.trim()) return null
@@ -364,8 +366,8 @@ const EXEMPLE_PLAN = `Terraform will perform the following actions:
 
 Plan: 2 to add, 1 to change, 2 to destroy.`
 
-function OutilTerraform({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilTerraform({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const r = useMemo(() => lirePlan(texte), [texte])
   const ordre = ['delete', 'replace', 'update', 'create', 'import', 'move', 'forget', 'read']
   return (
@@ -458,8 +460,8 @@ EXPOSE 3000
 HEALTHCHECK CMD wget -qO- http://localhost:3000/health || exit 1
 CMD ["node", "dist/server.js"]`
 
-function OutilDocker({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilDocker({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const r = useMemo(() => analyserDockerfile(texte), [texte])
   return (
     <>
@@ -544,8 +546,8 @@ deploy_production:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual`
 
-function OutilGitlab({ T, S }) {
-  const [texte, setTexte] = useState('')
+function OutilGitlab({ T, S, exemple }) {
+  const [texte, setTexte] = useState(exemple?.texte ?? '')
   const r = useMemo(() => {
     if (!texte.trim()) return null
     try { return analyserGitlabCi(yaml.load(texte)) } catch (e) { return { erreur: `YAML invalide : ${e.message.split('\n')[0]}` } }
@@ -603,11 +605,11 @@ function OutilGitlab({ T, S }) {
   )
 }
 
-function OutilLogs({ T, S }) {
-  const [mode, setMode] = useState('grok')
-  const [motif, setMotif] = useState('')
+function OutilLogs({ T, S, exemple }) {
+  const [mode, setMode] = useState(exemple?.mode ?? 'grok')
+  const [motif, setMotif] = useState(exemple?.motif ?? '')
   const [drapeaux, setDrapeaux] = useState('')
-  const [logs, setLogs] = useState('')
+  const [logs, setLogs] = useState(exemple?.logs ?? '')
   const r = useMemo(() => testerLogs({ mode, motif, drapeaux, logs }), [mode, motif, drapeaux, logs])
   return (
     <>
@@ -765,6 +767,10 @@ export default function OutilsDevops() {
   const [outil, setOutil] = useState(() => (OUTILS.some(([id]) => id === outilUrl) ? outilUrl : 'k8s'))
   // ?outil=… dans l'adresse (lien de tfpv serve) : choisit l'outil, même page ouverte.
   const [outilUrlVu, setOutilUrlVu] = useState(outilUrl)
+  // exemple guidé chargé : { id de l'outil, n } (n change à chaque chargement pour réinitialiser l'outil)
+  const [chargé, setChargé] = useState({ id: null, n: 0 })
+  const zoneOutil = useRef(null)
+  const chargerExemple = () => { setChargé(c => ({ id: outil, n: c.n + 1 })); setTimeout(() => zoneOutil.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) }
   const barreOutils = useRef(null)
   // L'outil choisi reste visible dans la barre (téléphone : barre défilante).
   useEffect(() => {
@@ -799,12 +805,14 @@ export default function OutilsDevops() {
             <div ref={barreOutils} role="tablist" aria-label="Outil" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 10 }}>
               {OUTILS.map(([id, nom]) => <button key={id} role="tab" aria-selected={outil === id} onClick={() => setOutil(id)} style={{ ...S.puce(outil === id), flexShrink: 0 }}>{nom}</button>)}
             </div>
-            <Outil T={T} S={S} />
+            <GuideOutil key={outil} id={outil} T={T} S={S} onCharger={chargerExemple} />
+            <div ref={zoneOutil} style={{ scrollMarginTop: 12 }}><Outil key={`${outil}-${chargé.id === outil ? chargé.n : 0}`} T={T} S={S} exemple={chargé.id === outil ? GUIDES[outil]?.valeurs : null} /></div>
           </>
         )}
         {onglet === 'commandes' && (
           <>
             <PanneauSync statut={statut} erreur={erreur} token={token} connecter={connecter} déconnecter={déconnecter} nomFichier={`commandes-${espace}.json`} marginBottom="12px" />
+            <GuideOutil id="commandes" T={T} S={S} />
             <Commandes T={T} S={S} data={data} setData={setData} />
           </>
         )}
