@@ -2,6 +2,7 @@
 // les étapes à suivre et la façon de lire le résultat. `valeurs` = état initial donné à l'outil
 // quand on touche « Charger l'exemple » (absent pour les outils qui ont leur propre bouton d'exemple).
 import { EXEMPLE_CHART, EXEMPLE_VALUES, EXEMPLE_TEMPLATES } from './helmExemple.js'
+import { EXEMPLE_DIG } from './dnsExemple.js'
 
 const K8S = `apiVersion: apps/v1
 kind: Deployment
@@ -127,6 +128,23 @@ export const GUIDES = {
     étapes: ['Touche « Charger l\'exemple » : Chart.yaml, values.yaml et les templates sont remplis (release « demo »).', 'Lis le bilan « ⎈ Rendu de « boutique » » : 3 objets rendus depuis 4 fichiers (le _helpers.tpl ne produit rien, il contient les define).', 'Déplie « YAML rendu » : c\'est exactement ce que kubectl recevrait.', 'Ajoute ingress.enabled=false dans « Surcharges --set » : l\'Ingress disparaît, comme avec helm template --set.', 'Pour ton chart : « 📁 Dossier du chart » (le dossier qui contient Chart.yaml) ou « 📦 Archive .tgz » (helm package).'],
     lecture: ['image: "nginx:1.27.0" : image.tag est vide, donc default .Chart.AppVersion prend l\'appVersion du Chart.yaml.', 'Le nom demo-boutique vient du helper boutique.fullname : printf "%s-%s" .Release.Name .Chart.Name.', '« Valeurs jamais utilisées : oubliee » : une clé de values.yaml qu\'aucun template ne lit (faute de frappe fréquente).', 'Une valeur absente (ex. .Values.image.digest) serait signalée : Helm la rendrait vide sans prévenir.', 'Les cartes ☸️ en dessous sont l\'analyse Kubernetes de chaque objet, avec le fichier source : ici, pas de resources (resources: {} dans values.yaml) et un Ingress sans TLS. L\'absence de namespace n\'est pas signalée : Helm le fixe à l\'installation (--namespace).'],
     astuce: 'Une erreur YAML après rendu vient presque toujours d\'une indentation : vérifie les nindent (le nombre doit correspondre à la colonne du bloc).',
+  },
+  dns: {
+    but: 'Comprendre la réponse d\'une commande dig : statut, drapeaux, chemin de résolution (alias CNAME puis adresses), chaque enregistrement expliqué en français et les pièges détectés.',
+    cas: 'www.boutique-exemple.fr derrière un CDN : deux alias CNAME puis deux adresses IP, interrogé via le résolveur 1.1.1.1.',
+    exemple: EXEMPLE_DIG, langage: 'texte',
+    valeurs: { texte: EXEMPLE_DIG },
+    étapes: ['Lance chez toi : dig www.ton-domaine.fr (ou dig ton-domaine.fr MX, TXT…). Ici, « Charger l\'exemple » colle une sortie réelle d\'exemple.', 'Lis le statut (✅ NOERROR) et les drapeaux : qr rd ra, sans aa.', 'Suis le « Chemin de résolution » : www → CNAME → CNAME → les adresses finales.', 'Lis les alertes, puis chaque enregistrement avec sa durée de cache (⏱ TTL).', 'Essaie les deux autres exemples de l\'outil : « NXDOMAIN » et « e-mails (MX, SPF, DMARC) ».'],
+    lecture: ['Sans le drapeau aa, la réponse vient du cache du résolveur : après un changement, il faut attendre la fin du TTL (ou interroger directement le serveur de la zone avec dig @ns1… nom).', 'TTL de 20 s sur les adresses : le CDN change souvent d\'adresses ; le CNAME de 1 h, lui, est stable.', 'Deux adresses A pour le même nom : le trafic est réparti entre elles.', 'Avec l\'exemple e-mails, l\'outil signale deux enregistrements SPF (interdit : SPF échoue) et explique la politique DMARC p=quarantine.', 'Avec NXDOMAIN, le SOA de la section AUTHORITY indique pendant combien de temps l\'absence est gardée en cache (ici 5 min).'],
+    astuce: 'dig +short donne seulement les valeurs ; dig +trace suit la délégation depuis la racine, pratique quand un nom marche chez certains et pas chez d\'autres.',
+  },
+  entrainement: {
+    but: 'S\'exercer sans risque : un faux terminal Linux avec 14 exercices vérifiés automatiquement, et un quiz « quelle commande ? » sur kubectl, Docker et Terraform relié à Mémoriser.',
+    cas: 'Exercice 6 du bac à sable : afficher les lignes ERROR de /var/log/app.log.',
+    exemple: 'grep ERROR /var/log/app.log', langage: 'bash',
+    étapes: ['Choisis « 🐧 Bac à sable Linux » : lis la consigne de l\'exercice affiché.', 'Tape ta commande dans le terminal noir puis Entrée. Tab complète les noms de fichiers, ↑ rappelle les commandes précédentes.', 'Quand la consigne est remplie, « ✅ Réussi ! » s\'affiche avec l\'explication ; passe à l\'exercice suivant. Bloqué ? « 💡 Indice » puis « 👀 Solution ».', 'Choisis « ❓ Quelle commande ? », un outil (kubectl, Docker, Terraform ou tout mélangé) et un mode : taper la commande ou choix multiple.', 'À la fin d\'une série, « 🧠 Mes erreurs dans Mémoriser » crée des cartes à réviser avec la commande et son explication.'],
+    lecture: ['Le bac à sable simule fichiers, droits, processus, tubes (|), redirections (> et >>), &&, jokers (*) et sudo : rien n\'est exécuté pour de vrai, « Recommencer » remet tout à neuf.', 'Les messages d\'erreur ressemblent aux vrais (Permission refusée, Aucun fichier ou dossier de ce type…) : lis-les, ils disent souvent quoi corriger.', 'Dans le quiz, plusieurs écritures sont acceptées (ex. -A ou --all-namespaces) ; les espaces et guillemets en trop ne comptent pas.', 'Ta progression (exercices réussis, meilleurs scores) reste sur cet appareil ; les cartes Mémoriser suivent la synchronisation habituelle.'],
+    astuce: 'Exercice 11 : enchaîne cut | sort | uniq -c | sort -nr | head -3. C\'est la recette classique pour trouver ce qui revient le plus souvent dans un log.',
   },
   tfplan: {
     but: 'Comprendre en un coup d\'œil ce que va faire un terraform plan, et surtout repérer ce qui sera détruit.',
