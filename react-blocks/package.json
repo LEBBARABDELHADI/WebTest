@@ -15,6 +15,7 @@
     "test:jenkins": "node --test outils/jenkins/contenu.test.mjs",
     "test:helm": "node --test outils/helm/helm.test.mjs",
     "test:dns": "node --test outils/dns/dns.test.mjs",
+    "test:analyse": "node --test outils/logs-intelligents/analyse.test.mjs",
     "test:apprendre": "node --test outils/apprendre/bac.test.mjs outils/apprendre/quiz.test.mjs",
     "test:jeux": "node --test outils/jeux/moteur.test.mjs outils/jeux/croix.test.mjs",
     "test:tarzan": "node --test outils/tarzan/moteur.test.mjs outils/tarzan/progression.test.mjs",

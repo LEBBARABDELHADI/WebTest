@@ -43,12 +43,17 @@ function OutilQuery({ T, S }) {
 // Règle IAM (assistant, constructeur, validation, simulation, exports) : chargée à la demande.
 const IamBuilder = lazy(() => import('../components/devops/IamBuilder'))
 const Entrainement = lazy(() => import('../components/devops/Entrainement'))
+// Analyse de logs « intelligente » (motifs, pics, cause probable, problèmes connus) : chargée à la demande.
+const AnalyseLogs = lazy(() => import('../components/devops/AnalyseLogs'))
+function OutilAnalyse({ T, S, exemple }) {
+  return <Suspense fallback={<div style={S.carte}>Chargement…</div>}><AnalyseLogs T={T} S={S} exemple={exemple} /></Suspense>
+}
 function OutilIam({ T, S }) {
   return <Suspense fallback={<div style={S.carte}>Chargement…</div>}><IamBuilder T={T} S={S} /></Suspense>
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
-const OUTILS = [['k8s', '☸️ YAML Kubernetes'], ['helm', '⎈ Helm'], ['tfplan', '🏗️ Plan Terraform'], ['tfpv', '🛡️ Terraform · TFLint'], ['query', '🧮 Query Generator'], ['iam', '🔑 Règle IAM'], ['docker', '🐳 Dockerfile'], ['gitlab', '🦊 GitLab CI'], ['logs', '🔎 Logs (regex / grok)'], ['dns', '🌍 DNS (dig)'], ['cidr', '🌐 CIDR'], ['cron', '⏰ Cron'], ['chmod', '🔐 chmod'], ['base64', '🔤 Base64'], ['jwt', '🎫 JWT'], ['temps', '🕒 Horodatage'], ['json', '🧾 JSON / YAML']]
+const OUTILS = [['k8s', '☸️ YAML Kubernetes'], ['helm', '⎈ Helm'], ['tfplan', '🏗️ Plan Terraform'], ['tfpv', '🛡️ Terraform · TFLint'], ['query', '🧮 Query Generator'], ['iam', '🔑 Règle IAM'], ['docker', '🐳 Dockerfile'], ['gitlab', '🦊 GitLab CI'], ['analyse', '🧠 Analyse de logs'], ['logs', '🔎 Logs (regex / grok)'], ['dns', '🌍 DNS (dig)'], ['cidr', '🌐 CIDR'], ['cron', '⏰ Cron'], ['chmod', '🔐 chmod'], ['base64', '🔤 Base64'], ['jwt', '🎫 JWT'], ['temps', '🕒 Horodatage'], ['json', '🧾 JSON / YAML']]
 const compléterCommandes = d => ({
   commandes: Array.isArray(d?.commandes) ? d.commandes : [],
   profils: Array.isArray(d?.profils) && d.profils.length ? d.profils : [{ id: 'dev', nom: 'dev', valeurs: {} }, { id: 'prod', nom: 'prod', valeurs: {} }],
@@ -960,7 +965,7 @@ export default function OutilsDevops() {
     if (OUTILS.some(([id]) => id === outilUrl)) setOutil(outilUrl)
   }
   const choisirOnglet = o => { setOnglet(o); try { localStorage.setItem('react-blocs-outils-onglet', o) } catch { /* ignore */ } }
-  const Outil = { k8s: OutilK8s, helm: OutilHelm, tfplan: OutilTerraform, tfpv: OutilTfpv, query: OutilQuery, iam: OutilIam, docker: OutilDocker, gitlab: OutilGitlab, logs: OutilLogs, dns: OutilDns, cidr: OutilCidr, cron: OutilCron, chmod: OutilChmod, base64: OutilBase64, jwt: OutilJwt, temps: OutilTemps, json: OutilJson }[outil]
+  const Outil = { k8s: OutilK8s, helm: OutilHelm, tfplan: OutilTerraform, tfpv: OutilTfpv, query: OutilQuery, iam: OutilIam, docker: OutilDocker, gitlab: OutilGitlab, analyse: OutilAnalyse, logs: OutilLogs, dns: OutilDns, cidr: OutilCidr, cron: OutilCron, chmod: OutilChmod, base64: OutilBase64, jwt: OutilJwt, temps: OutilTemps, json: OutilJson }[outil]
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', padding: '20px 16px 60px', color: T.text }}>
       <div style={{ maxWidth: 820, margin: '0 auto' }}>
