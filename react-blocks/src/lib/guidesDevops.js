@@ -1,6 +1,7 @@
 // Exemples guidés des Outils DevOps : pour chaque outil, un cas concret prêt à charger,
 // les étapes à suivre et la façon de lire le résultat. `valeurs` = état initial donné à l'outil
 // quand on touche « Charger l'exemple » (absent pour les outils qui ont leur propre bouton d'exemple).
+import { EXEMPLE_CHART, EXEMPLE_VALUES, EXEMPLE_TEMPLATES } from './helmExemple.js'
 
 const K8S = `apiVersion: apps/v1
 kind: Deployment
@@ -117,6 +118,15 @@ export const GUIDES = {
     étapes: ['Touche « Charger l\'exemple » : les deux manifestes arrivent dans la zone de texte.', 'Lis le bilan de chaque carte (Deployment puis Service) et ses alertes, rangées de la plus grave à la moins grave.', 'Déplie « Champ par champ » pour comprendre chaque ligne du YAML.'],
     lecture: ['« image sans tag fixe / latest » : on ne sait pas quelle version tournera demain. Écris par exemple nginx:1.27.', '« pas de resources.requests » et « pas de limite mémoire » : le scheduler place le pod à l\'aveugle et un pod peut consommer toute la mémoire du nœud.', '« DB_PASSWORD en clair » : mets le mot de passe dans un Secret et référence-le avec secretKeyRef.', '« targetPort 8080 non déclaré » : le Service envoie vers le port 8080 alors que le conteneur écoute sur 80 : aucune requête n\'arrivera.', '« un seul réplica » et « pas de readinessProbe » : pas de haute disponibilité, et du trafic peut arriver avant que l\'application soit prête.'],
     astuce: 'Colle plusieurs objets séparés par --- : l\'outil vérifie aussi qu\'ils vont ensemble (Service ↔ Deployment).',
+  },
+  helm: {
+    but: 'Voir le YAML final produit par un chart Helm (comme helm template), sans installer Helm ni toucher au cluster, puis le vérifier comme un manifeste Kubernetes.',
+    cas: 'Le chart « boutique » : un Deployment, un Service et un Ingress, avec un fichier _helpers.tpl, une valeur vide qui prend la valeur par défaut et une valeur oubliée.',
+    exemple: EXEMPLE_VALUES, langage: 'yaml',
+    valeurs: { chart: EXEMPLE_CHART, values: EXEMPLE_VALUES, templates: EXEMPLE_TEMPLATES },
+    étapes: ['Touche « Charger l\'exemple » : Chart.yaml, values.yaml et les templates sont remplis (release « demo »).', 'Lis le bilan « ⎈ Rendu de « boutique » » : 3 objets rendus depuis 4 fichiers (le _helpers.tpl ne produit rien, il contient les define).', 'Déplie « YAML rendu » : c\'est exactement ce que kubectl recevrait.', 'Ajoute ingress.enabled=false dans « Surcharges --set » : l\'Ingress disparaît, comme avec helm template --set.', 'Pour ton chart : « 📁 Dossier du chart » (le dossier qui contient Chart.yaml) ou « 📦 Archive .tgz » (helm package).'],
+    lecture: ['image: "nginx:1.27.0" : image.tag est vide, donc default .Chart.AppVersion prend l\'appVersion du Chart.yaml.', 'Le nom demo-boutique vient du helper boutique.fullname : printf "%s-%s" .Release.Name .Chart.Name.', '« Valeurs jamais utilisées : oubliee » : une clé de values.yaml qu\'aucun template ne lit (faute de frappe fréquente).', 'Une valeur absente (ex. .Values.image.digest) serait signalée : Helm la rendrait vide sans prévenir.', 'Les cartes ☸️ en dessous sont l\'analyse Kubernetes de chaque objet, avec le fichier source : ici, pas de resources (resources: {} dans values.yaml) et un Ingress sans TLS. L\'absence de namespace n\'est pas signalée : Helm le fixe à l\'installation (--namespace).'],
+    astuce: 'Une erreur YAML après rendu vient presque toujours d\'une indentation : vérifie les nindent (le nombre doit correspondre à la colonne du bloc).',
   },
   tfplan: {
     but: 'Comprendre en un coup d\'œil ce que va faire un terraform plan, et surtout repérer ce qui sera détruit.',
