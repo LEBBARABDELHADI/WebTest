@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { grotesk } from '../../../lib/theme'
+import CommandeColoree from '../CommandeColoree'
 import { lireRéseau, analyserGroupes, peutJoindre, pointsDeTerminaison, résuméRéseau, portsTexte, sourceTexte } from '../../../lib/reseauAws'
 import { EXEMPLE_RESEAU, QUESTIONS_EXEMPLE } from '../../../lib/reseauAwsExemple'
 
@@ -55,7 +56,7 @@ export default function OutilReseauAws({ T, S, exemple }) {
           <input ref={entrée} type="file" multiple accept=".json,application/json,.txt" onChange={e => { ouvrir([...e.target.files]); e.target.value = '' }} style={{ display: 'none' }} aria-label="Fichiers JSON AWS" />
         </div>
         {voirAide && <div style={{ marginBottom: 10 }}>
-          <pre style={{ margin: 0, padding: 10, borderRadius: 8, background: T.bg, border: `1px solid ${T.border}`, fontSize: 12, overflowX: 'auto', fontFamily: mono }}>{COMMANDES}</pre>
+          <CommandeColoree code={COMMANDES} taille={12} />
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6 }}><Copier S={S} texte={COMMANDES} /><span style={{ fontSize: 12.5, color: T.textMuted }}>Puis ouvre les fichiers ici (plusieurs à la fois), ou colle leur contenu à la suite. Seul describe-security-groups est indispensable.</span></div>
         </div>}
         <textarea value={texte} onChange={e => setTexte(e.target.value)} rows={7} spellCheck={false} aria-label="Sorties JSON de l'AWS CLI"
@@ -80,7 +81,7 @@ export default function OutilReseauAws({ T, S, exemple }) {
                 <div key={k} style={{ padding: '8px 10px', borderRadius: 10, background: T.bg, borderLeft: `4px solid ${GRAVITÉ[c.gravité][1]}`, marginBottom: 8 }}>
                   <div style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 14.5 }}>{GRAVITÉ[c.gravité][0]} {c.titre} <span style={{ color: T.textMuted, fontWeight: 600 }}>· {réseau.groupes.get(c.groupe)?.nom} ({c.groupe})</span></div>
                   <p style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.5 }}>{c.explication}</p>
-                  {c.correction && <div style={{ marginTop: 6 }}><code style={{ display: 'block', fontSize: 12, wordBreak: 'break-all', padding: '6px 8px', borderRadius: 6, background: T.surface, border: `1px solid ${T.border}` }}>{c.correction}</code><div style={{ marginTop: 4 }}><Copier S={S} texte={c.correction} /></div></div>}
+                  {c.correction && <div style={{ marginTop: 6 }}><CommandeColoree code={c.correction} taille={12} /><div style={{ marginTop: 4 }}><Copier S={S} texte={c.correction} /></div></div>}
                 </div>
               ))}
             </section>

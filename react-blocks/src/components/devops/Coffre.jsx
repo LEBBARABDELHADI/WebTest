@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { BoutonIcone } from '../UI'
 import { grotesk } from '../../lib/theme'
+import CommandeColoree from './CommandeColoree'
 import { variablesDe, remplir, EXEMPLES_COMMANDES } from '../../lib/outilsDevops'
 import {
   catégorieAuto, titreAuto, risque, NIVEAUX_RISQUE, estProd, variabiliser, trouverSecrets, masquerSecrets, lireHistorique, rechercher,
@@ -224,9 +225,7 @@ export default function Coffre({ T, S, data, setData, espace }) {
                 <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-label={ouverte ? 'Moins d\'options' : 'Plus d\'options'} title="Détails, modifier, supprimer" style={{ border: 'none', background: 'transparent', color: T.textMuted, fontSize: 16, cursor: 'pointer', padding: '0 4px', flexShrink: 0 }}>{ouverte ? '▴' : '⋯'}</button>
               </div>
               {/* commande remplie */}
-              <code style={{ display: 'block', margin: '6px 0 0 18px', padding: '6px 8px', borderRadius: 8, background: T.bg, border: `1px solid ${T.border}`, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12, lineHeight: 1.45, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
-                {remplir(c.commande, valeurs).split(/(<[A-Za-z0-9_.-]+>)/).map((x, k) => (k % 2 ? <span key={k} style={{ color: '#b07400', fontWeight: 700 }}>{x}</span> : x))}
-              </code>
+              <CommandeColoree code={remplir(c.commande, valeurs)} style={{ margin: '6px 0 0 18px' }} />
               {/* champs des variables */}
               {vars.length > 0 && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: 6, margin: '6px 0 0 18px' }}>
@@ -399,7 +398,7 @@ function Importer({ T, S, data, setData, ranger, fermer, annoncer }) {
               <input type="checkbox" checked={coché(x, k)} onChange={() => basculer(x, k)} style={{ width: 20, height: 20, marginTop: 2, accentColor: T.accent }} />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}><strong style={{ fontFamily: grotesk }}>{x.titre}</strong><Risque cmd={x.forme} petit /><span style={{ color: T.textMuted }}>📁 {x.catégorie} · {x.nb}×</span>{x.secrets.length > 0 && <span style={{ color: '#d33' }}>🙈 secret masqué</span>}</div>
-                <code style={{ fontSize: 12, wordBreak: 'break-all', color: T.textMuted }}>{x.variabilisée.commande}</code>
+                <CommandeColoree code={x.variabilisée.commande} taille={12} style={{ marginTop: 4 }} />
               </div>
             </label>
           ))}
@@ -436,7 +435,7 @@ function Recettes({ T, S, data, setData, valeurs, profil, copierTexte }) {
                 <button onClick={() => maj(r.id, x => ({ ...x, étapes: x.étapes.filter((_, j) => j !== k) }))} aria-label="Retirer" style={{ ...S.puce(false), minHeight: 28, padding: '0 8px' }}>✕</button>
               </div>
               {e.note && <div style={{ fontSize: 12.5, color: T.textMuted, margin: '2px 0 0 20px' }}>{e.note}</div>}
-              <code style={{ display: 'block', fontSize: 12, wordBreak: 'break-all', margin: '4px 0 0 20px' }}>{remplir(e.c.commande, valeurs)}</code>
+              <CommandeColoree code={remplir(e.c.commande, valeurs)} taille={12} style={{ margin: '4px 0 0 20px' }} />
             </li>
           ))}
         </ol>

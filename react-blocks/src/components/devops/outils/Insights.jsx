@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { grotesk } from '../../../lib/theme'
+import CommandeColoree from '../CommandeColoree'
 import { SOURCES, EXEMPLES_DESCRIPTIONS, RECETTES, générerInsights, expliquerInsights, commandeCli } from '../../../lib/insights'
 
 // 📈 CloudWatch Logs Insights : décrire en français, recettes, explication d'une requête, commande AWS CLI.
 
-const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 const MODES = [['decrire', '✍️ Décrire en français'], ['recettes', '📚 Recettes'], ['expliquer', '🔍 Expliquer une requête']]
 const PÉRIODES = [['15m', '15 min'], ['1h', '1 h'], ['24h', '24 h'], ['7d', '7 jours']]
 
@@ -12,15 +12,15 @@ function Copier({ S, texte, libellé = '📋 Copier' }) {
   const [ok, setOk] = useState(false)
   return <button onClick={() => { navigator.clipboard?.writeText(texte); setOk(true); setTimeout(() => setOk(false), 1200) }} style={{ ...S.puce(false), minHeight: 32, fontSize: 12.5 }}>{ok ? '✓ Copié' : libellé}</button>
 }
-function Code({ T, texte }) {
-  return <pre style={{ margin: 0, padding: 12, borderRadius: 10, background: T.bg, border: `1px solid ${T.border}`, fontSize: 13, lineHeight: 1.55, overflowX: 'auto', fontFamily: mono, whiteSpace: 'pre' }}>{texte}</pre>
+function Code({ texte, langage = 'insights' }) {
+  return <CommandeColoree code={texte} langage={langage} taille={13} style={{ padding: 12, borderRadius: 10 }} />
 }
 function Explication({ T, lignes }) {
   return (
     <ol style={{ listStyle: 'none', margin: '10px 0 0', padding: 0 }}>
       {lignes.map((l, k) => (
         <li key={k} style={{ padding: '8px 0', borderBottom: `1px dashed ${T.border}` }}>
-          <code style={{ display: 'block', fontSize: 12.5, color: T.accent, wordBreak: 'break-all', fontFamily: mono }}>{k > 0 ? '| ' : ''}{l.code ?? l.commande}</code>
+          <CommandeColoree code={`${k > 0 ? '| ' : ''}${l.code ?? l.commande}`} langage="insights" taille={12.5} />
           <div style={{ fontSize: 13.5, lineHeight: 1.5, marginTop: 2, color: l.inconnue ? T.danger : T.text }}>{l.explication}</div>
           {l.détails?.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 13, color: T.textMuted, lineHeight: 1.5 }}>{l.détails.map((d, j) => <li key={j}>{d}</li>)}</ul>}
         </li>
@@ -71,7 +71,7 @@ export default function OutilInsights({ T, S, exemple }) {
           <p style={S.étiquette}>📈 Requête Logs Insights {r.source !== source && <span style={{ textTransform: 'none', letterSpacing: 0, color: '#3b6fd8' }}>· type de logs détecté : {SOURCES[r.source].nom}</span>}</p>
           {r.vide ? <p style={{ fontSize: 14, color: '#b07400', margin: 0 }}>Je n'ai reconnu aucun critère : essaie un exemple ci-dessus, ou décris avec les mots listés (erreurs, par 5 minutes, p95, top 10…).</p> : <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{r.compris.map(c => <span key={c} style={{ fontSize: 12, padding: '3px 8px', borderRadius: 999, background: `${T.accent}22`, color: T.text }}>✓ {c}</span>)}</div>
-            <Code T={T} texte={r.requête} />
+            <Code texte={r.requête} />
             <div style={{ marginTop: 6 }}><Copier S={S} texte={r.requête} libellé="📋 Copier la requête" /></div>
             <Explication T={T} lignes={r.lignes} />
           </>}
@@ -80,7 +80,7 @@ export default function OutilInsights({ T, S, exemple }) {
       {mode === 'recettes' && recette && (
         <section style={S.carte} aria-label="Recette">
           <p style={S.étiquette}>📚 {recette.titre}</p>
-          <Code T={T} texte={recette.requête} />
+          <Code texte={recette.requête} />
           <div style={{ marginTop: 6 }}><Copier S={S} texte={recette.requête} libellé="📋 Copier la requête" /></div>
           <Explication T={T} lignes={expliquerInsights(recette.requête)} />
         </section>
@@ -103,7 +103,7 @@ export default function OutilInsights({ T, S, exemple }) {
             <input value={groupe} onChange={e => setGroupe(e.target.value)} placeholder={SOURCES[src].groupe} aria-label="Groupe de logs" style={{ ...S.champ, flex: '1 1 220px', fontSize: 13.5 }} />
             {PÉRIODES.map(([id, nom]) => <button key={id} onClick={() => setPériode(id)} aria-pressed={période === id} style={{ ...S.puce(période === id), minHeight: 34, fontSize: 12.5 }}>{nom}</button>)}
           </div>
-          <Code T={T} texte={commandeCli(requêteAffichée, groupeEffectif, période)} />
+          <Code texte={commandeCli(requêteAffichée, groupeEffectif, période)} langage="bash" />
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}><Copier S={S} texte={commandeCli(requêteAffichée, groupeEffectif, période)} /><span style={{ fontSize: 12, color: T.textMuted }}>date -d est la syntaxe Linux ; sur macOS remplace par date -v-1H +%s.</span></div>
           <p style={{ fontSize: 12.5, color: T.textMuted, margin: '8px 0 0', lineHeight: 1.5, fontFamily: grotesk }}>💡 Logs Insights est facturé au volume de données analysé : réduis la période et le nombre de groupes de logs quand c'est possible.</p>
         </section>
