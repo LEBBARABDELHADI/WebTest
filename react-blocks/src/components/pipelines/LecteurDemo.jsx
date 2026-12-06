@@ -8,9 +8,11 @@ import { compiler, étatÀ, minSec } from '../../lib/pipelines/demoMoteur'
 import CommandeColoree from '../devops/CommandeColoree'
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
-const OUTILS = { jenkins: ['🤵', 'Jenkins', '#d24939'], gitlab: ['🦊', 'GitLab', '#fc6d26'], terminal: ['⌨️', 'Terminal', '#4ade80'], fichier: ['📝', 'Éditeur', '#82aaff'] }
-const ÉTATS = { attente: ['○', '#3a4150', '#8a94ad'], cours: ['◌', '#2563eb', '#bfdbfe'], ok: ['✓', '#16a34a', '#bbf7d0'], ko: ['✕', '#dc2626', '#fecaca'], ignoré: ['⤼', '#2a2f3a', '#6b7280'], pause: ['⏸', '#d97706', '#fde68a'] }
-const STATUTS = { SUCCESS: '#16a34a', FAILURE: '#dc2626', 'EN COURS': '#2563eb', 'EN PAUSE': '#d97706', BLOQUÉ: '#d97706', UNSTABLE: '#ca8a04' }
+const OUTILS = { jenkins: ['🤵', 'Jenkins', '#d24939'], gitlab: ['🦊', 'GitLab', '#fc6d26'], terminal: ['⌨️', 'Terminal', '#4ade80'], fichier: ['📝', 'Éditeur', '#82aaff'], tableau: ['🤵', 'Jenkins', '#d24939'] }
+// Textes visibles selon la langue de la formation
+const TEXTES = { fr: { lecture: '▶ Appuie sur lecture', éditeur: 'Éditeur', statuts: {} }, en: { lecture: '▶ Press play', éditeur: 'Editor', statuts: { 'EN COURS': 'RUNNING', 'EN PAUSE': 'PAUSED', BLOQUÉ: 'BLOCKED' } } }
+const ÉTATS = { attente: ['○', '#3a4150', '#8a94ad'], cours: ['◌', '#2563eb', '#bfdbfe'], ok: ['✓', '#16a34a', '#bbf7d0'], ko: ['✕', '#dc2626', '#fecaca'], ignoré: ['⤼', '#2a2f3a', '#6b7280'], pause: ['⏸', '#d97706', '#fde68a'], instable: ['!', '#ca8a04', '#fde68a'] }
+const STATUTS = { RUNNING: '#2563eb', PAUSED: '#d97706', BLOCKED: '#d97706', ABORTED: '#64748b',  SUCCESS: '#16a34a', FAILURE: '#dc2626', 'EN COURS': '#2563eb', 'EN PAUSE': '#d97706', BLOQUÉ: '#d97706', UNSTABLE: '#ca8a04' }
 const VITESSES = [1, 1.5, 2]
 const couleurLigne = l => (/ERROR|FAILURE|failed|Failed|❌|exit code 1|CRITICAL: [1-9]|HIGH: [1-9]/.test(l) ? '#fca5a5' : /SUCCESS|succeeded|Succeeded|Approved|successfully|Passed|'OK'|Total: 0/.test(l) ? '#86efac' : /^(\+|\$)/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#7dd3fc' : /^\[Pipeline\]|^Running with|^Using Docker|^Getting source|^Checking out|^Cleaning up/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#64748b' : /WARN|Warning|skipped/.test(l) ? '#fcd34d' : '#e2e8f0')
 
@@ -47,18 +49,21 @@ function Popup({ p }) {
   )
 }
 
-function Écran({ é }) {
+function Écran({ é, langue }) {
+  const tx = TEXTES[langue] || TEXTES.fr
   const sc = é.scène
-  if (!sc) return <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontFamily: grotesk }}>▶ Appuie sur lecture</div>
+  if (!sc) return <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontFamily: grotesk }}>{tx.lecture}</div>
   const outil = sc.type === 'pipeline' ? sc.outil : sc.type
-  const [icône, nom, couleur] = OUTILS[outil]
+  const [icône, nom0, couleur] = OUTILS[outil]
+  const nom = outil === 'fichier' ? tx.éditeur : nom0
+  const statut = tx.statuts[é.statut] || é.statut
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', background: '#151924', borderBottom: `2px solid ${couleur}` }}>
         <span style={{ fontSize: 16 }}>{icône}</span>
         <span style={{ fontFamily: grotesk, fontWeight: 900, fontSize: 13, color: couleur }}>{nom}</span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: sc.type === 'fichier' ? MONO : 'inherit' }}>{sc.type === 'fichier' ? sc.nom : sc.titre}</span>
-        {sc.type === 'pipeline' && é.statut && <span style={{ fontSize: 10.5, fontFamily: grotesk, fontWeight: 900, padding: '2px 8px', borderRadius: 999, background: STATUTS[é.statut] || '#475569', color: '#fff' }}>{é.statut}</span>}
+        {sc.type === 'pipeline' && é.statut && <span style={{ fontSize: 10.5, fontFamily: grotesk, fontWeight: 900, padding: '2px 8px', borderRadius: 999, background: STATUTS[statut] || STATUTS[é.statut] || '#475569', color: '#fff' }}>{statut}</span>}
       </div>
       {sc.type === 'pipeline' && (
         <>
@@ -91,13 +96,23 @@ function Écran({ é }) {
             : <div key={k} style={{ fontFamily: MONO, fontSize: 11.5, lineHeight: 1.45, color: couleurLigne(l.texte), whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{l.texte}</div>)}
         </div>
       )}
+      {sc.type === 'tableau' && (
+        <div style={{ flex: 1, minHeight: 0, padding: 10, overflow: 'hidden' }}>
+          {sc.menu && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{sc.menu.map((m, k) => <span key={m} style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 6, background: é.surligne === `m${k}` ? '#2563eb' : '#1c212c', color: é.surligne === `m${k}` ? '#fff' : '#cbd5e1', outline: é.surligne === `m${k}` ? '2px solid #93c5fd' : 'none' }}>{m}</span>)}</div>}
+          <div style={{ border: '1px solid #1f2433', borderRadius: 8, overflow: 'hidden' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '28px 28px 1fr 1fr', gap: 6, padding: '6px 8px', background: '#151924', fontSize: 10.5, color: '#8a94ad', fontFamily: grotesk, fontWeight: 800 }}><span>S</span><span>W</span><span>Name</span><span>Last result</span></div>
+            {sc.lignes.map((l, k) => <div key={l.nom} style={{ display: 'grid', gridTemplateColumns: '28px 28px 1fr 1fr', gap: 6, padding: '7px 8px', borderTop: '1px solid #1f2433', fontSize: 12, color: '#e2e8f0', background: é.surligne === k ? '#1e3a8a66' : 'transparent', outline: é.surligne === k ? '2px solid #3b82f6' : 'none', outlineOffset: -2 }}><span>{l.statut === 'ok' ? '✅' : l.statut === 'ko' ? '❌' : l.statut === 'unstable' ? '🟡' : '⚪'}</span><span>{l.météo}</span><span style={{ fontFamily: MONO, color: '#7dd3fc' }}>{l.nom}</span><span style={{ color: '#94a3b8' }}>{l.dernier}</span></div>)}
+          </div>
+          {sc.file && <div style={{ display: 'flex', gap: 8, marginTop: 8, fontSize: 11.5, color: '#94a3b8' }}><span style={{ padding: '4px 8px', borderRadius: 6, background: '#1c212c' }}>Build Queue: {sc.file}</span><span style={{ padding: '4px 8px', borderRadius: 6, background: '#1c212c' }}>Build Executor Status: {sc.exécuteurs}</span></div>}
+        </div>
+      )}
       {sc.type === 'fichier' && <div style={{ flex: 1, minHeight: 0, padding: 10, overflow: 'hidden' }}><CommandeColoree code={sc.code} langage="groovy" taille={11.5} style={{ height: '100%', boxSizing: 'border-box' }} /></div>}
     </div>
   )
 }
 
-export default function LecteurDemo({ id, auto = false, onFin }) {
-  const compilé = useMemo(() => compiler(DEMOS[id] || []), [id])
+export default function LecteurDemo({ id, scénario, langue = 'fr', auto = false, onFin }) {
+  const compilé = useMemo(() => compiler(scénario || DEMOS[id] || []), [id, scénario])
   const [t, setT] = useState(0)
   const [lecture, setLecture] = useState(auto)
   const [vitesse, setVitesse] = useState(1)
@@ -133,11 +148,11 @@ export default function LecteurDemo({ id, auto = false, onFin }) {
     dernierDit.current = é.idDit
     synth.cancel()
     const u = new SpeechSynthesisUtterance(é.sousTitre)
-    u.lang = 'fr-FR'; u.rate = Math.min(2, 1.05 * vitesse)
-    const v = synth.getVoices().find(x => x.lang?.startsWith('fr'))
+    u.lang = langue === 'en' ? 'en-US' : 'fr-FR'; u.rate = Math.min(2, 1.05 * vitesse)
+    const v = synth.getVoices().find(x => x.lang?.startsWith(langue))
     if (v) u.voice = v
     synth.speak(u)
-  }, [é.idDit, é.sousTitre, lecture, voix, vitesse])
+  }, [é.idDit, é.sousTitre, lecture, voix, vitesse, langue])
   useEffect(() => () => window.speechSynthesis?.cancel(), [])
 
   const aller = ms => { const n = Math.max(0, Math.min(compilé.durée, ms)); tRef.current = n; setT(n); dernierDit.current = -1 }
@@ -149,7 +164,7 @@ export default function LecteurDemo({ id, auto = false, onFin }) {
       <style>{ANIMS}</style>
       <div style={{ borderRadius: plein ? 0 : 14, overflow: 'hidden', background: '#0b0d12', border: '1px solid #1f2433', maxWidth: plein ? 1100 : 'none', width: '100%', margin: '0 auto' }}>
         <div onClick={basculer} style={{ position: 'relative', height: plein ? 'min(72vh, 620px)' : 'clamp(330px, 52vw, 460px)', cursor: 'pointer', userSelect: 'none' }} aria-label="Écran de la démo" role="img">
-          <Écran é={é} />
+          <Écran é={é} langue={langue} />
           {é.popup && <Popup p={é.popup} />}
           <span style={{ position: 'absolute', top: 40, right: 8, fontSize: 9.5, fontFamily: grotesk, fontWeight: 900, letterSpacing: '.12em', color: '#475569', zIndex: 2 }}>SIMULATION</span>
           {!lecture && (t === 0 || fini) && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 5, pointerEvents: 'none' }}><span style={{ width: 64, height: 64, borderRadius: 32, background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid rgba(255,255,255,.6)' }}>{fini ? '↻' : '▶'}</span></div>}

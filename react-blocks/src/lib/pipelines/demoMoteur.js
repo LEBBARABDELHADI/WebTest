@@ -7,6 +7,8 @@
 //   scène: { outil: 'jenkins'|'gitlab', titre, stages: [...] }   nouvel écran de pipeline
 //   terminal: { titre }                                          nouvel écran de terminal
 //   fichier: { nom, code }                                       écran d'éditeur (le fichier apparaît)
+//   tableau: { titre, menu, lignes: [{ statut, météo, nom, dernier }], file, exécuteurs }   tableau de bord Jenkins
+//   surligne: index de ligne, ou 'm<k>' pour une entrée du menu
 //   stage: 'Build', état: 'attente'|'cours'|'ok'|'ko'|'ignoré'|'pause'
 //   job: 'Build'                                                 GitLab : le log affiché est celui de ce job (il repart de zéro)
 //   log: [lignes]           sortie: [lignes]        tape: 'commande'
@@ -22,7 +24,7 @@ function animation(ev) {
   if (ev.sortie) return ev.sortie.length * 90
   if (ev.fichier) return ev.fichier.code.split('\n').length * 70
   if (ev.popup) return ev.popup.clic !== undefined ? 2600 : 1800
-  if (ev.scène || ev.terminal) return 500
+  if (ev.scène || ev.terminal || ev.tableau) return 500
   if (ev.stage) return ev.état === 'cours' ? 500 : 350
   return 300
 }
@@ -35,7 +37,7 @@ export function compiler(scénario) {
     if (ev.dit && t < finVoix) t = finVoix
     const anim = animation(ev)
     const d = ev.d ?? anim
-    if (ev.scène || ev.terminal || ev.fichier) chapitres.push({ t, titre: (ev.scène || ev.terminal || ev.fichier).titre || ev.fichier?.nom })
+    if (ev.scène || ev.terminal || ev.fichier || ev.tableau) chapitres.push({ t, titre: (ev.scène || ev.terminal || ev.fichier || ev.tableau).titre || ev.fichier?.nom })
     pistes.push({ t, d, anim, ev })
     if (ev.dit) finVoix = t + durDit(ev.dit)
     t += d
@@ -44,13 +46,15 @@ export function compiler(scénario) {
 }
 
 export function étatÀ(compilé, t) {
-  const s = { scène: null, stages: {}, ordre: [], log: [], term: [], popup: null, sousTitre: '', idDit: -1, artefacts: [], statut: null, job: null }
+  const s = { surligne: null, scène: null, stages: {}, ordre: [], log: [], term: [], popup: null, sousTitre: '', idDit: -1, artefacts: [], statut: null, job: null }
   compilé.pistes.forEach((p, i) => {
     if (p.t > t) return
     const f = Math.min(1, (t - p.t) / Math.max(1, p.anim))
     const ev = p.ev
     if (ev.dit !== undefined) { s.sousTitre = ev.dit; s.idDit = i }
     if (ev.scène) { s.scène = { type: 'pipeline', ...ev.scène }; s.ordre = ev.scène.stages; s.stages = Object.fromEntries(ev.scène.stages.map(x => [x, 'attente'])); s.log = []; s.popup = null; s.artefacts = []; s.statut = 'EN COURS'; s.job = null }
+    if (ev.tableau) { s.scène = { type: 'tableau', ...ev.tableau }; s.popup = null; s.surligne = null }
+    if (ev.surligne !== undefined) s.surligne = ev.surligne
     if (ev.terminal) { s.scène = { type: 'terminal', ...ev.terminal }; s.term = []; s.popup = null }
     if (ev.fichier) { s.scène = { type: 'fichier', nom: ev.fichier.nom, code: ev.fichier.code.split('\n').slice(0, Math.ceil(ev.fichier.code.split('\n').length * f)).join('\n') }; s.popup = null }
     if (ev.job) { s.job = ev.job; s.log = [] }

@@ -52,3 +52,15 @@ test('projet B : le Quality Gate échoue puis passe ; projet C : Trivy bloque ha
   const e = étatÀ(cc, bloqué.t + 10)
   assert.equal(e.stages.trivy, 'ko'); assert.equal(e.stages.harbor, 'ignoré'); assert.equal(e.stages.deploy, 'ignoré')
 })
+
+test('Jenkins Basics : une démo par leçon, en anglais, terminée proprement', async () => {
+  const { DEMOS_BASICS } = await import('../../src/lib/jenkins/demosBasics.js')
+  const { PLAN_BASES } = await import('../../src/lib/jenkins/basics-plan.js')
+  assert.deepEqual(Object.keys(DEMOS_BASICS).sort(), PLAN_BASES.map(l => l.id).sort())
+  for (const [id, sc] of Object.entries(DEMOS_BASICS)) {
+    const c = compiler(sc), fin = étatÀ(c, c.durée)
+    assert.ok(c.durée > 15000 && c.durée < 90000, `${id} : ${minSec(c.durée)}`)
+    assert.ok(fin.scène, id); assert.equal(fin.popup, null, `${id} : popup ouverte`)
+    assert.ok(sc.every(e => !e.dit || !/[éèàç]/.test(e.dit)), `${id} : sous-titre en français ?`)
+  }
+})

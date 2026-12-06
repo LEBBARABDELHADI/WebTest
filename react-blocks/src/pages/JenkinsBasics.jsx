@@ -1,7 +1,7 @@
 // Formation « Jenkins Basics » (contenu en anglais, comme « Learning Jenkins ») : deux heures pour
 // comprendre Jenkins, l'installer et lancer ses premiers jobs et pipelines. Les captures, le code et les
 // sorties réelles viennent du labo de la formation complète. La progression reste dans ce navigateur.
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
@@ -16,6 +16,7 @@ const ROUGE = '#d24939'
 const lireProgrès = () => { try { return JSON.parse(localStorage.getItem(CLÉ) || '{}') } catch { return {} } }
 // Toutes les leçons sont dans un seul fichier, chargé à la première leçon ouverte.
 const chargerContenu = () => import('../lib/jenkins/basics')
+const DemoBasics = lazy(() => import('../components/jenkins/DemoBasics'))
 
 export default function JenkinsBasics() {
   const { espace } = useParams()
@@ -97,6 +98,7 @@ export default function JenkinsBasics() {
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: T.textMuted }}>{leçon.but}</p>
             </header>
 
+            <Démo key={leçon.id} id={leçon.id} T={T} S={S} />
             {!blocs ? (
               <div style={S.carte} role="status">
                 {échec
@@ -149,7 +151,10 @@ function Aperçu({ T, S, progrès, aller, espace }) {
           <li>Port 8080 free, a terminal and a web browser.</li>
           <li>No previous knowledge of Jenkins. Basic shell commands help.</li>
         </ul>
-        <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN_BASES[0].id] ? `▶ Continue: ${suivante.num}` : '▶ Start the course'}</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN_BASES[0].id] ? `▶ Continue: ${suivante.num}` : '▶ Start the course'}</button>
+          <button type="button" onClick={() => aller(PLAN_BASES[0].id)} style={S.bouton(false)}>🎬 Every lesson has a video demo</button>
+        </div>
         <aside style={{ margin: '14px 0 0', padding: '10px 12px', borderRadius: 12, borderLeft: '4px solid #2e9e6b', background: '#2e9e6b14', fontSize: 14.5, lineHeight: 1.6 }}>
           <strong>📸 Real screenshots.</strong> Every screen and console output comes from a real Jenkins, the one of the full course <Link to={`/jenkins/${espace}`} style={{ color: T.text }}>Learning Jenkins</Link> — which continues where this course stops (agents, Git, CI for Java/Node/Python, Docker…).
         </aside>
@@ -167,6 +172,28 @@ function Aperçu({ T, S, progrès, aller, espace }) {
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+// « Watch the demo » : a simulated video of the lesson (subtitles, optional voice-over), collapsed by default.
+function Démo({ id, T, S }) {
+  const [ouverte, setOuverte] = useState(false)
+  return (
+    <section style={{ ...S.carte, padding: ouverte ? 10 : 16 }} aria-label="Video demo">
+      {!ouverte
+        ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 26 }}>🎬</span>
+            <span style={{ flex: 1, minWidth: 180, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk }}>Video demo</strong>: watch this lesson happen in Jenkins, step by step, with subtitles and an optional voice-over.</span>
+            <button type="button" onClick={() => setOuverte(true)} style={S.bouton(true)}>▶ Watch</button>
+          </div>
+        : <>
+            <Suspense fallback={<p style={{ margin: 0, color: T.textMuted }}>⏳ Loading the demo…</p>}><DemoBasics id={id} /></Suspense>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, color: T.textMuted }}>Simulation: the console text comes from the real lab, the screens are reconstructed.</span>
+              <button type="button" onClick={() => setOuverte(false)} style={{ ...S.bouton(false), minHeight: 36 }}>Close</button>
+            </div>
+          </>}
     </section>
   )
 }
