@@ -1,7 +1,7 @@
 // Formation « Pipelines CI/CD par la pratique » (Jenkins et GitLab CI, en français) : 8 projets courts, 3 projets
 // complets et les notions à maîtriser. Chaque projet donne le même pipeline en Jenkinsfile et en .gitlab-ci.yml.
 // La progression (leçons faites, checklists, quiz) reste dans ce navigateur.
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
@@ -14,6 +14,9 @@ const CLÉ = 'react-blocs-pipelines-projets'
 const ROUGE = '#d24939'
 const lireProgrès = () => { try { return JSON.parse(localStorage.getItem(CLÉ) || '{}') } catch { return {} } }
 const chargerContenu = () => import('../lib/pipelines/projets')
+const LecteurDemo = lazy(() => import('../components/pipelines/LecteurDemo'))
+// Durée de chaque démo (calculée à part pour ne pas charger les scénarios avec le plan)
+const DEMOS_DISPO = PLAN.filter(l => l.id !== 'notions').map(l => l.id)
 
 export default function PipelinesProjets() {
   const { espace } = useParams()
@@ -21,7 +24,7 @@ export default function PipelinesProjets() {
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
-  const vue = PLAN.some(l => l.id === params.get('vue')) ? params.get('vue') : 'plan'
+  const vue = PLAN.some(l => l.id === params.get('vue')) || params.get('vue') === 'demo' ? params.get('vue') : 'plan'
   const [progrès, setProgrès] = useState(lireProgrès)
   const enregistrer = fn => setProgrès(p => { const n = fn(p); try { localStorage.setItem(CLÉ, JSON.stringify(n)) } catch { /* stockage indisponible */ } return n })
   const aller = id => { setParams(id === 'plan' ? {} : { vue: id }, { replace: false }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -37,7 +40,7 @@ export default function PipelinesProjets() {
   const [contenu, setContenu] = useState(null)
   const [échec, setÉchec] = useState(false)
   useEffect(() => {
-    if (vue === 'plan' || contenu) return
+    if (vue === 'plan' || vue === 'demo' || contenu) return
     let actif = true
     chargerContenu().then(m => { if (actif) setContenu(m.default) }).catch(() => { if (actif) setÉchec(true) })
     return () => { actif = false }
@@ -76,8 +79,8 @@ export default function PipelinesProjets() {
         </div>
 
         <nav aria-label="Leçons" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, scrollbarWidth: 'none' }}>
-          {[{ id: 'plan', court: '📋 Plan' }, ...PLAN].map(l => (
-            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Plan' : `${l.num} : ${l.titre}`} style={{
+          {[{ id: 'plan', court: '📋 Plan' }, { id: 'demo', court: '🎬 Démo' }, ...PLAN].map(l => (
+            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Plan' : l.id === 'demo' ? 'Mode démo' : `${l.num} : ${l.titre}`} style={{
               display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, minWidth: 42, justifyContent: 'center', padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 14,
               background: vue === l.id ? T.accent : T.surface, color: vue === l.id ? T.accentText : T.text, border: `1px solid ${vue === l.id ? T.accent : T.border}`,
             }}>{progrès.faites?.[l.id] ? '✓ ' : ''}{l.court}</button>
@@ -85,6 +88,7 @@ export default function PipelinesProjets() {
         </nav>
 
         {vue === 'plan' && <Plan T={T} S={S} progrès={progrès} aller={aller} />}
+        {vue === 'demo' && <ModeDémo T={T} S={S} aller={aller} />}
 
         {leçon && (
           <article key={vue}>
@@ -93,6 +97,7 @@ export default function PipelinesProjets() {
               <h2 style={{ fontFamily: grotesk, fontSize: 24, margin: '4px 0 6px' }}>{leçon.titre}</h2>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: T.textMuted }}>{leçon.but}</p>
             </header>
+            {DEMOS_DISPO.includes(leçon.id) && <DémoLeçon key={leçon.id} id={leçon.id} T={T} S={S} />}
             {!blocs ? (
               <div style={S.carte} role="status">{échec ? <p style={{ margin: 0 }}>⚠️ La leçon n'a pas pu être chargée. Vérifie ta connexion puis recharge la page.</p> : <p style={{ margin: 0, color: T.textMuted }}>⏳ Chargement…</p>}</div>
             ) : (
@@ -127,7 +132,10 @@ function Plan({ T, S, progrès, aller }) {
           <li>Chaque projet : l'objectif, les étapes, le <strong>même pipeline en Jenkinsfile et en .gitlab-ci.yml</strong>, les erreurs fréquentes et un mini-quiz.</li>
           <li>Tout tourne sur ta machine (Docker) et un projet GitLab ; l'étape 0 installe le labo.</li>
         </ul>
-        <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN[0].id] ? `▶ Continuer : ${suivante.num}` : '▶ Commencer'}</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN[0].id] ? `▶ Continuer : ${suivante.num}` : '▶ Commencer'}</button>
+          <button type="button" onClick={() => aller('demo')} style={S.bouton(false)}>🎬 Mode démo : voir les pipelines tourner</button>
+        </div>
       </div>
       {groupes.map(([titre, leçons]) => (
         <div key={titre}>
@@ -147,6 +155,59 @@ function Plan({ T, S, progrès, aller }) {
           </ol>
         </div>
       ))}
+    </section>
+  )
+}
+
+// Démo d'une leçon : repliée par défaut, chargée seulement quand on l'ouvre.
+function DémoLeçon({ id, T, S }) {
+  const [ouverte, setOuverte] = useState(false)
+  return (
+    <section style={{ ...S.carte, padding: ouverte ? 10 : 16 }} aria-label="Démo vidéo">
+      {!ouverte
+        ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 26 }}>🎬</span>
+            <span style={{ flex: 1, minWidth: 180, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk }}>Démo vidéo</strong> : regarde ce projet tourner dans Jenkins et GitLab, étape par étape, avec sous-titres et voix off.</span>
+            <button type="button" onClick={() => setOuverte(true)} style={S.bouton(true)}>▶ Regarder</button>
+          </div>
+        : <>
+            <Suspense fallback={<p style={{ margin: 0, color: T.textMuted }}>⏳ Chargement de la démo…</p>}><LecteurDemo id={id} auto /></Suspense>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, color: T.textMuted }}>Simulation : écrans et logs reconstitués pour illustrer la leçon, pas des captures réelles.</span>
+              <button type="button" onClick={() => setOuverte(false)} style={{ ...S.bouton(false), minHeight: 36 }}>Fermer</button>
+            </div>
+          </>}
+    </section>
+  )
+}
+
+// Mode démo : toutes les démos à la suite, comme une playlist.
+function ModeDémo({ T, S, aller }) {
+  const [courante, setCourante] = useState(DEMOS_DISPO[0])
+  const [enchaîner, setEnchaîner] = useState(true)
+  const [lancée, setLancée] = useState(false)
+  const [n, setN] = useState(0)               // relance la démo même si on retouche la même
+  const i = DEMOS_DISPO.indexOf(courante)
+  const leçon = PLAN.find(l => l.id === courante)
+  const suivante = () => { if (enchaîner && i < DEMOS_DISPO.length - 1) { setCourante(DEMOS_DISPO[i + 1]); setLancée(true) } }
+  return (
+    <section aria-labelledby="demo-titre">
+      <div style={S.carte}>
+        <h2 id="demo-titre" style={{ fontFamily: grotesk, fontSize: 22, margin: '0 0 6px' }}>🎬 Mode démo</h2>
+        <p style={{ margin: '0 0 10px', fontSize: 15, lineHeight: 1.55 }}>Regarde les pipelines de la formation tourner, comme dans une vidéo : stages, logs, validations, alertes. Sous-titres, voix off (🔇 → 🔊), vitesse et plein écran dans la barre du lecteur.</p>
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }} aria-label="Démos">
+          {DEMOS_DISPO.map(id => { const l = PLAN.find(x => x.id === id); return <button key={id} type="button" onClick={() => { setCourante(id); setLancée(true); setN(x => x + 1) }} aria-pressed={courante === id} style={{ ...S.bouton(courante === id), minHeight: 36, fontSize: 13, flexShrink: 0 }}>{l.court} · {l.titre.split(' (')[0].replace(/^Le labo.*/, 'Le labo')}</button> })}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 14 }}><input type="checkbox" checked={enchaîner} onChange={e => setEnchaîner(e.target.checked)} style={{ width: 18, height: 18, accentColor: T.accent }} /> Enchaîner automatiquement la démo suivante</label>
+      </div>
+      <div style={{ ...S.carte, padding: 10 }}>
+        <p style={{ margin: '2px 4px 8px', fontFamily: grotesk, fontWeight: 800 }}>{leçon.num} · {leçon.titre}</p>
+        <Suspense fallback={<p style={{ margin: 0, color: T.textMuted }}>⏳ Chargement…</p>}><LecteurDemo key={`${courante}-${n}`} id={courante} auto={lancée} onFin={suivante} /></Suspense>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 12.5, color: T.textMuted }}>Simulation : écrans et logs reconstitués, pas des captures réelles.</span>
+          <button type="button" onClick={() => aller(courante)} style={{ ...S.bouton(false), minHeight: 36 }}>📖 Lire la leçon</button>
+        </div>
+      </div>
     </section>
   )
 }
