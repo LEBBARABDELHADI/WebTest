@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import BlocCode from '../BlocCode'
 import { BoutonIcone } from '../UI'
 import { grotesk } from '../../lib/theme'
 import { variablesDe, remplir, EXEMPLES_COMMANDES } from '../../lib/outilsDevops'
@@ -173,7 +172,7 @@ export default function Coffre({ T, S, data, setData, espace }) {
 
       {vue !== 'recettes' && groupes.map(([cat, cmds]) => {
         const détail = c => {
-          const vars = variablesDe(c.commande), manquantes = vars.filter(v => !valeurs[v]), u = usages[c.id], doc = docUrl(c.commande)
+          const u = usages[c.id], doc = docUrl(c.commande)
           return (
             <div style={{ padding: '4px 0 12px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
@@ -189,19 +188,6 @@ export default function Coffre({ T, S, data, setData, espace }) {
                 {u?.n > 0 && <span style={{ padding: '2px 8px', color: T.textMuted }}>copiée {u.n}×</span>}
               </div>
               {c.notes && <p style={{ margin: '0 0 8px', fontSize: 13, color: T.textMuted, lineHeight: 1.45 }}>{c.notes}</p>}
-              {vars.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 6, marginBottom: 8 }}>
-                  {vars.map(v => (
-                    <label key={v} style={{ fontSize: 12.5, color: valeurs[v] ? T.textMuted : '#b07400' }}>&lt;{v}&gt;
-                      <span style={{ display: 'flex', gap: 4, marginTop: 2 }}>
-                        <input value={valeurs[v] || ''} onChange={e => setLocales(l => ({ ...l, [v]: e.target.value }))} aria-label={`Valeur de ${v}`} style={{ ...S.champ, minHeight: 34, fontSize: 13.5, padding: '4px 8px' }} />
-                        {locales[v] !== undefined && locales[v] !== (profil.valeurs[v] || '') && <button onClick={() => { majProfil(profil.id, { valeurs: { ...profil.valeurs, [v]: locales[v] } }); setLocales(l => { const x = { ...l }; delete x[v]; return x }) }} title={`Enregistrer dans le profil ${profil.nom}`} aria-label={`Enregistrer ${v} dans le profil`} style={{ minWidth: 34, borderRadius: 8, border: `1px solid ${T.border}`, background: T.surface, cursor: 'pointer' }}>💾</button>}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              <BlocCode code={remplir(c.commande, valeurs)} langage="bash" numéros={false} />
               {ouvertes[c.id] && (
                 <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: T.bg, fontSize: 13 }}>
                   {décomposer(remplir(c.commande, valeurs)).map((p, k) => <div key={k} style={{ display: 'flex', gap: 8, padding: '3px 0', flexWrap: 'wrap' }}><code style={{ color: T.accent, wordBreak: 'break-all' }}>{p.partie}</code><span style={{ color: T.textMuted }}>{p.sens}</span></div>)}
@@ -219,27 +205,45 @@ export default function Coffre({ T, S, data, setData, espace }) {
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <span style={{ flex: '1 1 140px', fontSize: 12.5, color: manquantes.length ? '#b07400' : '#2e9e6b' }}>{manquantes.length ? `À remplir : ${manquantes.join(', ')}` : '✓ Prête à lancer'}</span>
                 <button onClick={() => setOuvertes(o => ({ ...o, [c.id]: !o[c.id] }))} aria-pressed={!!ouvertes[c.id]} style={petit}>🔍 Comprendre</button>
-                <button onClick={() => copier(c)} style={{ ...S.puce(true), background: copiée === c.id ? '#2e9e6b' : T.accent, borderColor: copiée === c.id ? '#2e9e6b' : T.accent }}>{copiée === c.id ? '✓ Copiée' : '📋 Copier'}</button>
               </div>
             </div>
           )
         }
         const ligne = c => {
-          const manquantes = variablesDe(c.commande).filter(v => !valeurs[v]), ouverte = !!dépliées[c.id], r = NIVEAUX_RISQUE[risque(c.commande).niveau]
+          const vars = variablesDe(c.commande), manquantes = vars.filter(v => !valeurs[v]), ouverte = !!dépliées[c.id], r = NIVEAUX_RISQUE[risque(c.commande).niveau]
           return (
-            <div key={c.id} style={{ borderTop: `1px solid ${T.border}`, ...(sélection?.includes(c.id) ? { background: `${T.accent}14` } : {}) }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', minHeight: 48 }}>
+            <div key={c.id} style={{ borderTop: `1px solid ${T.border}`, padding: '10px 0', ...(sélection?.includes(c.id) ? { background: `${T.accent}14` } : {}) }}>
+              {/* titre */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                 {sélection && <input type="checkbox" checked={sélection.includes(c.id)} onChange={() => basculerSélection(c.id)} aria-label={`Sélectionner ${c.titre}`} style={{ width: 22, height: 22, accentColor: T.accent, flexShrink: 0 }} />}
-                <span title={r[1]} style={{ width: 10, height: 10, borderRadius: 5, background: r[2], flexShrink: 0 }} />
-                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-expanded={ouverte} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', color: T.text, cursor: 'pointer', padding: 0 }}>
-                  <span style={{ display: 'block', fontFamily: grotesk, fontWeight: 700, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.épinglée ? '⭐ ' : ''}{c.titre}</span>
-                  <span style={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12, color: T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!cat || vue !== 'categories' ? `${icôneCat(catDe(c))} ` : ''}{c.commande}</span>
+                <span title={r[1]} style={{ width: 10, height: 10, borderRadius: 5, background: r[2], flexShrink: 0, marginTop: 6 }} />
+                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-expanded={ouverte} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', color: T.text, cursor: 'pointer', padding: 0, fontFamily: grotesk, fontWeight: 700, fontSize: 14.5, lineHeight: 1.3 }}>
+                  {c.épinglée ? '⭐ ' : ''}{c.titre}{(!cat || vue !== 'categories') && <span style={{ color: T.textMuted, fontWeight: 500, fontSize: 12 }}> · {icôneCat(catDe(c))} {catDe(c).replace('/', ' › ')}</span>}
                 </button>
-                {manquantes.length > 0 && <button onClick={() => setDépliées(d => ({ ...d, [c.id]: true }))} title={`À remplir : ${manquantes.join(', ')}`} aria-label={`Remplir les variables de ${c.titre}`} style={{ border: `1px dashed #b07400`, background: 'transparent', color: '#b07400', borderRadius: 12, fontSize: 11, padding: '3px 7px', cursor: 'pointer', flexShrink: 0 }}>✎ {manquantes.length} var.</button>}
-                <button onClick={() => copier(c)} aria-label={`Copier ${c.titre}`} title={manquantes.length ? `Copier (variables encore vides : ${manquantes.join(', ')})` : 'Copier la commande'} style={{ ...S.puce(true), minHeight: 36, padding: '0 10px', fontSize: 12.5, flexShrink: 0, ...(copiée === c.id ? { background: '#2e9e6b', borderColor: '#2e9e6b' } : {}) }}>{copiée === c.id ? '✓ Copiée' : '📋 Copier'}</button>
-                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-label={ouverte ? 'Replier' : 'Déplier'} style={{ border: 'none', background: 'transparent', color: T.textMuted, fontSize: 14, cursor: 'pointer', width: 24, flexShrink: 0, transform: ouverte ? 'rotate(90deg)' : 'none' }}>▸</button>
+                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-label={ouverte ? 'Moins d\'options' : 'Plus d\'options'} title="Détails, modifier, supprimer" style={{ border: 'none', background: 'transparent', color: T.textMuted, fontSize: 16, cursor: 'pointer', padding: '0 4px', flexShrink: 0 }}>{ouverte ? '▴' : '⋯'}</button>
+              </div>
+              {/* commande remplie */}
+              <code style={{ display: 'block', margin: '6px 0 0 18px', padding: '6px 8px', borderRadius: 8, background: T.bg, border: `1px solid ${T.border}`, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12, lineHeight: 1.45, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
+                {remplir(c.commande, valeurs).split(/(<[A-Za-z0-9_.-]+>)/).map((x, k) => (k % 2 ? <span key={k} style={{ color: '#b07400', fontWeight: 700 }}>{x}</span> : x))}
+              </code>
+              {/* champs des variables */}
+              {vars.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))', gap: 6, margin: '6px 0 0 18px' }}>
+                  {vars.map(v => (
+                    <label key={v} style={{ fontSize: 11.5, color: valeurs[v] ? T.textMuted : '#b07400' }}>&lt;{v}&gt;
+                      <span style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+                        <input value={valeurs[v] || ''} onChange={e => setLocales(l => ({ ...l, [v]: e.target.value }))} placeholder={v} aria-label={`Valeur de ${v}`} style={{ ...S.champ, minHeight: 32, fontSize: 13, padding: '3px 8px' }} />
+                        {locales[v] !== undefined && locales[v] !== (profil.valeurs[v] || '') && <button onClick={() => { majProfil(profil.id, { valeurs: { ...profil.valeurs, [v]: locales[v] } }); setLocales(l => { const x = { ...l }; delete x[v]; return x }) }} title={`Enregistrer dans le profil ${profil.nom}`} aria-label={`Enregistrer ${v} dans le profil`} style={{ minWidth: 32, borderRadius: 8, border: `1px solid ${T.border}`, background: T.surface, cursor: 'pointer' }}>💾</button>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              {/* action */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 0 18px' }}>
+                <span style={{ flex: 1, fontSize: 12, color: manquantes.length ? '#b07400' : '#2e9e6b' }}>{manquantes.length ? `${manquantes.length} variable(s) à remplir` : '✓ Prête à lancer'}</span>
+                <button onClick={() => copier(c)} aria-label={`Copier ${c.titre}`} title={manquantes.length ? `Variables encore vides : ${manquantes.join(', ')}` : 'Copier la commande'} style={{ ...S.puce(true), minHeight: 36, padding: '0 14px', fontSize: 13, ...(copiée === c.id ? { background: '#2e9e6b', borderColor: '#2e9e6b' } : {}) }}>{copiée === c.id ? '✓ Copiée' : '📋 Copier'}</button>
               </div>
               {ouverte && détail(c)}
             </div>
