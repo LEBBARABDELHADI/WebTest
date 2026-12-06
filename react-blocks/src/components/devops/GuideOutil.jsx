@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { grotesk } from '../../lib/theme'
-import { GUIDES } from '../../lib/guidesDevops'
 
 // Carte « Prise en main » affichée au-dessus de chaque outil DevOps : un exemple concret, les étapes et la lecture du résultat.
 // Repliable ; l'état (ouvert / replié) est retenu sur l'appareil pour tous les outils.
 const CLÉ = 'react-blocs-guides-devops'
 const lireOuvert = () => { try { return localStorage.getItem(CLÉ) !== '0' } catch { return true } }
 
-export default function GuideOutil({ id, T, S, onCharger }) {
-  const g = GUIDES[id]
+export default function GuideOutil({ id, guide: g, T, S, onCharger }) {
   const [ouvert, setOuvert] = useState(lireOuvert)
   if (!g) return null
   const basculer = () => { const v = !ouvert; setOuvert(v); try { localStorage.setItem(CLÉ, v ? '1' : '0') } catch { /* ignore */ } }
