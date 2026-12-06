@@ -1,5 +1,5 @@
 {
-  "généré": "2026-12-06T11:30:38.461Z",
+  "généré": "2026-12-06T11:51:28.144Z",
   "outils": [
     {
       "id": "k8s",
@@ -140,11 +140,11 @@
       "but": "Vérifier les groupes de sécurité d'un VPC sans console : ports ouverts à tout Internet, groupes inutilisés, groupe default trop permissif, et simulation « est-ce que A peut joindre B sur ce port ? » à travers groupes de sécurité, routes et NACL.",
       "zip": {
         "fichier": "reseau-aws.zip",
-        "taille": 29070
+        "taille": 33241
       },
       "html": {
         "fichier": "reseau-aws.html",
-        "taille": 254396
+        "taille": 260847
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -153,7 +153,7 @@
         "react",
         "react-dom"
       ],
-      "nbFichiers": 8
+      "nbFichiers": 10
     },
     {
       "id": "docker",
@@ -229,11 +229,11 @@
       "but": "Écrire des requêtes CloudWatch Logs Insights sans connaître la syntaxe : tu décris en français, l'outil écrit la requête et explique chaque ligne. Avec des recettes prêtes (Lambda, VPC Flow Logs, CloudTrail, API Gateway) et la commande AWS CLI pour la lancer.",
       "zip": {
         "fichier": "logs-insights.zip",
-        "taille": 23702
+        "taille": 27863
       },
       "html": {
         "fichier": "logs-insights.html",
-        "taille": 228183
+        "taille": 234672
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -242,7 +242,7 @@
         "react",
         "react-dom"
       ],
-      "nbFichiers": 6
+      "nbFichiers": 8
     },
     {
       "id": "logs",
@@ -361,11 +361,11 @@
       "but": "Encoder ou décoder du Base64, par exemple pour un en-tête d'authentification ou une valeur de Secret Kubernetes.",
       "zip": {
         "fichier": "base64.zip",
-        "taille": 18547
+        "taille": 18824
       },
       "html": {
         "fichier": "base64.html",
-        "taille": 205411
+        "taille": 205901
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -383,11 +383,11 @@
       "but": "Lire le contenu d'un jeton JWT (en-tête, informations, dates de validité) pour comprendre un problème d'authentification.",
       "zip": {
         "fichier": "jwt.zip",
-        "taille": 20104
+        "taille": 20381
       },
       "html": {
         "fichier": "jwt.html",
-        "taille": 207111
+        "taille": 207598
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -427,11 +427,11 @@
       "but": "Valider et convertir du JSON ou du YAML : formaté, compacté sur une ligne, ou converti dans l'autre format.",
       "zip": {
         "fichier": "json-yaml.zip",
-        "taille": 13695
+        "taille": 13972
       },
       "html": {
         "fichier": "json-yaml.html",
-        "taille": 245102
+        "taille": 245592
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -446,6 +446,6 @@
   ],
   "tout": {
     "fichier": "outils-devops.zip",
-    "taille": 1922111
+    "taille": 1931386
   }
 }
