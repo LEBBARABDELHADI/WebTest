@@ -1,5 +1,5 @@
 {
-  "généré": "2026-12-06T09:33:21.794Z",
+  "généré": "2026-12-06T10:45:17.199Z",
   "outils": [
     {
       "id": "k8s",
@@ -134,6 +134,28 @@
       "nbFichiers": 41
     },
     {
+      "id": "reseau",
+      "nom": "🛡️ Réseau AWS",
+      "dossier": "reseau-aws",
+      "but": "Vérifier les groupes de sécurité d'un VPC sans console : ports ouverts à tout Internet, groupes inutilisés, groupe default trop permissif, et simulation « est-ce que A peut joindre B sur ce port ? » à travers groupes de sécurité, routes et NACL.",
+      "zip": {
+        "fichier": "reseau-aws.zip",
+        "taille": 29070
+      },
+      "html": {
+        "fichier": "reseau-aws.html",
+        "taille": 254396
+      },
+      "raisonSansHtml": null,
+      "tests": "npm test (1 fichier)",
+      "données": false,
+      "dépendances": [
+        "react",
+        "react-dom"
+      ],
+      "nbFichiers": 8
+    },
+    {
       "id": "docker",
       "nom": "🐳 Dockerfile",
       "dossier": "dockerfile",
@@ -185,11 +207,33 @@
       "but": "Comprendre un fichier de logs sans le lire ligne à ligne : l'outil reconnaît le format, regroupe les messages semblables, repère les pics d'erreurs et leur cause probable, reconnaît les problèmes classiques (base injoignable, mémoire, DNS, certificat…) et propose quoi faire.",
       "zip": {
         "fichier": "analyse-de-logs.zip",
-        "taille": 56502
+        "taille": 83511
       },
       "html": {
         "fichier": "analyse-de-logs.html",
-        "taille": 417562
+        "taille": 472819
+      },
+      "raisonSansHtml": null,
+      "tests": "npm test (2 fichiers)",
+      "données": false,
+      "dépendances": [
+        "react",
+        "react-dom"
+      ],
+      "nbFichiers": 12
+    },
+    {
+      "id": "insights",
+      "nom": "📈 Logs Insights",
+      "dossier": "logs-insights",
+      "but": "Écrire des requêtes CloudWatch Logs Insights sans connaître la syntaxe : tu décris en français, l'outil écrit la requête et explique chaque ligne. Avec des recettes prêtes (Lambda, VPC Flow Logs, CloudTrail, API Gateway) et la commande AWS CLI pour la lancer.",
+      "zip": {
+        "fichier": "logs-insights.zip",
+        "taille": 23702
+      },
+      "html": {
+        "fichier": "logs-insights.html",
+        "taille": 228183
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -198,7 +242,7 @@
         "react",
         "react-dom"
       ],
-      "nbFichiers": 8
+      "nbFichiers": 6
     },
     {
       "id": "logs",
@@ -402,6 +446,6 @@
   ],
   "tout": {
     "fichier": "outils-devops.zip",
-    "taille": 1841331
+    "taille": 1922111
   }
 }
