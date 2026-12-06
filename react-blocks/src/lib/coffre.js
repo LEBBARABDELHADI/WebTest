@@ -284,3 +284,14 @@ export function ajouterCommandes(data, liste, { recette = null } = {}) {
   const recettes = recette ? [...(data.recettes || []).filter(r => r.id !== recette.id), { id: recette.id || uid(), titre: recette.titre, description: recette.description || '', étapes: ids.map((id, k) => ({ commandeId: id, note: liste[k]?.note || '' })) }] : data.recettes || []
   return { data: { ...data, commandes, recettes }, ajoutées, existantes, ids }
 }
+
+// ---------- présentation des catégories ----------
+export const ICÔNES_CAT = { AWS: '☁️', Kubernetes: '☸️', Terraform: '🏗️', Docker: '🐳', Git: '🌿', Réseau: '🌐', Système: '🖥️', 'Bases de données': '🗄️', Ansible: '📜', GCP: '🟦', Azure: '🔷', Développement: '💻', 'JSON / YAML': '🧾', Incidents: '🚑', Divers: '📦' }
+export const icôneCat = c => ICÔNES_CAT[String(c || '').split('/')[0]] || '📁'
+export const CATÉGORIES_BASE = ['AWS', 'Kubernetes', 'Terraform', 'Docker', 'Git', 'Réseau', 'Système', 'Bases de données', 'Développement', 'Divers']
+export const SOUS_SUGGÉRÉES = {
+  AWS: ['EC2', 'S3', 'IAM', 'ECS', 'EKS', 'Lambda', 'RDS', 'CloudWatch Logs', 'SSM', 'Load balancers', 'Route 53', 'Coûts'],
+  Kubernetes: ['Helm', 'Debug', 'Déploiement', 'Réseau'], Terraform: ['State', 'Workspaces', 'Modules'], Docker: ['Images', 'Conteneurs', 'Compose'],
+  Git: ['Branches', 'Historique'], Réseau: ['DNS', 'TLS', 'Tests de port'], Système: ['Disque', 'Processus', 'Services'], 'Bases de données': ['PostgreSQL', 'MySQL', 'Redis'],
+}
+export const découperCat = c => { const [p = '', ...r] = String(c || '').split('/'); return [p, r.join('/')] }

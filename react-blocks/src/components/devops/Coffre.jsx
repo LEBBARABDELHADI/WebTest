@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import BlocCode from '../BlocCode'
 import { BoutonIcone } from '../UI'
 import { grotesk } from '../../lib/theme'
 import { variablesDe, remplir, EXEMPLES_COMMANDES } from '../../lib/outilsDevops'
 import {
   catégorieAuto, titreAuto, risque, NIVEAUX_RISQUE, estProd, variabiliser, trouverSecrets, masquerSecrets, lireHistorique, rechercher,
-  versScript, versFonctions, versMarkdown, docUrl, décomposer, doublonDe, ajouterCommandes, uid,
+  versScript, versFonctions, versMarkdown, docUrl, décomposer, doublonDe, ajouterCommandes, uid, icôneCat, CATÉGORIES_BASE, SOUS_SUGGÉRÉES, découperCat,
 } from '../../lib/coffre'
 
 // ⌨️ Coffre de commandes : catégories automatiques, niveau de risque, variables en un clic, secrets refusés,
@@ -33,6 +33,8 @@ export default function Coffre({ T, S, data, setData, espace }) {
   const [copiée, setCopiée] = useState(null)
   const [confirmation, setConfirmation] = useState(null)  // { id, saisie }
   const [ouvertes, setOuvertes] = useState({})            // décomposition affichée
+  const [dépliées, setDépliées] = useState({})            // commandes affichées en entier (sinon : une ligne compacte)
+  const zoneFormulaire = useRef(null)
   const [sélection, setSélection] = useState(null)        // null = pas en mode sélection, sinon tableau d'ids
   const [message, setMessage] = useState('')
 
@@ -45,14 +47,14 @@ export default function Coffre({ T, S, data, setData, espace }) {
   const filtrée = rechercher(data.commandes, q, usages).filter(c => !catChoisie || catDe(c) === catChoisie || catDe(c).startsWith(`${catChoisie}/`))
   const liste = vue === 'favoris' ? [...filtrée].filter(c => c.épinglée || usages[c.id]?.n).sort((a, b) => (b.épinglée ? 1 : 0) - (a.épinglée ? 1 : 0) || (usages[b.id]?.n || 0) - (usages[a.id]?.n || 0))
     : vue === 'recentes' ? [...filtrée].sort((a, b) => Math.max(usages[b.id]?.dernier || 0, b.créée || 0) - Math.max(usages[a.id]?.dernier || 0, a.créée || 0)).slice(0, 30) : filtrée
-  const groupes = vue === 'categories' && !q.trim() ? [...liste.reduce((m, c) => { const k = catDe(c); if (!m.has(k)) m.set(k, []); m.get(k).push(c); return m }, new Map())].sort((a, b) => a[0].localeCompare(b[0])) : [['', liste]]
+  const groupes = vue === 'categories' && !q.trim() ? [...liste.reduce((m, c) => { const k = catDe(c).split('/')[0]; if (!m.has(k)) m.set(k, []); m.get(k).push(c); return m }, new Map())].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])) : [['', liste]]
 
   const majProfil = (id, ch) => setData(d => ({ ...d, profils: d.profils.map(p => (p.id === id ? { ...p, ...ch } : p)) }))
   const ranger = paires => { const à = Object.fromEntries(paires.filter(([v, val]) => val && !profil.valeurs[v])); if (Object.keys(à).length) majProfil(profil.id, { valeurs: { ...profil.valeurs, ...à } }) }
   const annoncer = t => { setMessage(t); setTimeout(() => setMessage(m => (m === t ? '' : m)), 4000) }
   const noterUsage = id => setUsages(u => { const n = { ...u, [id]: { n: (u[id]?.n || 0) + 1, dernier: Date.now() } }; try { localStorage.setItem(cléUsages, JSON.stringify(n)) } catch { /* ignore */ } return n })
   const copier = (c, forcé = false) => {
-    if (!forcé && prod && risque(c.commande).niveau === 'destructrice') { setConfirmation({ id: c.id, saisie: '' }); return }
+    if (!forcé && prod && risque(c.commande).niveau === 'destructrice') { setConfirmation({ id: c.id, saisie: '' }); setDépliées(d => ({ ...d, [c.id]: true })); return }
     navigator.clipboard?.writeText(remplir(c.commande, valeurs)); noterUsage(c.id); setConfirmation(null)
     setCopiée(c.id); setTimeout(() => setCopiée(x => (x === c.id ? null : x)), 1500)
   }
@@ -64,7 +66,18 @@ export default function Coffre({ T, S, data, setData, espace }) {
     if (commande !== f.commande.trim()) annoncer('🙈 Les secrets ont été remplacés par des variables avant l\'enregistrement.')
     setFormulaire(null)
   }
-  const ouvrirFormulaire = c => setFormulaire(c ? { id: c.id, titre: c.titre, commande: c.commande, tags: (c.tags || []).join(', '), catégorie: c.catégorie || '', notes: c.notes || '', épinglée: c.épinglée, créée: c.créée } : { titre: '', commande: '', tags: '', catégorie: '', notes: '' })
+  const ouvrirFormulaire = c => {
+    const [principale, sous] = découperCat(c ? catDe(c) : '')
+    setFormulaire(c ? { id: c.id, titre: c.titre, commande: c.commande, tags: (c.tags || []).join(', '), catChoisie: true, principale, sous, notes: c.notes || '', épinglée: c.épinglée, créée: c.créée } : { titre: '', commande: '', tags: '', catChoisie: false, principale: catChoisie.split('/')[0] || '', sous: catChoisie.split('/')[1] || '', notes: '' })
+    if (c || catChoisie) setFormulaire(f => ({ ...f, catChoisie: true }))
+    setTimeout(() => zoneFormulaire.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40)
+  }
+  const renommerCat = ancien => {
+    const nouveau = window.prompt(`Nouveau nom pour la catégorie « ${ancien} »`, ancien)?.trim().replace(/\//g, '-')
+    if (!nouveau || nouveau === ancien) return
+    setData(d => ({ ...d, commandes: d.commandes.map(c => { const [p, s] = découperCat(catDe(c)); return p === ancien ? { ...c, catégorie: s ? `${nouveau}/${s}` : nouveau } : c }) }))
+    setCatChoisie(nouveau)
+  }
   const basculerSélection = id => setSélection(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]))
   const commandesDe = ids => ids.map(id => data.commandes.find(c => c.id === id)).filter(Boolean)
   const petit = { ...S.puce(false), minHeight: 32, fontSize: 12.5 }
@@ -99,13 +112,29 @@ export default function Coffre({ T, S, data, setData, espace }) {
         <button onClick={() => setPanneau(p => (p === 'exporter' ? null : 'exporter'))} aria-pressed={panneau === 'exporter'} style={S.puce(panneau === 'exporter')}>📤 Exporter</button>
       </div>
       <div role="tablist" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 8 }}>{VUES.map(([id, nom]) => <button key={id} role="tab" aria-selected={vue === id} onClick={() => setVue(id)} style={{ ...S.puce(vue === id), flexShrink: 0 }}>{nom}{id === 'recettes' && data.recettes.length ? ` (${data.recettes.length})` : ''}</button>)}</div>
-      {vue !== 'recettes' && catégories.length > 1 && (
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 8 }}>
-          <button onClick={() => setCatChoisie('')} style={{ ...petit, ...(catChoisie ? {} : { background: T.accent, color: T.accentText, borderColor: T.accent }), flexShrink: 0 }}>Toutes · {data.commandes.length}</button>
-          {catégories.map(([k, n]) => <button key={k} onClick={() => setCatChoisie(c => (c === k ? '' : k))} style={{ ...petit, flexShrink: 0, ...(catChoisie === k || catChoisie.startsWith(`${k}/`) ? { background: T.accent, color: T.accentText, borderColor: T.accent } : {}) }}>{k} · {n}</button>)}
+      {vue !== 'recettes' && data.commandes.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, marginBottom: 8 }} aria-label="Catégories">
+          {[['', data.commandes.length], ...catégories].map(([k, n]) => {
+            const actif = k ? catChoisie === k || catChoisie.startsWith(`${k}/`) : !catChoisie
+            const danger = data.commandes.filter(c => (!k || catDe(c).split('/')[0] === k) && risque(c.commande).niveau === 'destructrice').length
+            return (
+              <button key={k || 'toutes'} onClick={() => setCatChoisie(c => (k && c === k ? '' : k))} aria-pressed={actif} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', minHeight: 52, borderRadius: 12, border: `1px solid ${actif ? T.accent : T.border}`, background: actif ? `${T.accent}22` : T.surface, color: T.text, cursor: 'pointer', textAlign: 'left', minWidth: 0 }}>
+                <span style={{ fontSize: 20 }}>{k ? icôneCat(k) : '🗂️'}</span>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontFamily: grotesk, fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k || 'Toutes'}</span>
+                  <span style={{ display: 'block', fontSize: 11.5, color: T.textMuted }}>{n} cmd{danger ? <span style={{ color: '#d33' }}> · {danger} 🔴</span> : ''}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
-      {sousCats.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{sousCats.map(([k, n]) => { const id = `${catChoisie.split('/')[0]}/${k}`; return <button key={k} onClick={() => setCatChoisie(c => (c === id ? id.split('/')[0] : id))} style={{ ...petit, minHeight: 28, fontSize: 12, ...(catChoisie === id ? { borderColor: T.accent, color: T.accent } : {}) }}>› {k} · {n}</button> })}</div>}
+      {vue !== 'recettes' && catChoisie && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+          {sousCats.map(([k, n]) => { const id = `${catChoisie.split('/')[0]}/${k}`; return <button key={k} onClick={() => setCatChoisie(c => (c === id ? id.split('/')[0] : id))} style={{ ...petit, minHeight: 28, fontSize: 12, ...(catChoisie === id ? { borderColor: T.accent, color: T.accent } : {}) }}>› {k} · {n}</button> })}
+          <button onClick={() => renommerCat(catChoisie.split('/')[0])} style={{ ...petit, minHeight: 28, fontSize: 12 }}>✏️ Renommer « {catChoisie.split('/')[0]} »</button>
+        </div>
+      )}
       {message && <div style={{ ...S.carte, padding: 10, fontSize: 13.5, borderLeft: `4px solid ${T.accent}` }}>{message}</div>}
 
       {panneau === 'importer' && <Importer T={T} S={S} data={data} setData={setData} ranger={ranger} fermer={() => setPanneau(null)} annoncer={annoncer} />}
@@ -122,7 +151,7 @@ export default function Coffre({ T, S, data, setData, espace }) {
         </div>
       )}
 
-      {formulaire && <Formulaire T={T} S={S} f={formulaire} setF={setFormulaire} data={data} enregistrer={enregistrer} ranger={ranger} catégories={catégories.map(([k]) => k)} />}
+      <div ref={zoneFormulaire} style={{ scrollMarginTop: 12 }}>{formulaire && <Formulaire T={T} S={S} f={formulaire} setF={setFormulaire} data={data} enregistrer={enregistrer} ranger={ranger} />}</div>
 
       {vue !== 'recettes' && <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
         <button onClick={() => setSélection(s => (s ? null : []))} style={petit}>{sélection ? '✕ Fin de la sélection' : '☑️ Sélectionner'}</button>
@@ -143,14 +172,13 @@ export default function Coffre({ T, S, data, setData, espace }) {
       {vue === 'recettes' && <Recettes T={T} S={S} data={data} setData={setData} valeurs={valeurs} profil={profil} copierTexte={t => navigator.clipboard?.writeText(t)} />}
 
       {vue !== 'recettes' && groupes.map(([cat, cmds]) => {
-        const cartes = cmds.map(c => {
+        const détail = c => {
           const vars = variablesDe(c.commande), manquantes = vars.filter(v => !valeurs[v]), u = usages[c.id], doc = docUrl(c.commande)
           return (
-            <div key={c.id} style={{ ...S.carte, ...(sélection?.includes(c.id) ? { borderColor: T.accent, boxShadow: `0 0 0 1px ${T.accent}` } : {}) }}>
+            <div style={{ padding: '4px 0 12px 18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
-                {sélection && <input type="checkbox" checked={sélection.includes(c.id)} onChange={() => basculerSélection(c.id)} aria-label={`Sélectionner ${c.titre}`} style={{ width: 22, height: 22, accentColor: T.accent }} />}
                 <Risque cmd={c.commande} />
-                <strong style={{ flex: '1 1 140px', fontFamily: grotesk, fontSize: 15.5, minWidth: 0 }}>{c.titre}</strong>
+                <span style={{ flex: '1 1 100px', fontSize: 12.5, color: T.textMuted }}>{risque(c.commande).raison}</span>
                 <button onClick={() => setData(d => ({ ...d, commandes: d.commandes.map(x => (x.id === c.id ? { ...x, épinglée: !x.épinglée } : x)) }))} title={c.épinglée ? 'Retirer des favoris' : 'Ajouter aux favoris'} aria-label="Favori" style={{ border: 'none', background: 'transparent', fontSize: 18, cursor: 'pointer', opacity: c.épinglée ? 1 : 0.35 }}>⭐</button>
                 <BoutonIcone icon="crayon" title="Modifier" taille={14} onClick={() => ouvrirFormulaire(c)} />
                 <BoutonIcone icon="corbeille" title="Supprimer" couleur={T.danger} taille={14} onClick={() => { if (window.confirm(`Supprimer « ${c.titre} » ?`)) setData(d => ({ ...d, commandes: d.commandes.filter(x => x.id !== c.id), recettes: d.recettes.map(r => ({ ...r, étapes: r.étapes.filter(e => e.commandeId !== c.id) })) })) }} />
@@ -197,47 +225,142 @@ export default function Coffre({ T, S, data, setData, espace }) {
               </div>
             </div>
           )
-        })
-        return cat ? (
-          <details key={cat} open={groupes.length <= 3 || !!catChoisie} style={{ marginBottom: 6 }}>
-            <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 800, fontSize: 15, padding: '8px 2px', minHeight: 36 }}>📁 {cat.replace('/', ' › ')} <span style={{ color: T.textMuted, fontWeight: 600 }}>· {cmds.length}</span></summary>
-            {cartes}
+        }
+        const ligne = c => {
+          const manquantes = variablesDe(c.commande).filter(v => !valeurs[v]), ouverte = !!dépliées[c.id], r = NIVEAUX_RISQUE[risque(c.commande).niveau]
+          return (
+            <div key={c.id} style={{ borderTop: `1px solid ${T.border}`, ...(sélection?.includes(c.id) ? { background: `${T.accent}14` } : {}) }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', minHeight: 48 }}>
+                {sélection && <input type="checkbox" checked={sélection.includes(c.id)} onChange={() => basculerSélection(c.id)} aria-label={`Sélectionner ${c.titre}`} style={{ width: 22, height: 22, accentColor: T.accent, flexShrink: 0 }} />}
+                <span title={r[1]} style={{ width: 10, height: 10, borderRadius: 5, background: r[2], flexShrink: 0 }} />
+                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-expanded={ouverte} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 'none', color: T.text, cursor: 'pointer', padding: 0 }}>
+                  <span style={{ display: 'block', fontFamily: grotesk, fontWeight: 700, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.épinglée ? '⭐ ' : ''}{c.titre}</span>
+                  <span style={{ display: 'block', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12, color: T.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!cat || vue !== 'categories' ? `${icôneCat(catDe(c))} ` : ''}{c.commande}</span>
+                </button>
+                {manquantes.length > 0 && <span title={`À remplir : ${manquantes.join(', ')}`} style={{ fontSize: 11, color: '#b07400', flexShrink: 0 }}>{manquantes.length} var.</span>}
+                <button onClick={() => (manquantes.length ? setDépliées(d => ({ ...d, [c.id]: true })) : copier(c))} aria-label={`Copier ${c.titre}`} title={manquantes.length ? 'Remplis d\'abord les variables' : 'Copier'} style={{ ...S.puce(!manquantes.length), minHeight: 36, padding: '0 10px', flexShrink: 0, ...(copiée === c.id ? { background: '#2e9e6b', borderColor: '#2e9e6b' } : {}) }}>{copiée === c.id ? '✓' : manquantes.length ? '✎' : '📋'}</button>
+                <button onClick={() => setDépliées(d => ({ ...d, [c.id]: !d[c.id] }))} aria-label={ouverte ? 'Replier' : 'Déplier'} style={{ border: 'none', background: 'transparent', color: T.textMuted, fontSize: 14, cursor: 'pointer', width: 24, flexShrink: 0, transform: ouverte ? 'rotate(90deg)' : 'none' }}>▸</button>
+              </div>
+              {ouverte && détail(c)}
+            </div>
+          )
+        }
+        if (!cat) return <div key="tout" style={{ ...S.carte, padding: '4px 12px' }}>{cmds.map(ligne)}</div>
+        const sous = [...cmds.reduce((m, c) => { const k = découperCat(catDe(c))[1]; if (!m.has(k)) m.set(k, []); m.get(k).push(c); return m }, new Map())].sort((a, b) => (a[0] === '') - (b[0] === '') || a[0].localeCompare(b[0]))
+        return (
+          <details key={cat} open={groupes.length <= 2 || !!catChoisie} style={{ ...S.carte, padding: '4px 12px' }}>
+            <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, listStyle: 'none' }}>
+              <span style={{ fontSize: 18 }}>{icôneCat(cat)}</span>
+              <span style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 15, flex: 1 }}>{cat}</span>
+              <span style={{ fontSize: 12, color: T.textMuted, padding: '2px 8px', borderRadius: 999, background: T.surface2 }}>{cmds.length}</span>
+            </summary>
+            {sous.map(([sc, liste2]) => (
+              <div key={sc || '-'}>
+                {(sous.length > 1 || sc) && <div style={{ fontSize: 11.5, fontFamily: grotesk, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: T.textMuted, padding: '8px 0 4px' }}>› {sc || 'Général'} · {liste2.length}</div>}
+                {liste2.map(ligne)}
+              </div>
+            ))}
           </details>
-        ) : <div key="tout">{cartes}</div>
+        )
       })}
       {vue === 'favoris' && liste.length === 0 && <div style={{ ...S.carte, fontSize: 14, color: T.textMuted }}>Touche ⭐ sur une commande pour l'épingler ici ; celles que tu copies souvent apparaissent aussi automatiquement (compteur propre à cet appareil).</div>}
     </>
   )
 }
 
-function Formulaire({ T, S, f, setF, data, enregistrer, ranger, catégories }) {
-  const v = variabiliser(f.commande), secrets = trouverSecrets(f.commande), doublon = f.commande.trim() ? doublonDe(data.commandes, f.commande, f.id) : null
-  const auto = f.commande.trim() ? titreAuto(f.commande) : ''
+function Formulaire({ T, S, f, setF, data, enregistrer, ranger }) {
+  const [nouvelle, setNouvelle] = useState(null)   // { niveau: 'principale' | 'sous', texte }
+  const cmd = f.commande.trim()
+  const v = variabiliser(f.commande), secrets = trouverSecrets(f.commande), doublon = cmd ? doublonDe(data.commandes, f.commande, f.id) : null
+  const auto = cmd ? titreAuto(f.commande) : ''
+  const [autoP, autoS] = découperCat(cmd ? catégorieAuto(f.commande) : '')
+  const principale = f.catChoisie ? f.principale : autoP, sous = f.catChoisie ? f.sous : autoS
+  // catégories proposées : base + celles déjà utilisées + suggestion automatique + choix courant
+  const existantes = [...new Set(data.commandes.map(c => catDe(c).split('/')[0]))]
+  const principales = [...new Set([...(principale ? [principale] : []), ...CATÉGORIES_BASE, ...existantes])]
+  const sousDispo = principale ? [...new Set([...(sous ? [sous] : []), ...data.commandes.map(catDe).filter(c => c.split('/')[0] === principale).map(c => découperCat(c)[1]).filter(Boolean), ...(SOUS_SUGGÉRÉES[principale] || [])])] : []
+  const choisir = (p, sc) => setF(x => ({ ...x, catChoisie: true, principale: p, sous: sc }))
+  const finale = principale ? (sous ? `${principale}/${sous}` : principale) : ''
+  const lab = { ...S.étiquette, display: 'block', margin: '0 0 6px' }
+  const puce = actif => ({ minHeight: 32, padding: '0 10px', borderRadius: 16, border: `1px solid ${actif ? T.accent : T.border}`, background: actif ? T.accent : T.surface, color: actif ? T.accentText : T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', whiteSpace: 'nowrap' })
+  const bloc = { padding: '12px 0', borderTop: `1px solid ${T.border}` }
+  const valider = () => {
+    const t = nouvelle?.texte.trim().replace(/\//g, '-')
+    if (t) { if (nouvelle.niveau === 'principale') choisir(t, ''); else choisir(principale || 'Divers', t) }
+    setNouvelle(null)
+  }
   return (
-    <div style={{ ...S.carte, borderColor: T.accent }}>
-      <p style={S.étiquette}>{f.id ? 'Modifier la commande' : 'Nouvelle commande'}</p>
-      <textarea value={f.commande} onChange={e => setF(x => ({ ...x, commande: e.target.value }))} rows={3} spellCheck={false} placeholder="Colle une commande, même avec de vraies valeurs : l'outil proposera de les transformer en variables." aria-label="Commande" style={{ ...S.champ, resize: 'vertical', marginBottom: 8 }} />
-      {f.commande.trim() && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5 }}><Risque cmd={f.commande} /><span style={{ color: T.textMuted }}>{risque(f.commande).raison} · 📁 {catégorieAuto(f.commande).replace('/', ' › ')}</span></div>
-          {secrets.length > 0 && <div style={{ padding: '8px 10px', borderRadius: 10, background: '#d3322a1a', fontSize: 13 }}>🙈 Secret détecté ({secrets.join(', ')}) : il sera remplacé par une variable à l'enregistrement. <button onClick={() => setF(x => ({ ...x, commande: masquerSecrets(x.commande) }))} style={{ ...S.puce(false), minHeight: 28, fontSize: 12 }}>Masquer maintenant</button></div>}
-          {v.remplacements.length > 0 && (
-            <div style={{ padding: '8px 10px', borderRadius: 10, background: `${T.accent}18`, fontSize: 13 }}>
-              ✨ <strong>Rendre réutilisable</strong> : {v.remplacements.map(r => <span key={r.variable}><code>{r.valeur.length > 40 ? `${r.valeur.slice(0, 40)}…` : r.valeur}</code> → <code>&lt;{r.variable}&gt;</code>{' '}</span>)}
-              <div style={{ marginTop: 6 }}><button onClick={() => { setF(x => ({ ...x, commande: v.commande })); ranger(v.remplacements.map(r => [r.variable, r.valeur])) }} style={{ ...S.puce(true), minHeight: 30, fontSize: 12.5 }}>Appliquer (valeurs rangées dans le profil)</button></div>
-            </div>
-          )}
-          {doublon && <div style={{ fontSize: 13, color: '#b07400' }}>⚠️ Cette commande existe déjà : « {doublon.titre} ».</div>}
+    <div style={{ ...S.carte, borderColor: T.accent, padding: '14px 14px 6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <p style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 16, margin: 0 }}>{f.id ? '✏️ Modifier la commande' : '＋ Nouvelle commande'}</p>
+        <button onClick={() => setF(null)} aria-label="Fermer" style={{ border: 'none', background: 'transparent', color: T.textMuted, fontSize: 18, cursor: 'pointer' }}>✕</button>
+      </div>
+
+      {/* 1. la commande */}
+      <div style={{ paddingBottom: 12 }}>
+        <label style={lab} htmlFor="coffre-commande">1 · Commande</label>
+        <textarea id="coffre-commande" value={f.commande} onChange={e => setF(x => ({ ...x, commande: e.target.value }))} rows={3} spellCheck={false} placeholder="Colle une commande, même avec de vraies valeurs : l'outil proposera de les transformer en variables." aria-label="Commande" style={{ ...S.champ, resize: 'vertical', fontSize: 14 }} />
+        {cmd && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5 }}><Risque cmd={f.commande} /><span style={{ color: T.textMuted }}>{risque(f.commande).raison}</span></div>
+            {secrets.length > 0 && <div style={{ padding: '8px 10px', borderRadius: 10, background: '#d3322a1a', fontSize: 13 }}>🙈 Secret détecté ({secrets.join(', ')}) : il sera remplacé par une variable à l'enregistrement. <button onClick={() => setF(x => ({ ...x, commande: masquerSecrets(x.commande) }))} style={{ ...puce(false), minHeight: 28 }}>Masquer maintenant</button></div>}
+            {v.remplacements.length > 0 && (
+              <div style={{ padding: '8px 10px', borderRadius: 10, background: `${T.accent}18`, fontSize: 13, lineHeight: 1.6 }}>
+                ✨ <strong>Rendre réutilisable</strong> :<br />{v.remplacements.map(r => <span key={r.variable} style={{ display: 'inline-block', marginRight: 10 }}><code>{r.valeur.length > 32 ? `${r.valeur.slice(0, 32)}…` : r.valeur}</code> → <code>&lt;{r.variable}&gt;</code></span>)}
+                <div style={{ marginTop: 6 }}><button onClick={() => { setF(x => ({ ...x, commande: v.commande })); ranger(v.remplacements.map(r => [r.variable, r.valeur])) }} style={puce(true)}>Appliquer (valeurs rangées dans le profil)</button></div>
+              </div>
+            )}
+            {doublon && <div style={{ fontSize: 13, color: '#b07400' }}>⚠️ Cette commande existe déjà : « {doublon.titre} ».</div>}
+          </div>
+        )}
+      </div>
+
+      {/* 2. la catégorie */}
+      <div style={bloc}>
+        <span style={lab}>2 · Catégorie {finale && <span style={{ textTransform: 'none', letterSpacing: 0, color: T.accent }}>→ {icôneCat(finale)} {finale.replace('/', ' › ')}</span>}</span>
+        {!f.catChoisie && cmd && <p style={{ margin: '0 0 6px', fontSize: 12.5, color: T.textMuted }}>Suggestion automatique (touche une autre catégorie pour changer).</p>}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="radiogroup" aria-label="Catégorie">
+          {principales.map(p => <button key={p} role="radio" aria-checked={principale === p} onClick={() => choisir(p, p === principale ? sous : '')} style={puce(principale === p)}>{icôneCat(p)} {p}</button>)}
+          <button onClick={() => setNouvelle({ niveau: 'principale', texte: '' })} style={{ ...puce(false), borderStyle: 'dashed' }}>＋ Nouvelle</button>
         </div>
-      )}
-      <input value={f.titre} onChange={e => setF(x => ({ ...x, titre: e.target.value }))} placeholder={auto ? `Titre (vide = « ${auto} »)` : 'Titre'} aria-label="Titre" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
-      <input value={f.catégorie} onChange={e => setF(x => ({ ...x, catégorie: e.target.value }))} list="coffre-categories" placeholder={`Catégorie (vide = automatique : ${f.commande.trim() ? catégorieAuto(f.commande) : 'AWS/EC2…'})`} aria-label="Catégorie" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
-      <datalist id="coffre-categories">{catégories.map(c => <option key={c} value={c} />)}</datalist>
-      <input value={f.tags} onChange={e => setF(x => ({ ...x, tags: e.target.value }))} placeholder="Étiquettes séparées par des virgules (incident, quotidien…)" aria-label="Étiquettes" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
-      <textarea value={f.notes} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} rows={2} placeholder="Note : quand l'utiliser, ce qu'il faut regarder dans le résultat…" aria-label="Notes" style={{ ...S.champ, fontFamily: 'inherit', resize: 'vertical', marginBottom: 10 }} />
-      <div style={{ display: 'flex', gap: 8 }}>
+        {principale && (
+          <div style={{ marginTop: 10 }}>
+            <span style={{ fontSize: 12, color: T.textMuted, display: 'block', marginBottom: 4 }}>Sous-catégorie de {principale} (facultatif)</span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="radiogroup" aria-label="Sous-catégorie">
+              <button role="radio" aria-checked={!sous} onClick={() => choisir(principale, '')} style={{ ...puce(!sous), minHeight: 28, fontSize: 12 }}>Aucune</button>
+              {sousDispo.slice(0, 16).map(sc => <button key={sc} role="radio" aria-checked={sous === sc} onClick={() => choisir(principale, sc)} style={{ ...puce(sous === sc), minHeight: 28, fontSize: 12 }}>{sc}</button>)}
+              <button onClick={() => setNouvelle({ niveau: 'sous', texte: '' })} style={{ ...puce(false), minHeight: 28, fontSize: 12, borderStyle: 'dashed' }}>＋ Autre</button>
+            </div>
+          </div>
+        )}
+        {nouvelle && (
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            <input autoFocus value={nouvelle.texte} onChange={e => setNouvelle(n => ({ ...n, texte: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') valider() }} placeholder={nouvelle.niveau === 'principale' ? 'Nom de la catégorie (ex. Incidents, Projet X)' : `Sous-catégorie de ${principale}`} aria-label="Nouvelle catégorie" style={{ ...S.champ, minHeight: 36, fontSize: 14, fontFamily: 'inherit' }} />
+            <button onClick={valider} style={puce(true)}>OK</button>
+          </div>
+        )}
+      </div>
+
+      {/* 3. titre, étiquettes, note */}
+      <div style={bloc}>
+        <span style={lab}>3 · Description</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
+          <label style={{ fontSize: 12, color: T.textMuted }}>Titre
+            <input value={f.titre} onChange={e => setF(x => ({ ...x, titre: e.target.value }))} placeholder={auto || 'ex. Session SSM sur une instance'} aria-label="Titre" style={{ ...S.champ, fontFamily: 'inherit', marginTop: 3, fontSize: 14 }} />
+          </label>
+          <label style={{ fontSize: 12, color: T.textMuted }}>Étiquettes (séparées par des virgules)
+            <input value={f.tags} onChange={e => setF(x => ({ ...x, tags: e.target.value }))} placeholder="incident, quotidien" aria-label="Étiquettes" style={{ ...S.champ, fontFamily: 'inherit', marginTop: 3, fontSize: 14 }} />
+          </label>
+        </div>
+        <label style={{ fontSize: 12, color: T.textMuted, display: 'block', marginTop: 8 }}>Note (facultatif)
+          <textarea value={f.notes} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} rows={2} placeholder="Quand l'utiliser, ce qu'il faut regarder dans le résultat…" aria-label="Notes" style={{ ...S.champ, fontFamily: 'inherit', resize: 'vertical', marginTop: 3, fontSize: 14 }} />
+        </label>
+        {!f.titre.trim() && auto && <p style={{ margin: '6px 0 0', fontSize: 12, color: T.textMuted }}>Sans titre, la commande s'appellera « {auto} ».</p>}
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '12px 0 8px', borderTop: `1px solid ${T.border}`, position: 'sticky', bottom: 0, background: T.surface }}>
         <button onClick={() => setF(null)} style={S.puce(false)}>Annuler</button>
-        <button onClick={() => enregistrer(f)} disabled={!f.commande.trim()} style={S.puce(true)}>Enregistrer</button>
+        <button onClick={() => enregistrer({ ...f, catégorie: finale })} disabled={!cmd} style={{ ...S.puce(true), opacity: cmd ? 1 : 0.5 }}>💾 Enregistrer{finale ? ` dans ${finale.split('/').pop()}` : ''}</button>
       </div>
     </div>
   )
