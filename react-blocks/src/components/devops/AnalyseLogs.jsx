@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyserLogs, rapportMarkdown, masquerSensibles, durée, heure, dateHeure } from '../../lib/analyseLogs'
 import { EXEMPLES_ANALYSE } from '../../lib/analyseLogsExemples'
 import { grotesk } from '../../lib/theme'
+import SectionsAws from './AnalyseLogsAws'
 
 // 🧠 Analyse de logs : tout est calculé dans le navigateur (dans un Web Worker), rien n'est envoyé.
 
 const COULEURS = { FATAL: '#9b1c1c', ERROR: '#d33', WARN: '#c98a00', INFO: '#3b6fd8', DEBUG: '#8a8a8a', '?': '#9a9a9a' }
 const NOMS_NIVEAUX = { FATAL: 'Fatal', ERROR: 'Erreur', WARN: 'Avert.', INFO: 'Info', DEBUG: 'Debug', '?': 'Sans niveau' }
 const GRAVITÉ = { critique: ['🟥', '#d33'], élevée: ['🟧', '#e8590c'], moyenne: ['🟨', '#c98a00'] }
-const NOMS_FORMAT = { json: 'JSON', accès: 'Accès HTTP', klog: 'klog (K8s)', horodaté: 'Texte horodaté', syslog: 'syslog', texte: 'Texte libre', vide: '—' }
+const NOMS_FORMAT = { json: 'JSON', accès: 'Accès HTTP', klog: 'klog (K8s)', horodaté: 'Texte horodaté', syslog: 'syslog', texte: 'Texte libre', vide: '—', alb: 'ALB (AWS)', vpc: 'VPC Flow Logs', cloudtrail: 'CloudTrail', s3: 'Accès S3', cloudfront: 'CloudFront' }
 const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 const PAR_PAGE = 300
 const RE_SUSPECT = '/(\\.\\.\\/|etc\\/passwd|wp-admin|wp-login|\\.env\\b|phpmyadmin|union|<script|\\.git\\/)/i'
@@ -82,7 +83,7 @@ export default function AnalyseLogs({ T, S, exemple }) {
     if (!r) return []
     const ft = filtreTexte(recherche), f = filtres
     return r.évts.filter(e => (!niveauxVus || niveauxVus.includes(e.n)) && (f.motif == null || e.p === f.motif) && (!f.requête || e.r === f.requête) && (!f.problème || e.q === f.problème) && (!f.source || e.s === f.source)
-      && (!f.intervalle || (e.t != null && e.t >= f.intervalle[0] && e.t < f.intervalle[1])) && (!ft || ft(e.b) || (e.x.length > 0 && ft(e.x.join('\n')))))
+      && (!f.intervalle || (e.t != null && e.t >= f.intervalle[0] && e.t < f.intervalle[1])) && (!ft || ft(e.b) || ft(e.m) || (e.x.length > 0 && ft(e.x.join('\n')))))
   }, [r, recherche, filtres, niveauxVus])
 
   const charger = async fichiers => {
@@ -109,13 +110,17 @@ export default function AnalyseLogs({ T, S, exemple }) {
         onDragOver={e => { e.preventDefault(); setGlisse(true) }} onDragLeave={() => setGlisse(false)} onDrop={e => { e.preventDefault(); setGlisse(false); charger(e.dataTransfer.files) }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
           <button onClick={() => entréeFichier.current?.click()} style={S.puce(true)}>📂 Ouvrir un fichier</button>
-          {EXEMPLES_ANALYSE.map(x => <button key={x.id} onClick={() => { setNomFichier(''); setTexte(x.texte) }} style={S.puce(false)}>{x.nom}</button>)}
+          {EXEMPLES_ANALYSE.filter(x => !x.aws).map(x => <button key={x.id} onClick={() => { setNomFichier(''); setTexte(x.texte) }} style={S.puce(false)}>{x.nom}</button>)}
           {texte && <button onClick={() => { setTexte(''); setNomFichier('') }} style={S.puce(false)}>✕ Vider</button>}
           <input ref={entréeFichier} type="file" multiple accept=".log,.txt,.json,.jsonl,.out,.gz,text/*,application/json,application/gzip" onChange={e => { charger(e.target.files); e.target.value = '' }} style={{ display: 'none' }} aria-label="Fichiers de log" />
         </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          <span style={{ fontSize: 12.5, color: T.textMuted, fontFamily: grotesk, fontWeight: 700 }}>Exemples AWS :</span>
+          {EXEMPLES_ANALYSE.filter(x => x.aws).map(x => <button key={x.id} onClick={() => { setNomFichier(''); setTexte(x.texte) }} style={{ ...S.puce(false), minHeight: 34, fontSize: 12.5 }}>{x.nom}</button>)}
+        </div>
         <textarea value={texte.length > 200000 ? `${texte.slice(0, 200000)}\n… (${(texte.length / 1e6).toFixed(1)} Mo chargés, aperçu tronqué ; l'analyse porte sur tout le fichier)` : texte} readOnly={texte.length > 200000}
           onChange={e => setTexte(e.target.value)} rows={8} spellCheck={false} aria-label="Logs à analyser"
-          placeholder={'Colle tes logs ici, ou glisse un fichier (.log, .txt, .json, .gz).\nFormats reconnus : JSON, nginx / Apache, syslog, Kubernetes (klog), lignes horodatées (Java, Python, Node…).'}
+          placeholder={'Colle tes logs ici, ou glisse un fichier (.log, .txt, .json, .gz).\nFormats reconnus : JSON, nginx / Apache, syslog, Kubernetes (klog), lignes horodatées (Java, Python, Node…), et AWS : ALB, VPC Flow Logs, CloudTrail, accès S3, CloudFront.'}
           style={{ ...S.champ, resize: 'vertical', fontSize: 12.5, whiteSpace: 'pre', overflowX: 'auto' }} />
         <p style={{ fontSize: 12.5, color: T.textMuted, margin: '6px 0 0', lineHeight: 1.5 }}>
           {nomFichier ? `📄 ${nomFichier} · ` : ''}{calcul ? '⏳ Analyse en cours…' : '🔒 Analyse 100 % locale : rien ne quitte ton téléphone ou ton ordinateur.'}
@@ -216,6 +221,9 @@ export default function AnalyseLogs({ T, S, exemple }) {
               ) })}
             </section>
           )}
+
+          {/* AWS */}
+          <SectionsAws T={T} S={S} aws={r.aws} voir={q => voirLignes({}, { recherche: q, niveaux: null })} />
 
           {/* HTTP */}
           {r.http && <SectionHttp T={T} S={S} h={r.http} petit={petit} cases={cases} voir={(q, niv) => voirLignes({}, { recherche: q, niveaux: niv ?? null })} />}

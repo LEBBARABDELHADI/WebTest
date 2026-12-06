@@ -1,0 +1,323 @@
+import { useState } from 'react'
+import BlocCode from '../BlocCode'
+import { BoutonIcone } from '../UI'
+import { grotesk } from '../../lib/theme'
+import { variablesDe, remplir, EXEMPLES_COMMANDES } from '../../lib/outilsDevops'
+import {
+  catégorieAuto, titreAuto, risque, NIVEAUX_RISQUE, estProd, variabiliser, trouverSecrets, masquerSecrets, lireHistorique, rechercher,
+  versScript, versFonctions, versMarkdown, docUrl, décomposer, doublonDe, ajouterCommandes, uid,
+} from '../../lib/coffre'
+
+// ⌨️ Coffre de commandes : catégories automatiques, niveau de risque, variables en un clic, secrets refusés,
+// import d'historique, favoris et commandes fréquentes, recettes (enchaînements), exports script / fonctions / Markdown.
+
+const VUES = [['categories', '📁 Catégories'], ['favoris', '⭐ Favoris & fréquentes'], ['recentes', '🕒 Récentes'], ['recettes', '🧩 Recettes']]
+const lireUsages = clé => { try { return JSON.parse(localStorage.getItem(clé) || '{}') } catch { return {} } }
+const télécharger = (nom, texte, type = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type })); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
+const catDe = c => c.catégorie || catégorieAuto(c.commande)
+
+function Risque({ cmd, petit }) {
+  const r = risque(cmd), [ic, nom, couleur] = NIVEAUX_RISQUE[r.niveau]
+  return <span title={r.raison} style={{ fontSize: petit ? 11 : 11.5, padding: '2px 7px', borderRadius: 999, background: `${couleur}22`, color: couleur, fontFamily: grotesk, fontWeight: 800, whiteSpace: 'nowrap' }}>{ic} {nom}</span>
+}
+
+export default function Coffre({ T, S, data, setData, espace }) {
+  const cléUsages = `react-blocs-coffre-usages-${espace}`
+  const [usages, setUsages] = useState(() => lireUsages(cléUsages))
+  const [q, setQ] = useState('')
+  const [vue, setVue] = useState('categories')
+  const [catChoisie, setCatChoisie] = useState('')
+  const [formulaire, setFormulaire] = useState(null)
+  const [panneau, setPanneau] = useState(null)            // 'importer' | 'exporter'
+  const [locales, setLocales] = useState({})
+  const [copiée, setCopiée] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)  // { id, saisie }
+  const [ouvertes, setOuvertes] = useState({})            // décomposition affichée
+  const [sélection, setSélection] = useState(null)        // null = pas en mode sélection, sinon tableau d'ids
+  const [message, setMessage] = useState('')
+
+  const profil = data.profils.find(p => p.id === data.profilActif) || data.profils[0]
+  const valeurs = { ...profil.valeurs, ...locales }
+  const prod = estProd(profil.nom)
+  const toutesVariables = [...new Set(data.commandes.flatMap(c => variablesDe(c.commande)))].sort()
+  const catégories = [...data.commandes.reduce((m, c) => { const k = catDe(c).split('/')[0]; m.set(k, (m.get(k) || 0) + 1); return m }, new Map())].sort((a, b) => b[1] - a[1])
+  const sousCats = catChoisie ? [...data.commandes.filter(c => catDe(c).split('/')[0] === catChoisie).reduce((m, c) => { const k = catDe(c).split('/')[1]; if (k) m.set(k, (m.get(k) || 0) + 1); return m }, new Map())] : []
+  const filtrée = rechercher(data.commandes, q, usages).filter(c => !catChoisie || catDe(c) === catChoisie || catDe(c).startsWith(`${catChoisie}/`))
+  const liste = vue === 'favoris' ? [...filtrée].filter(c => c.épinglée || usages[c.id]?.n).sort((a, b) => (b.épinglée ? 1 : 0) - (a.épinglée ? 1 : 0) || (usages[b.id]?.n || 0) - (usages[a.id]?.n || 0))
+    : vue === 'recentes' ? [...filtrée].sort((a, b) => Math.max(usages[b.id]?.dernier || 0, b.créée || 0) - Math.max(usages[a.id]?.dernier || 0, a.créée || 0)).slice(0, 30) : filtrée
+  const groupes = vue === 'categories' && !q.trim() ? [...liste.reduce((m, c) => { const k = catDe(c); if (!m.has(k)) m.set(k, []); m.get(k).push(c); return m }, new Map())].sort((a, b) => a[0].localeCompare(b[0])) : [['', liste]]
+
+  const majProfil = (id, ch) => setData(d => ({ ...d, profils: d.profils.map(p => (p.id === id ? { ...p, ...ch } : p)) }))
+  const ranger = paires => { const à = Object.fromEntries(paires.filter(([v, val]) => val && !profil.valeurs[v])); if (Object.keys(à).length) majProfil(profil.id, { valeurs: { ...profil.valeurs, ...à } }) }
+  const annoncer = t => { setMessage(t); setTimeout(() => setMessage(m => (m === t ? '' : m)), 4000) }
+  const noterUsage = id => setUsages(u => { const n = { ...u, [id]: { n: (u[id]?.n || 0) + 1, dernier: Date.now() } }; try { localStorage.setItem(cléUsages, JSON.stringify(n)) } catch { /* ignore */ } return n })
+  const copier = (c, forcé = false) => {
+    if (!forcé && prod && risque(c.commande).niveau === 'destructrice') { setConfirmation({ id: c.id, saisie: '' }); return }
+    navigator.clipboard?.writeText(remplir(c.commande, valeurs)); noterUsage(c.id); setConfirmation(null)
+    setCopiée(c.id); setTimeout(() => setCopiée(x => (x === c.id ? null : x)), 1500)
+  }
+  const enregistrer = f => {
+    if (!f.titre.trim() && !f.commande.trim()) return
+    const commande = masquerSecrets(f.commande.trim())
+    const c = { id: f.id || uid(), titre: f.titre.trim() || titreAuto(commande), commande, tags: f.tags.split(',').map(x => x.trim()).filter(Boolean), catégorie: f.catégorie.trim() || catégorieAuto(commande), ...(f.notes.trim() ? { notes: f.notes.trim() } : {}), épinglée: !!f.épinglée, créée: f.créée || Date.now() }
+    setData(d => ({ ...d, commandes: f.id ? d.commandes.map(x => (x.id === f.id ? c : x)) : [c, ...d.commandes] }))
+    if (commande !== f.commande.trim()) annoncer('🙈 Les secrets ont été remplacés par des variables avant l\'enregistrement.')
+    setFormulaire(null)
+  }
+  const ouvrirFormulaire = c => setFormulaire(c ? { id: c.id, titre: c.titre, commande: c.commande, tags: (c.tags || []).join(', '), catégorie: c.catégorie || '', notes: c.notes || '', épinglée: c.épinglée, créée: c.créée } : { titre: '', commande: '', tags: '', catégorie: '', notes: '' })
+  const basculerSélection = id => setSélection(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]))
+  const commandesDe = ids => ids.map(id => data.commandes.find(c => c.id === id)).filter(Boolean)
+  const petit = { ...S.puce(false), minHeight: 32, fontSize: 12.5 }
+
+  return (
+    <>
+      {/* profils et variables */}
+      <div style={{ ...S.carte, ...(prod ? { borderLeft: '4px solid #d33' } : {}) }}>
+        <p style={S.étiquette}>Profil actif (remplit les variables)</p>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {data.profils.map(p => <button key={p.id} onClick={() => setData(d => ({ ...d, profilActif: p.id }))} aria-pressed={p.id === profil.id} style={{ ...S.puce(p.id === profil.id), ...(estProd(p.nom) && p.id !== profil.id ? { color: '#d33' } : {}) }}>{estProd(p.nom) ? '🔴 ' : ''}{p.nom}</button>)}
+          <button onClick={() => { const nom = window.prompt('Nom du profil (ex. staging, eu-west-1)'); if (nom?.trim()) { const id = uid(); setData(d => ({ ...d, profils: [...d.profils, { id, nom: nom.trim(), valeurs: { ...profil.valeurs } }], profilActif: id })) } }} style={S.puce(false)}>＋ Profil</button>
+          {data.profils.length > 1 && <button onClick={() => { if (window.confirm(`Supprimer le profil « ${profil.nom} » ?`)) setData(d => ({ ...d, profils: d.profils.filter(p => p.id !== profil.id), profilActif: d.profils.find(p => p.id !== profil.id).id })) }} style={{ ...S.puce(false), color: T.danger }}>Supprimer</button>}
+        </div>
+        {prod && <p style={{ margin: '8px 0 0', fontSize: 13, color: '#d33', fontWeight: 600 }}>🔴 Profil de production : une commande destructrice ne sera copiée qu'après avoir tapé « {profil.nom} ».</p>}
+        {toutesVariables.length > 0 && (
+          <details style={{ marginTop: 10 }}>
+            <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 14, minHeight: 32 }}>Variables du profil « {profil.nom} » ({toutesVariables.filter(v => profil.valeurs[v]).length}/{toutesVariables.length} remplies)</summary>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 8, marginTop: 8 }}>
+              {toutesVariables.map(v => <label key={v} style={{ fontSize: 13, color: T.textMuted }}>&lt;{v}&gt;<input value={profil.valeurs[v] || ''} onChange={e => majProfil(profil.id, { valeurs: { ...profil.valeurs, [v]: e.target.value } })} style={{ ...S.champ, minHeight: 36, fontSize: 14, marginTop: 2 }} /></label>)}
+            </div>
+          </details>
+        )}
+        <p style={{ fontSize: 12.5, color: '#b07400', margin: '10px 0 0' }}>⚠️ Ni mot de passe ni clé secrète : le coffre est synchronisé dans ton dépôt GitHub. Les secrets détectés sont remplacés automatiquement par des variables.</p>
+      </div>
+
+      {/* barre d'actions */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher… (#étiquette, cat:aws, risque:destructrice, var:region)" aria-label="Rechercher une commande" style={{ ...S.champ, flex: '1 1 240px', width: 'auto', fontFamily: 'inherit', fontSize: 14 }} />
+        <button onClick={() => ouvrirFormulaire(null)} style={S.puce(true)}>＋ Commande</button>
+        <button onClick={() => setPanneau(p => (p === 'importer' ? null : 'importer'))} aria-pressed={panneau === 'importer'} style={S.puce(panneau === 'importer')}>📥 Importer</button>
+        <button onClick={() => setPanneau(p => (p === 'exporter' ? null : 'exporter'))} aria-pressed={panneau === 'exporter'} style={S.puce(panneau === 'exporter')}>📤 Exporter</button>
+      </div>
+      <div role="tablist" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 8 }}>{VUES.map(([id, nom]) => <button key={id} role="tab" aria-selected={vue === id} onClick={() => setVue(id)} style={{ ...S.puce(vue === id), flexShrink: 0 }}>{nom}{id === 'recettes' && data.recettes.length ? ` (${data.recettes.length})` : ''}</button>)}</div>
+      {vue !== 'recettes' && catégories.length > 1 && (
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 8 }}>
+          <button onClick={() => setCatChoisie('')} style={{ ...petit, ...(catChoisie ? {} : { background: T.accent, color: T.accentText, borderColor: T.accent }), flexShrink: 0 }}>Toutes · {data.commandes.length}</button>
+          {catégories.map(([k, n]) => <button key={k} onClick={() => setCatChoisie(c => (c === k ? '' : k))} style={{ ...petit, flexShrink: 0, ...(catChoisie === k || catChoisie.startsWith(`${k}/`) ? { background: T.accent, color: T.accentText, borderColor: T.accent } : {}) }}>{k} · {n}</button>)}
+        </div>
+      )}
+      {sousCats.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{sousCats.map(([k, n]) => { const id = `${catChoisie.split('/')[0]}/${k}`; return <button key={k} onClick={() => setCatChoisie(c => (c === id ? id.split('/')[0] : id))} style={{ ...petit, minHeight: 28, fontSize: 12, ...(catChoisie === id ? { borderColor: T.accent, color: T.accent } : {}) }}>› {k} · {n}</button> })}</div>}
+      {message && <div style={{ ...S.carte, padding: 10, fontSize: 13.5, borderLeft: `4px solid ${T.accent}` }}>{message}</div>}
+
+      {panneau === 'importer' && <Importer T={T} S={S} data={data} setData={setData} ranger={ranger} fermer={() => setPanneau(null)} annoncer={annoncer} />}
+      {panneau === 'exporter' && (
+        <div style={{ ...S.carte, borderColor: T.accent }}>
+          <p style={S.étiquette}>📤 Exporter {sélection?.length ? `la sélection (${sélection.length})` : `${liste.length} commande(s) affichée(s)`}</p>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[['📝 Aide-mémoire Markdown', 'coffre.md', () => versMarkdown(sélection?.length ? commandesDe(sélection) : liste)],
+              ['📜 Script bash (.sh)', 'commandes.sh', () => versScript(sélection?.length ? commandesDe(sélection) : liste, profil.valeurs, `Commandes du coffre (${profil.nom})`)],
+              ['🧰 Fonctions shell', 'coffre.sh', () => versFonctions(sélection?.length ? commandesDe(sélection) : liste)],
+              ['💾 Sauvegarde JSON', `coffre-${espace}.json`, () => JSON.stringify({ commandes: data.commandes, recettes: data.recettes }, null, 2)]].map(([nom, fichier, f]) => <button key={nom} onClick={() => télécharger(fichier, f())} style={petit}>{nom}</button>)}
+          </div>
+          <p style={{ fontSize: 12.5, color: T.textMuted, margin: '8px 0 0', lineHeight: 1.5 }}>Les fonctions shell transforment chaque commande en fonction : ajoute <code>source ~/coffre.sh</code> à ton ~/.bashrc, puis tape par ex. <code>c_session_ssm i-0123…</code>. Le script demande une confirmation avant chaque commande destructrice. La sauvegarde JSON se réimporte avec 📥 Importer.</p>
+        </div>
+      )}
+
+      {formulaire && <Formulaire T={T} S={S} f={formulaire} setF={setFormulaire} data={data} enregistrer={enregistrer} ranger={ranger} catégories={catégories.map(([k]) => k)} />}
+
+      {vue !== 'recettes' && <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+        <button onClick={() => setSélection(s => (s ? null : []))} style={petit}>{sélection ? '✕ Fin de la sélection' : '☑️ Sélectionner'}</button>
+        {sélection?.length > 0 && <button onClick={() => { const titre = window.prompt('Nom de la recette (ex. Diagnostic ALB)'); if (titre?.trim()) { setData(d => ({ ...d, recettes: [...d.recettes, { id: uid(), titre: titre.trim(), description: '', étapes: sélection.map(id => ({ commandeId: id, note: '' })) }] })); setSélection(null); setVue('recettes') } }} style={{ ...petit, background: T.accent, color: T.accentText, borderColor: T.accent }}>🧩 Créer une recette ({sélection.length})</button>}
+        <span style={{ fontSize: 12.5, color: T.textMuted }}>{liste.length} commande(s)</span>
+      </div>}
+
+      {data.commandes.length === 0 && !formulaire && (
+        <div style={{ ...S.carte, textAlign: 'center' }}>
+          <p style={{ margin: '0 0 10px', fontSize: 14.5 }}>Aucune commande pour l'instant.</p>
+          <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button onClick={() => setData(d => ajouterCommandes(d, EXEMPLES_COMMANDES.map(([titre, commande, tags]) => ({ titre, commande, tags }))).data)} style={S.puce(true)}>Ajouter {EXEMPLES_COMMANDES.length} commandes d'exemple</button>
+            <button onClick={() => setPanneau('importer')} style={S.puce(false)}>📥 Importer mon historique</button>
+          </div>
+        </div>
+      )}
+
+      {vue === 'recettes' && <Recettes T={T} S={S} data={data} setData={setData} valeurs={valeurs} profil={profil} copierTexte={t => navigator.clipboard?.writeText(t)} />}
+
+      {vue !== 'recettes' && groupes.map(([cat, cmds]) => {
+        const cartes = cmds.map(c => {
+          const vars = variablesDe(c.commande), manquantes = vars.filter(v => !valeurs[v]), u = usages[c.id], doc = docUrl(c.commande)
+          return (
+            <div key={c.id} style={{ ...S.carte, ...(sélection?.includes(c.id) ? { borderColor: T.accent, boxShadow: `0 0 0 1px ${T.accent}` } : {}) }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+                {sélection && <input type="checkbox" checked={sélection.includes(c.id)} onChange={() => basculerSélection(c.id)} aria-label={`Sélectionner ${c.titre}`} style={{ width: 22, height: 22, accentColor: T.accent }} />}
+                <Risque cmd={c.commande} />
+                <strong style={{ flex: '1 1 140px', fontFamily: grotesk, fontSize: 15.5, minWidth: 0 }}>{c.titre}</strong>
+                <button onClick={() => setData(d => ({ ...d, commandes: d.commandes.map(x => (x.id === c.id ? { ...x, épinglée: !x.épinglée } : x)) }))} title={c.épinglée ? 'Retirer des favoris' : 'Ajouter aux favoris'} aria-label="Favori" style={{ border: 'none', background: 'transparent', fontSize: 18, cursor: 'pointer', opacity: c.épinglée ? 1 : 0.35 }}>⭐</button>
+                <BoutonIcone icon="crayon" title="Modifier" taille={14} onClick={() => ouvrirFormulaire(c)} />
+                <BoutonIcone icon="corbeille" title="Supprimer" couleur={T.danger} taille={14} onClick={() => { if (window.confirm(`Supprimer « ${c.titre} » ?`)) setData(d => ({ ...d, commandes: d.commandes.filter(x => x.id !== c.id), recettes: d.recettes.map(r => ({ ...r, étapes: r.étapes.filter(e => e.commandeId !== c.id) })) })) }} />
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8, fontSize: 11.5 }}>
+                <span style={{ padding: '2px 8px', borderRadius: 10, background: T.surface2, color: T.textMuted }}>📁 {catDe(c).replace('/', ' › ')}</span>
+                {(c.tags || []).map(t => <button key={t} onClick={() => setQ(`#${t}`)} style={{ padding: '2px 8px', borderRadius: 10, background: T.surface2, color: T.textMuted, border: 'none', cursor: 'pointer', fontSize: 11.5 }}>#{t}</button>)}
+                {u?.n > 0 && <span style={{ padding: '2px 8px', color: T.textMuted }}>copiée {u.n}×</span>}
+              </div>
+              {c.notes && <p style={{ margin: '0 0 8px', fontSize: 13, color: T.textMuted, lineHeight: 1.45 }}>{c.notes}</p>}
+              {vars.length > 0 && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: 6, marginBottom: 8 }}>
+                  {vars.map(v => (
+                    <label key={v} style={{ fontSize: 12.5, color: valeurs[v] ? T.textMuted : '#b07400' }}>&lt;{v}&gt;
+                      <span style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+                        <input value={valeurs[v] || ''} onChange={e => setLocales(l => ({ ...l, [v]: e.target.value }))} aria-label={`Valeur de ${v}`} style={{ ...S.champ, minHeight: 34, fontSize: 13.5, padding: '4px 8px' }} />
+                        {locales[v] !== undefined && locales[v] !== (profil.valeurs[v] || '') && <button onClick={() => { majProfil(profil.id, { valeurs: { ...profil.valeurs, [v]: locales[v] } }); setLocales(l => { const x = { ...l }; delete x[v]; return x }) }} title={`Enregistrer dans le profil ${profil.nom}`} aria-label={`Enregistrer ${v} dans le profil`} style={{ minWidth: 34, borderRadius: 8, border: `1px solid ${T.border}`, background: T.surface, cursor: 'pointer' }}>💾</button>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              <BlocCode code={remplir(c.commande, valeurs)} langage="bash" numéros={false} />
+              {ouvertes[c.id] && (
+                <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: T.bg, fontSize: 13 }}>
+                  {décomposer(remplir(c.commande, valeurs)).map((p, k) => <div key={k} style={{ display: 'flex', gap: 8, padding: '3px 0', flexWrap: 'wrap' }}><code style={{ color: T.accent, wordBreak: 'break-all' }}>{p.partie}</code><span style={{ color: T.textMuted }}>{p.sens}</span></div>)}
+                  <div style={{ marginTop: 4, color: T.textMuted }}>{NIVEAUX_RISQUE[risque(c.commande).niveau][0]} {risque(c.commande).raison}{doc && <> · <a href={doc} target="_blank" rel="noreferrer" style={{ color: T.accent }}>documentation officielle ↗</a></>}</div>
+                </div>
+              )}
+              {confirmation?.id === c.id && (
+                <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: '#d3322a1a', border: '1px solid #d33' }}>
+                  <p style={{ margin: '0 0 6px', fontSize: 13.5, color: '#d33', fontWeight: 700 }}>🔴 Commande destructrice ({risque(c.commande).raison}) avec le profil « {profil.nom} ». Tape « {profil.nom} » pour la copier :</p>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input autoFocus value={confirmation.saisie} onChange={e => setConfirmation({ id: c.id, saisie: e.target.value })} aria-label="Confirmation" style={{ ...S.champ, minHeight: 36, fontSize: 14 }} />
+                    <button disabled={confirmation.saisie.trim() !== profil.nom} onClick={() => copier(c, true)} style={{ ...S.puce(true), background: '#d33', borderColor: '#d33', opacity: confirmation.saisie.trim() === profil.nom ? 1 : 0.4 }}>Copier</button>
+                    <button onClick={() => setConfirmation(null)} style={S.puce(false)}>Annuler</button>
+                  </div>
+                </div>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 140px', fontSize: 12.5, color: manquantes.length ? '#b07400' : '#2e9e6b' }}>{manquantes.length ? `À remplir : ${manquantes.join(', ')}` : '✓ Prête à lancer'}</span>
+                <button onClick={() => setOuvertes(o => ({ ...o, [c.id]: !o[c.id] }))} aria-pressed={!!ouvertes[c.id]} style={petit}>🔍 Comprendre</button>
+                <button onClick={() => copier(c)} style={{ ...S.puce(true), background: copiée === c.id ? '#2e9e6b' : T.accent, borderColor: copiée === c.id ? '#2e9e6b' : T.accent }}>{copiée === c.id ? '✓ Copiée' : '📋 Copier'}</button>
+              </div>
+            </div>
+          )
+        })
+        return cat ? (
+          <details key={cat} open={groupes.length <= 3 || !!catChoisie} style={{ marginBottom: 6 }}>
+            <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 800, fontSize: 15, padding: '8px 2px', minHeight: 36 }}>📁 {cat.replace('/', ' › ')} <span style={{ color: T.textMuted, fontWeight: 600 }}>· {cmds.length}</span></summary>
+            {cartes}
+          </details>
+        ) : <div key="tout">{cartes}</div>
+      })}
+      {vue === 'favoris' && liste.length === 0 && <div style={{ ...S.carte, fontSize: 14, color: T.textMuted }}>Touche ⭐ sur une commande pour l'épingler ici ; celles que tu copies souvent apparaissent aussi automatiquement (compteur propre à cet appareil).</div>}
+    </>
+  )
+}
+
+function Formulaire({ T, S, f, setF, data, enregistrer, ranger, catégories }) {
+  const v = variabiliser(f.commande), secrets = trouverSecrets(f.commande), doublon = f.commande.trim() ? doublonDe(data.commandes, f.commande, f.id) : null
+  const auto = f.commande.trim() ? titreAuto(f.commande) : ''
+  return (
+    <div style={{ ...S.carte, borderColor: T.accent }}>
+      <p style={S.étiquette}>{f.id ? 'Modifier la commande' : 'Nouvelle commande'}</p>
+      <textarea value={f.commande} onChange={e => setF(x => ({ ...x, commande: e.target.value }))} rows={3} spellCheck={false} placeholder="Colle une commande, même avec de vraies valeurs : l'outil proposera de les transformer en variables." aria-label="Commande" style={{ ...S.champ, resize: 'vertical', marginBottom: 8 }} />
+      {f.commande.trim() && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5 }}><Risque cmd={f.commande} /><span style={{ color: T.textMuted }}>{risque(f.commande).raison} · 📁 {catégorieAuto(f.commande).replace('/', ' › ')}</span></div>
+          {secrets.length > 0 && <div style={{ padding: '8px 10px', borderRadius: 10, background: '#d3322a1a', fontSize: 13 }}>🙈 Secret détecté ({secrets.join(', ')}) : il sera remplacé par une variable à l'enregistrement. <button onClick={() => setF(x => ({ ...x, commande: masquerSecrets(x.commande) }))} style={{ ...S.puce(false), minHeight: 28, fontSize: 12 }}>Masquer maintenant</button></div>}
+          {v.remplacements.length > 0 && (
+            <div style={{ padding: '8px 10px', borderRadius: 10, background: `${T.accent}18`, fontSize: 13 }}>
+              ✨ <strong>Rendre réutilisable</strong> : {v.remplacements.map(r => <span key={r.variable}><code>{r.valeur.length > 40 ? `${r.valeur.slice(0, 40)}…` : r.valeur}</code> → <code>&lt;{r.variable}&gt;</code>{' '}</span>)}
+              <div style={{ marginTop: 6 }}><button onClick={() => { setF(x => ({ ...x, commande: v.commande })); ranger(v.remplacements.map(r => [r.variable, r.valeur])) }} style={{ ...S.puce(true), minHeight: 30, fontSize: 12.5 }}>Appliquer (valeurs rangées dans le profil)</button></div>
+            </div>
+          )}
+          {doublon && <div style={{ fontSize: 13, color: '#b07400' }}>⚠️ Cette commande existe déjà : « {doublon.titre} ».</div>}
+        </div>
+      )}
+      <input value={f.titre} onChange={e => setF(x => ({ ...x, titre: e.target.value }))} placeholder={auto ? `Titre (vide = « ${auto} »)` : 'Titre'} aria-label="Titre" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
+      <input value={f.catégorie} onChange={e => setF(x => ({ ...x, catégorie: e.target.value }))} list="coffre-categories" placeholder={`Catégorie (vide = automatique : ${f.commande.trim() ? catégorieAuto(f.commande) : 'AWS/EC2…'})`} aria-label="Catégorie" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
+      <datalist id="coffre-categories">{catégories.map(c => <option key={c} value={c} />)}</datalist>
+      <input value={f.tags} onChange={e => setF(x => ({ ...x, tags: e.target.value }))} placeholder="Étiquettes séparées par des virgules (incident, quotidien…)" aria-label="Étiquettes" style={{ ...S.champ, fontFamily: 'inherit', marginBottom: 8 }} />
+      <textarea value={f.notes} onChange={e => setF(x => ({ ...x, notes: e.target.value }))} rows={2} placeholder="Note : quand l'utiliser, ce qu'il faut regarder dans le résultat…" aria-label="Notes" style={{ ...S.champ, fontFamily: 'inherit', resize: 'vertical', marginBottom: 10 }} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={() => setF(null)} style={S.puce(false)}>Annuler</button>
+        <button onClick={() => enregistrer(f)} disabled={!f.commande.trim()} style={S.puce(true)}>Enregistrer</button>
+      </div>
+    </div>
+  )
+}
+
+function Importer({ T, S, data, setData, ranger, fermer, annoncer }) {
+  const [texte, setTexte] = useState('')
+  const [choix, setChoix] = useState({})   // index → coché (par défaut : tout sauf « Divers »)
+  let json = null
+  try { const o = JSON.parse(texte); if (Array.isArray(o?.commandes)) json = o } catch { /* historique */ }
+  const lignes = json ? [] : lireHistorique(texte)
+  const coché = (x, k) => choix[k] ?? x.catégorie !== 'Divers'
+  const choisies = lignes.filter((x, k) => coché(x, k))
+  const importer = () => {
+    if (json) { const r = ajouterCommandes({ ...data, recettes: [...data.recettes, ...(json.recettes || []).filter(x => !data.recettes.some(y => y.id === x.id))] }, json.commandes); setData(r.data); annoncer(`📥 ${r.ajoutées} commande(s) importée(s), ${r.existantes} déjà présente(s).`); fermer(); return }
+    const r = ajouterCommandes(data, choisies.map(x => ({ commande: x.variabilisée.commande, titre: x.titre, catégorie: x.catégorie, tags: ['historique'] })))
+    setData(r.data); ranger(choisies.flatMap(x => x.variabilisée.remplacements.map(p => [p.variable.replace(/-\d+$/, ''), p.valeur])))
+    annoncer(`📥 ${r.ajoutées} commande(s) importée(s)${r.existantes ? `, ${r.existantes} déjà présente(s)` : ''} ; les valeurs trouvées sont rangées dans le profil actif.`); fermer()
+  }
+  const basculer = (x, k) => setChoix(c => ({ ...c, [k]: !coché(x, k) }))
+  return (
+    <div style={{ ...S.carte, borderColor: T.accent }}>
+      <p style={S.étiquette}>📥 Importer ton historique de terminal (ou une sauvegarde JSON)</p>
+      <p style={{ fontSize: 13, color: T.textMuted, margin: '0 0 6px', lineHeight: 1.5 }}>Dans ton terminal : <code>history &gt; historique.txt</code> (bash) ou <code>fc -ln 1 &gt; historique.txt</code> (zsh), puis colle le contenu ici ou ouvre le fichier. Les commandes sont dédoublonnées, classées, les valeurs deviennent des variables et les secrets sont masqués.</p>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}><label style={{ ...S.puce(false), display: 'inline-flex', alignItems: 'center', minHeight: 34, fontSize: 12.5 }}>📂 Ouvrir un fichier<input type="file" accept=".txt,.json,.sh,*" onChange={async e => { const f = e.target.files[0]; if (f) setTexte(await f.text()); e.target.value = '' }} style={{ display: 'none' }} /></label></div>
+      <textarea value={texte} onChange={e => { setTexte(e.target.value); setChoix({}) }} rows={5} spellCheck={false} aria-label="Historique à importer" placeholder={'  501  aws ec2 describe-instances --instance-ids i-0a1b2c3d4e5f60001 --profile prod\n  502  kubectl logs deploy/api -n boutique --since=15m'} style={{ ...S.champ, resize: 'vertical', fontSize: 12.5 }} />
+      {json && <p style={{ fontSize: 13.5 }}>Sauvegarde reconnue : {json.commandes.length} commande(s), {(json.recettes || []).length} recette(s).</p>}
+      {lignes.length > 0 && (
+        <div style={{ marginTop: 8, maxHeight: 380, overflowY: 'auto' }}>
+          {lignes.map((x, k) => (
+            <label key={x.forme} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: `1px dashed ${T.border}`, alignItems: 'flex-start', cursor: 'pointer' }}>
+              <input type="checkbox" checked={coché(x, k)} onChange={() => basculer(x, k)} style={{ width: 20, height: 20, marginTop: 2, accentColor: T.accent }} />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}><strong style={{ fontFamily: grotesk }}>{x.titre}</strong><Risque cmd={x.forme} petit /><span style={{ color: T.textMuted }}>📁 {x.catégorie} · {x.nb}×</span>{x.secrets.length > 0 && <span style={{ color: '#d33' }}>🙈 secret masqué</span>}</div>
+                <code style={{ fontSize: 12, wordBreak: 'break-all', color: T.textMuted }}>{x.variabilisée.commande}</code>
+              </div>
+            </label>
+          ))}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button onClick={fermer} style={S.puce(false)}>Annuler</button>
+        <button onClick={importer} disabled={!json && !choisies.length} style={S.puce(true)}>{json ? 'Importer la sauvegarde' : `Importer ${choisies.length} commande(s)`}</button>
+      </div>
+    </div>
+  )
+}
+
+function Recettes({ T, S, data, setData, valeurs, profil, copierTexte }) {
+  const [copiée, setCopiée] = useState(null)
+  if (!data.recettes.length) return <div style={{ ...S.carte, fontSize: 14, lineHeight: 1.6 }}>🧩 Une recette enchaîne plusieurs commandes dans l'ordre (diagnostic, déploiement…). Crée-en une avec « ☑️ Sélectionner » dans la liste, ou ajoute une fiche depuis l'onglet 🚑 Incidents AWS. Elle se copie ou se télécharge en script bash prêt à lancer.</div>
+  const maj = (id, f) => setData(d => ({ ...d, recettes: d.recettes.map(r => (r.id === id ? f(r) : r)) }))
+  return data.recettes.map(r => {
+    const étapes = r.étapes.map(e => ({ ...e, c: data.commandes.find(c => c.id === e.commandeId) })).filter(e => e.c)
+    const script = versScript(étapes.map(e => ({ ...e.c, note: e.note })), profil.valeurs, r.titre)
+    return (
+      <div key={r.id} style={S.carte}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+          <strong style={{ flex: 1, fontFamily: grotesk, fontSize: 16 }}>🧩 {r.titre}</strong>
+          <BoutonIcone icon="corbeille" title="Supprimer la recette" couleur={T.danger} taille={14} onClick={() => { if (window.confirm(`Supprimer la recette « ${r.titre} » ? (les commandes restent dans le coffre)`)) setData(d => ({ ...d, recettes: d.recettes.filter(x => x.id !== r.id) })) }} />
+        </div>
+        {r.description && <p style={{ margin: '0 0 8px', fontSize: 13, color: T.textMuted }}>{r.description}</p>}
+        <ol style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
+          {étapes.map((e, k) => (
+            <li key={`${e.commandeId}-${k}`} style={{ padding: '8px 0', borderBottom: `1px dashed ${T.border}` }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontFamily: grotesk, fontWeight: 800, color: T.accent }}>{k + 1}.</span><Risque cmd={e.c.commande} petit /><span style={{ fontSize: 14, fontWeight: 600, flex: 1 }}>{e.c.titre}</span>
+                <button disabled={k === 0} onClick={() => maj(r.id, x => { const é = [...x.étapes]; [é[k - 1], é[k]] = [é[k], é[k - 1]]; return { ...x, étapes: é } })} aria-label="Monter" style={{ ...S.puce(false), minHeight: 28, padding: '0 8px', opacity: k === 0 ? 0.3 : 1 }}>↑</button>
+                <button onClick={() => maj(r.id, x => ({ ...x, étapes: x.étapes.filter((_, j) => j !== k) }))} aria-label="Retirer" style={{ ...S.puce(false), minHeight: 28, padding: '0 8px' }}>✕</button>
+              </div>
+              {e.note && <div style={{ fontSize: 12.5, color: T.textMuted, margin: '2px 0 0 20px' }}>{e.note}</div>}
+              <code style={{ display: 'block', fontSize: 12, wordBreak: 'break-all', margin: '4px 0 0 20px' }}>{remplir(e.c.commande, valeurs)}</code>
+            </li>
+          ))}
+        </ol>
+        <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+          <button onClick={() => { copierTexte(script); setCopiée(r.id); setTimeout(() => setCopiée(null), 1500) }} style={S.puce(true)}>{copiée === r.id ? '✓ Copié' : '📋 Copier le script'}</button>
+          <button onClick={() => télécharger(`${r.titre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase()}.sh`, script)} style={S.puce(false)}>⬇️ Télécharger .sh</button>
+        </div>
+      </div>
+    )
+  })
+}

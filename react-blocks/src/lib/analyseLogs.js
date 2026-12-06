@@ -3,6 +3,8 @@
 // regroupement des messages en motifs, histogramme et pics d'erreurs, cause probable, problèmes connus,
 // accès HTTP, identifiants de requête, données sensibles, résumé en français.
 
+import { lireLigneAws, lireCloudTrail, préparerAws, PROBLÈMES_AWS, problèmeAws, statsAws, résuméAws } from './logsAws.js'
+
 const NIVEAUX = { TRACE: 'DEBUG', DEBUG: 'DEBUG', FINE: 'DEBUG', INFO: 'INFO', NOTICE: 'INFO', WARN: 'WARN', WARNING: 'WARN', ERROR: 'ERROR', ERR: 'ERROR', SEVERE: 'ERROR', FATAL: 'FATAL', CRITICAL: 'FATAL', CRIT: 'FATAL', PANIC: 'FATAL', EMERG: 'FATAL', ALERT: 'FATAL' }
 export const ORDRE_NIVEAUX = ['FATAL', 'ERROR', 'WARN', 'INFO', 'DEBUG', '?']
 const estErreur = n => n === 'ERROR' || n === 'FATAL'
@@ -31,7 +33,9 @@ function lireLigne(l) {
   const t = l.trim()
   if (t.startsWith('{') && t.endsWith('}')) {
     try {
-      const o = JSON.parse(t), get = (...ks) => { for (const k of ks) { const v = k.split('.').reduce((a, p) => (a == null ? a : a[p]), o); if (v !== undefined && v !== null && v !== '') return v } return undefined }
+      const o = JSON.parse(t), ct = lireCloudTrail(o)
+      if (ct) return ct
+      const get = (...ks) => { for (const k of ks) { const v = k.split('.').reduce((a, p) => (a == null ? a : a[p]), o); if (v !== undefined && v !== null && v !== '') return v } return undefined }
       const niv = String(get('level', 'severity', 'lvl', 'log.level', 'loglevel', 'levelname') ?? '').toUpperCase()
       return { format: 'json', t: dateValeur(get('@timestamp', 'timestamp', 'time', 'ts', 'date', 'datetime', 'eventTime')), niveau: NIVEAUX[niv] || (/^[0-9]+$/.test(niv) ? ({ 10: 'DEBUG', 20: 'DEBUG', 30: 'INFO', 40: 'WARN', 50: 'ERROR', 60: 'FATAL' }[niv] || '?') : '?'), source: String(get('service', 'app', 'logger', 'logger_name', 'name', 'kubernetes.container_name', 'component') ?? ''), message: String(get('msg', 'message', 'log', 'event', 'error', 'err') ?? t), champs: o }
     } catch { /* pas du JSON */ }
@@ -103,28 +107,30 @@ const PAS = [1, 5, 10, 30, 60, 300, 600, 1800, 3600, 10800, 21600, 43200, 86400]
 export function durée(ms) { if (ms < 1000) return `${ms} ms`; const s = Math.round(ms / 1000); if (s < 60) return `${s} s`; const m = Math.round(s / 60); if (m < 60) return `${m} min`; const h = Math.floor(m / 60); if (h < 48) return `${h} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim(); return `${Math.round(h / 24)} j` }
 export const heure = t => (t == null ? '?' : new Date(t).toLocaleTimeString('fr-FR'))
 export const dateHeure = t => (t == null ? '?' : new Date(t).toLocaleString('fr-FR'))
-const titreCourt = t => t.replace(/\s*\(.*\)$/, '').replace(/^./, c => c.toLowerCase()).replace(/\bdns\b/i, 'DNS').replace(/\btls\b/i, 'TLS')
+const titreCourt = t => t.replace(/\s*\(.*\)$/, '').replace(/^.(?![A-Z0-9])/, c => c.toLowerCase()).replace(/\bdns\b/i, 'DNS').replace(/\btls\b/i, 'TLS')
 const luhn = x => { const d = x.replace(/\D/g, ''); if (d.length < 13 || /^(\d)\1+$/.test(d)) return false; let s = 0; for (let i = 0; i < d.length; i++) { let v = +d[d.length - 1 - i]; if (i % 2) { v *= 2; if (v > 9) v -= 9 } s += v } return s % 10 === 0 }
 const médiane = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 const RE_ATTAQUE = /(\.\.\/|\/etc\/passwd|wp-admin|wp-login|\.env\b|phpmyadmin|union\s+select|<script|\/\.git\/)/i
 const RE_ID = /(?:request[_-]?id|req[_-]?id|trace[_-]?id|traceId|correlation[_-]?id|x-request-id|requestId|span[_-]?id)["']?\s*[:=]\s*["']?([\w-]{6,64})/i
 const SENSIBLES = [
   ['adresse e-mail', /[\w.+-]+@[\w-]+\.[\w.-]{2,}/g], ['clé AWS', /\bAKIA[0-9A-Z]{16}\b/g], ['jeton JWT', /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/g],
-  ['jeton Bearer', /Bearer\s+[\w.~+/-]{16,}/gi], ['mot de passe', /(?:password|passwd|pwd|mot_de_passe|secret)["']?\s*[:=]\s*["']?(?!\*{3})[^\s"',}]{3,}/gi], ['numéro de carte', /\b\d(?:[ -]?\d){12,15}\b/g],
+  ['jeton Bearer', /Bearer\s+[\w.~+/-]{16,}/gi], ['mot de passe', /(?:password|passwd|pwd|mot_de_passe|secret)["']?\s*[:=]\s*["']?(?!\*{3})[^\s"',}]{3,}/gi], ['numéro de carte', /\b[3-6]\d{3}([ -]?)\d{4}\1\d{4}\1\d{1,4}\b/g],
 ]
 
 // ---------- analyse ----------
 export function analyserLogs(texte, { maxLignes = 300000 } = {}) {
-  const brutes = String(texte).replace(/\r/g, '').split('\n')
+  const préparé = préparerAws(texte)   // CloudTrail : un document JSON → un événement par ligne
+  const brutes = String(préparé ?? texte).replace(/\r/g, '').split('\n')
   const tronqué = brutes.length > maxLignes
   const lignes = tronqué ? brutes.slice(0, maxLignes) : brutes
   // 1. événements (avec regroupement des lignes de suite : piles d'exceptions)
-  const évts = [], formats = {}
+  const évts = [], formats = {}, ctx = {}
   for (let i = 0; i < lignes.length; i++) {
     const l = lignes[i]; if (!l.trim()) continue
     const précédent = évts[évts.length - 1]
     if (précédent && (SUITE.test(l) || (précédent.format !== 'texte' && précédent.format !== 'accès' && lireLigne(l).format === 'texte' && /^\s|^[\w$.]+(Exception|Error)\b|^Caused by/.test(l)))) { précédent.suite.push(l); continue }
-    const e = lireLigne(l); e.ligne = i + 1; e.brut = l; e.suite = []
+    const aws = lireLigneAws(l, ctx); if (aws?.ignorer) continue
+    const e = aws || lireLigne(l); e.ligne = i + 1; e.brut = l; e.suite = []
     formats[e.format] = (formats[e.format] || 0) + 1
     évts.push(e)
   }
@@ -143,18 +149,20 @@ export function analyserLogs(texte, { maxLignes = 300000 } = {}) {
   const sources = {}; for (const e of évts) if (e.source) sources[e.source] = (sources[e.source] || 0) + 1
   const nbErreurs = évts.filter(e => estErreur(e.niveau)).length
   // 3. problèmes connus (un seul par événement : le plus précis)
-  const parProblème = new Map(PROBLÈMES.map(p => [p.id, p]))
+  const parProblème = new Map([...PROBLÈMES, ...PROBLÈMES_AWS].map(p => [p.id, p]))
   for (const e of évts) {
     const t = e.suite.length ? `${e.message}\n${e.suite.slice(0, 6).join('\n')}` : e.message
     let id = null
-    if (e.http) id = [502, 503, 504].includes(e.http.statut) ? 'amont' : e.http.statut === 429 ? 'trop' : null
+    if (e.aws) id = problèmeAws(e)
+    else if (e.http) id = [502, 503, 504].includes(e.http.statut) ? 'amont' : e.http.statut === 429 ? 'trop' : null
     else for (const k of PRÉCISION) if (parProblème.get(k).motif.test(t)) { id = k; break }
     e.problème = id
   }
+  const aws = statsAws(évts)   // statistiques propres aux formats AWS (peut marquer les balayages de ports)
   // 4. motifs
   const parMotif = new Map()
   évts.forEach((e, i) => {
-    const m = e.format === 'accès' ? `${e.http.méthode} ${motif(e.http.url.split('?')[0].replace(/\d+/g, '0'))} → ${e.http.statut}` : motif(e.message)
+    const m = e.motifFixe ? e.motifFixe : e.format === 'accès' ? `${e.http.méthode} ${motif(e.http.url.split('?')[0].replace(/\d+/g, '0'))} → ${e.http.statut}` : motif(e.message)
     e.motif = m
     let g = parMotif.get(m); if (!g) { g = { id: parMotif.size, modèle: m, nb: 0, niveaux: {}, premier: e.t, dernier: e.t, exemple: i, indices: [], problème: e.problème }; parMotif.set(m, g) }
     g.nb++; g.niveaux[e.niveau] = (g.niveaux[e.niveau] || 0) + 1; if (e.t != null) { if (g.premier == null || e.t < g.premier) g.premier = e.t; if (g.dernier == null || e.t > g.dernier) g.dernier = e.t } if (g.indices.length < 5000) g.indices.push(i)
@@ -200,7 +208,7 @@ export function analyserLogs(texte, { maxLignes = 300000 } = {}) {
   }
   // 6. problèmes reconnus : regroupement
   const problèmes = []
-  for (const p of PROBLÈMES) {
+  for (const p of [...PROBLÈMES, ...PROBLÈMES_AWS]) {
     let nb = 0, ex = -1, premier = null
     évts.forEach((e, i) => { if (e.problème !== p.id) return; nb++; if (ex < 0) ex = i; if (e.t != null && (premier == null || e.t < premier)) premier = e.t })
     if (nb) problèmes.push({ id: p.id, titre: p.titre, gravité: p.gravité, explication: p.explication, actions: p.actions, nb, exemple: ex, premier })
@@ -267,10 +275,11 @@ export function analyserLogs(texte, { maxLignes = 300000 } = {}) {
   // 11. résumé
   const résumé = []
   const pct = évts.length ? Math.round((nbErreurs / évts.length) * 1000) / 10 : 0
-  const NOMS_FORMAT = { json: 'JSON (une ligne par événement)', accès: 'journal d\'accès HTTP (nginx / Apache)', klog: 'journal Kubernetes (klog)', horodaté: 'texte horodaté (application)', syslog: 'syslog', texte: 'texte libre', vide: 'vide' }
+  const NOMS_FORMAT = { json: 'JSON (une ligne par événement)', accès: 'journal d\'accès HTTP (nginx / Apache)', klog: 'journal Kubernetes (klog)', horodaté: 'texte horodaté (application)', syslog: 'syslog', texte: 'texte libre', vide: 'vide', alb: 'journal d\'accès ALB (AWS)', vpc: 'VPC Flow Logs (AWS)', cloudtrail: 'CloudTrail (AWS)', s3: 'journal d\'accès S3 (AWS)', cloudfront: 'journal CloudFront (AWS)' }
+  if (préparé != null) résumé.push(`Document CloudTrail (${String(texte).split('\n').length.toLocaleString('fr-FR')} lignes de JSON) converti en ${évts.length.toLocaleString('fr-FR')} événements, triés par date.`)
   if (évts.length) résumé.push(`${lignes.filter(l => l.trim()).length.toLocaleString('fr-FR')} lignes, ${évts.length.toLocaleString('fr-FR')} événements${début != null ? ` du ${dateHeure(début)} au ${dateHeure(fin)} (${durée(fin - début)})` : ''} ; format : ${NOMS_FORMAT[format]}.`)
   if (nbErreurs) résumé.push(`${nbErreurs.toLocaleString('fr-FR')} erreur(s) (${pct} %)${niveaux.WARN ? ` et ${niveaux.WARN.toLocaleString('fr-FR')} avertissement(s)` : ''}, réparties en ${motifs.filter(g => estErreur(g.niveau)).length} sorte(s) de messages.`)
-  else if (évts.length) résumé.push(`Aucune erreur${niveaux.WARN ? ` ; ${niveaux.WARN} avertissement(s)` : ''} : rien d'anormal à première vue.`)
+  else if (évts.length) résumé.push(problèmes.some(p => p.gravité !== 'moyenne') ? `Aucune ligne de niveau erreur${niveaux.WARN ? ` (${niveaux.WARN.toLocaleString('fr-FR')} avertissement(s))` : ''}, mais des problèmes ont été reconnus : voir ci-dessous.` : `Aucune erreur${niveaux.WARN ? ` ; ${niveaux.WARN} avertissement(s)` : ''} : rien d'anormal à première vue.`)
   for (const p of pics.slice(0, 3)) {
     const court = (x, n) => (x.length > n ? x.slice(0, n - 1) + '…' : x)
     résumé.push(`Pic d'erreurs de ${heure(p.t)} à ${heure(p.tFin)} (${durée(p.tFin - p.t)}) : ${p.erreurs} erreur(s), jusqu'à ${p.max} par ${durée(pas)}${p.facteur ? ` (${p.facteur} fois la normale)` : p.normale === 0 ? ' alors qu\'il n\'y en a habituellement aucune' : ''}.${p.principal && !p.cause?.même ? ` Message le plus fréquent : « ${court(p.principal.modèle, 100)} ».` : ''}`)
@@ -279,14 +288,15 @@ export function analyserLogs(texte, { maxLignes = 300000 } = {}) {
   }
   if (problèmes.length) résumé.push(`Problème${problèmes.length > 1 ? 's' : ''} reconnu${problèmes.length > 1 ? 's' : ''} : ${problèmes.slice(0, 4).map(p => `${titreCourt(p.titre)} (${p.nb})`).join(', ')}.`)
   for (const t of tendances.slice(0, 2)) résumé.push(`Tendance : dans « ${t.modèle.slice(0, 70)} », la valeur passe de ${t.de.toLocaleString('fr-FR')} à ${t.à.toLocaleString('fr-FR')} entre ${heure(t.premier)} et ${heure(t.dernier)} (${t.sens} régulière) : à surveiller, c'est souvent un signe avant-coureur.`)
-  if (http) { const p5 = Math.round(((http.statuts['5xx'] || 0) / http.total) * 1000) / 10; if (p5) résumé.push(`${p5} % de réponses 5xx${http.urlsErreurs[0]?.erreurs5 ? `, surtout sur ${http.urlsErreurs[0].url}` : ''}.`); if (http.suspects) résumé.push(`${http.suspects} requête(s) ressemblent à des tentatives d'attaque (scan de fichiers sensibles, injection).`) }
+  résumé.push(...résuméAws(aws))
+  if (http && !aws.alb && !aws.cloudfront && !aws.s3) { const p5 = Math.round(((http.statuts['5xx'] || 0) / http.total) * 1000) / 10; if (p5) résumé.push(`${p5} % de réponses 5xx${http.urlsErreurs[0]?.erreurs5 ? `, surtout sur ${http.urlsErreurs[0].url}` : ''}.`); if (http.suspects) résumé.push(`${http.suspects} requête(s) ressemblent à des tentatives d'attaque (scan de fichiers sensibles, injection).`) }
   const nouveaux = motifs.filter(g => g.nouveau)
   if (nouveaux.length && !pics.length) résumé.push(`${nouveaux.length} erreur(s) nouvelle(s) apparues en cours de période, dont « ${nouveaux[0].modèle.slice(0, 80)} » à ${heure(nouveaux[0].premier)}.`)
   if (sensibles.length) résumé.push(`Attention : données sensibles présentes (${sensibles.map(s => s.nom).join(', ')}) ; masque-les avant de partager ces logs.`)
   if (tronqué) résumé.push(`Seules les ${maxLignes.toLocaleString('fr-FR')} premières lignes ont été analysées.`)
   return {
     format, formats, tronqué, nbLignes: lignes.length, début, fin, pas, niveaux, sources: Object.entries(sources).sort((a, b) => b[1] - a[1]).slice(0, 10), nbErreurs, pct,
-    histogramme, pics, motifs, problèmes, tendances, exceptions, http, requêtes, sensibles, résumé,
+    aws, histogramme, pics, motifs, problèmes, tendances, exceptions, http, requêtes, sensibles, résumé,
     évts: évts.map(e => ({ l: e.ligne, t: e.t, n: e.niveau, d: !!e.déduit, s: e.source, m: e.message, x: e.suite, p: e.idMotif, r: e.idRequête || null, q: e.problème, b: e.brut })),
   }
 }
@@ -299,7 +309,7 @@ export function masquerSensibles(texte) {
     .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]+/g, '<jeton masqué>')
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, 'AKIA****************')
     .replace(/[\w.+-]+@([\w-]+\.[\w.-]{2,})/g, '***@$1')
-    .replace(/\b\d(?:[ -]?\d){12,15}\b/g, x => (luhn(x) ? '**** **** **** ' + x.replace(/\D/g, '').slice(-4) : x))
+    .replace(/\b[3-6]\d{3}([ -]?)\d{4}\1\d{4}\1\d{1,4}\b/g, x => (luhn(x) ? '**** **** **** ' + x.replace(/\D/g, '').slice(-4) : x))
 }
 
 // Rapport Markdown (à copier dans un ticket ou un post-mortem)
