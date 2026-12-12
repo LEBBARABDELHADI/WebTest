@@ -86,6 +86,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'jenkins') return { titre: 'Learning Jenkins', icône: 'code' }
   if (outil === 'jenkins-basics') return { titre: 'Jenkins Basics', icône: 'code' }
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
+  if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
   if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : sous === 'course' ? 'Course' : sous === 'kart' ? 'Kart' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
   if (outil === 'livret2026') return { titre: 'Livret du citoyen 2026', icône: 'livre' }
@@ -212,6 +213,14 @@ export default function Home({ foyerId = 'lebbar' }) {
   const ansibleFaites = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('react-blocs-ansible') || '{}').faites || {}).length } catch { return 0 } })()
   const jenkinsFaits = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins') || '{}').faits || {}).filter(Boolean).length } catch { return 0 } })()
   const pipelinesFaits = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-pipelines-projets') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
+  const certif = (() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(`react-blocs-certification-${espace}`) || '{}'), r = d.certs?.[d.actif || 'aws-dop']
+      if (!r?.examen) return null
+      const j = Math.round((new Date(`${r.examen}T12:00:00`) - new Date(`${aujourdhuiLocal()}T12:00:00`)) / 86400000)
+      return { j, faites: Object.values(r.faites || {}).filter(f => f.date === aujourdhuiLocal()).length }
+    } catch { return null }
+  })()
   const basesFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins-basics') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const livret = lireLocal('livret', espace)
   const livretFaites = Object.values(livret.leçons || {}).filter(l => l?.faite).length
@@ -259,6 +268,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/ansible/${espace}`, icône: 'code', titre: 'Learning Ansible', chiffre: `${ansibleFaites}/6`, unité: 'étapes', détail: ansibleFaites ? 'Reprendre la formation' : 'Définitions, bases, simulateur…' },
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
+    { to: `/certification/${espace}`, icône: 'cible', titre: 'Préparation certification', chiffre: certif ? (certif.j > 0 ? `J-${certif.j}` : '🎯') : '🎓', unité: certif ? 'avant l\'examen' : '', détail: certif ? (certif.faites ? `${certif.faites} séance${certif.faites > 1 ? 's' : ''} faite${certif.faites > 1 ? 's' : ''} aujourd'hui` : 'Voir les séances du jour') : 'Plan DOP-C02, CKA, Terraform' },
     { to: `/pipelines/${espace}`, icône: 'code', titre: 'Pipelines CI/CD', chiffre: `${pipelinesFaits}/13`, unité: 'étapes', détail: pipelinesFaits ? 'Reprendre les projets' : '8 projets Jenkins + GitLab' },
     { to: `/jeux/${espace}`, icône: 'manette', titre: 'Jeux', chiffre: '🎮', unité: '', détail: 'Super Plombier ou Tarzan' },
     { to: `/outils/${espace}`, icône: 'code', titre: 'Outils DevOps', chiffre: (lireLocal('commandes', espace).commandes || []).length, unité: 'commandes', détail: 'CIDR, cron, chmod, JWT, JSON/YAML…' },
