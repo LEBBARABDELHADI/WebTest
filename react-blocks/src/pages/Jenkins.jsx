@@ -1,7 +1,7 @@
 // Formation « Learning Jenkins » (contenu en anglais) : plan des 13 modules, Lab 0 (Jenkins en local)
 // et modules rédigés un par un, avec de vraies captures de Jenkins, des TP corrigés, des quiz et des
 // checklists. La progression est gardée dans ce navigateur.
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
@@ -11,6 +11,7 @@ import Blocs from '../components/jenkins/Blocs'
 import { PLAN, NIVEAUX, LAB, STRUCTURE } from '../lib/jenkins/plan'
 
 // Chaque module est un fichier chargé à la demande : la page reste légère même avec 14 modules.
+const VideoLearning = lazy(() => import('../components/videos/VideoLearning'))
 const CHARGEURS = {
   lab0: () => import('../lib/jenkins/lab0'),
   m1: () => import('../lib/jenkins/module1'),
@@ -37,7 +38,7 @@ export default function Jenkins() {
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
-  const vue = PLAN.some(m => m.id === params.get('vue')) ? params.get('vue') : 'plan'
+  const vue = PLAN.some(m => m.id === params.get('vue')) || params.get('vue') === 'video' ? params.get('vue') : 'plan'
   const [progrès, setProgrès] = useState(lireProgrès)
   const enregistrer = fn => setProgrès(p => { const n = fn(p); try { localStorage.setItem(CLÉ, JSON.stringify(n)) } catch { /* stockage indisponible : la progression reste en mémoire */ } return n })
   const aller = id => { setParams(id === 'plan' ? {} : { vue: id }, { replace: false }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -93,15 +94,16 @@ export default function Jenkins() {
         </div>
 
         <nav aria-label="Course modules" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, scrollbarWidth: 'none' }}>
-          {[{ id: 'plan', num: '📋', titre: 'Course plan', disponible: true }, ...PLAN].map(m => (
+          {[{ id: 'plan', num: '📋', titre: 'Course plan', disponible: true }, { id: 'video', num: '🎬', titre: 'Vidéo complète', disponible: true }, ...PLAN].map(m => (
             <button key={m.id} type="button" onClick={() => aller(m.id)} aria-current={vue === m.id ? 'page' : undefined} style={{
               display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 13.5,
               background: vue === m.id ? T.accent : T.surface, color: vue === m.id ? T.accentText : m.disponible ? T.text : T.textMuted, border: `1px solid ${vue === m.id ? T.accent : T.border}`, opacity: m.disponible || vue === m.id ? 1 : 0.75,
-            }}>{progrès.faits?.[m.id] ? '✓ ' : ''}{m.id === 'plan' ? `${m.num} ${m.titre}` : `${m.num}${m.disponible ? '' : ' 🔜'}`}</button>
+            }}>{progrès.faits?.[m.id] ? '✓ ' : ''}{m.id === 'plan' || m.id === 'video' ? `${m.num} ${m.titre}` : `${m.num}${m.disponible ? '' : ' 🔜'}`}</button>
           ))}
         </nav>
 
         {vue === 'plan' && <Plan T={T} S={S} progrès={progrès} aller={aller} />}
+        {vue === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoLearning T={T} S={S} /></Suspense>}
 
         {module && (
           <article key={vue}>
@@ -167,6 +169,11 @@ function Plan({ T, S, progrès, aller }) {
   return (
     <section aria-labelledby="plan-titre">
       <div style={S.carte}>
+        <button type="button" lang="fr" onClick={() => aller('video')} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', margin: '0 0 14px', padding: '12px 14px', borderRadius: 14, border: `1px solid ${ROUGE}`, background: `${ROUGE}14`, color: T.text, cursor: 'pointer', textAlign: 'left' }}>
+          <span style={{ fontSize: 30 }}>🎬</span>
+          <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>La vidéo complète, en français (21 min)</strong><br />Le Lab 0 et les 13 modules expliqués avec les vraies sorties du labo, puis 6 situations de production : mise à jour de plugins qui casse tout, mémoire saturée, jeton expiré, déploiement raté, serveur perdu, verrou Terraform.</span>
+          <span style={{ fontFamily: grotesk, fontWeight: 900, color: ROUGE }}>▶</span>
+        </button>
         <h2 id="plan-titre" style={{ fontFamily: grotesk, fontSize: 23, margin: '0 0 8px' }}>Course plan</h2>
         <p style={{ margin: '0 0 10px', fontSize: 15.5, lineHeight: 1.65 }}>Thirteen progressive modules take you from "what is Jenkins?" to an enterprise CI/CD chain <strong>GitHub/GitLab → Jenkins → Maven → SonarQube → Docker → Nexus → Kubernetes → Ansible</strong>. Every notion is explained before it is used, every lab is reproducible on your machine, and the examples are consistent from one module to the next: they all start from the Jenkins of <strong>Lab 0</strong>.</p>
         <p style={{ margin: '0 0 6px', fontFamily: grotesk, fontWeight: 800 }}>Each module contains</p>

@@ -17,6 +17,7 @@ const lireProgrès = () => { try { return JSON.parse(localStorage.getItem(CLÉ) 
 // Toutes les leçons sont dans un seul fichier, chargé à la première leçon ouverte.
 const chargerContenu = () => import('../lib/jenkins/basics')
 const DemoBasics = lazy(() => import('../components/jenkins/DemoBasics'))
+const VideoBasics = lazy(() => import('../components/videos/VideoBasics'))
 
 export default function JenkinsBasics() {
   const { espace } = useParams()
@@ -24,7 +25,7 @@ export default function JenkinsBasics() {
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
-  const vue = PLAN_BASES.some(l => l.id === params.get('vue')) ? params.get('vue') : 'plan'
+  const vue = PLAN_BASES.some(l => l.id === params.get('vue')) || params.get('vue') === 'video' ? params.get('vue') : 'plan'
   const [progrès, setProgrès] = useState(lireProgrès)
   const enregistrer = fn => setProgrès(p => { const n = fn(p); try { localStorage.setItem(CLÉ, JSON.stringify(n)) } catch { /* stockage indisponible : la progression reste en mémoire */ } return n })
   const aller = id => { setParams(id === 'plan' ? {} : { vue: id }, { replace: false }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -40,7 +41,7 @@ export default function JenkinsBasics() {
   const [contenu, setContenu] = useState(null)
   const [échec, setÉchec] = useState(false)
   useEffect(() => {
-    if (vue === 'plan' || contenu) return
+    if (vue === 'plan' || vue === 'video' || contenu) return
     let actif = true
     chargerContenu()
       .then(m => { if (actif) setContenu(m.default) })
@@ -80,8 +81,8 @@ export default function JenkinsBasics() {
         </div>
 
         <nav aria-label="Lessons" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, scrollbarWidth: 'none' }}>
-          {[{ id: 'plan', court: '📋 Overview' }, ...PLAN_BASES].map(l => (
-            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Overview' : `${l.num}: ${l.titre}`} style={{
+          {[{ id: 'plan', court: '📋 Overview' }, { id: 'video', court: '🎬 Vidéo complète' }, ...PLAN_BASES].map(l => (
+            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Overview' : l.id === 'video' ? 'Vidéo complète' : `${l.num}: ${l.titre}`} style={{
               display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, minWidth: 42, justifyContent: 'center', padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 13.5,
               background: vue === l.id ? T.accent : T.surface, color: vue === l.id ? T.accentText : T.text, border: `1px solid ${vue === l.id ? T.accent : T.border}`,
             }}>{progrès.faites?.[l.id] ? '✓ ' : ''}{l.court}</button>
@@ -89,6 +90,7 @@ export default function JenkinsBasics() {
         </nav>
 
         {vue === 'plan' && <Aperçu T={T} S={S} progrès={progrès} aller={aller} espace={espace} />}
+        {vue === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoBasics T={T} S={S} /></Suspense>}
 
         {leçon && (
           <article key={vue}>
@@ -155,6 +157,11 @@ function Aperçu({ T, S, progrès, aller, espace }) {
           <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN_BASES[0].id] ? `▶ Continue: ${suivante.num}` : '▶ Start the course'}</button>
           <button type="button" onClick={() => aller(PLAN_BASES[0].id)} style={S.bouton(false)}>🎬 Every lesson has a video demo</button>
         </div>
+        <button type="button" lang="fr" onClick={() => aller('video')} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', marginTop: 12, padding: '12px 14px', borderRadius: 14, border: `1px solid ${ROUGE}`, background: `${ROUGE}14`, color: T.text, cursor: 'pointer', textAlign: 'left' }}>
+          <span style={{ fontSize: 30 }}>🎬</span>
+          <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>La vidéo complète, en français (18 min)</strong><br />Toute la formation expliquée pas à pas, puis 5 situations réelles de production : main cassé, « ça marche sur ma machine », disque plein, secret qui fuit, agent hors ligne.</span>
+          <span style={{ fontFamily: grotesk, fontWeight: 900, color: ROUGE }}>▶</span>
+        </button>
         <aside style={{ margin: '14px 0 0', padding: '10px 12px', borderRadius: 12, borderLeft: '4px solid #2e9e6b', background: '#2e9e6b14', fontSize: 14.5, lineHeight: 1.6 }}>
           <strong>📸 Real screenshots.</strong> Every screen and console output comes from a real Jenkins, the one of the full course <Link to={`/jenkins/${espace}`} style={{ color: T.text }}>Learning Jenkins</Link> — which continues where this course stops (agents, Git, CI for Java/Node/Python, Docker…).
         </aside>

@@ -15,6 +15,7 @@ const ROUGE = '#d24939'
 const lireProgrès = () => { try { return JSON.parse(localStorage.getItem(CLÉ) || '{}') } catch { return {} } }
 const chargerContenu = () => import('../lib/pipelines/projets')
 const LecteurDemo = lazy(() => import('../components/pipelines/LecteurDemo'))
+const VideoPipelines = lazy(() => import('../components/videos/VideoPipelines'))
 // Durée de chaque démo (calculée à part pour ne pas charger les scénarios avec le plan)
 const DEMOS_DISPO = PLAN.filter(l => l.id !== 'notions').map(l => l.id)
 
@@ -24,7 +25,7 @@ export default function PipelinesProjets() {
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
-  const vue = PLAN.some(l => l.id === params.get('vue')) || params.get('vue') === 'demo' ? params.get('vue') : 'plan'
+  const vue = PLAN.some(l => l.id === params.get('vue')) || ['demo', 'video'].includes(params.get('vue')) ? params.get('vue') : 'plan'
   const [progrès, setProgrès] = useState(lireProgrès)
   const enregistrer = fn => setProgrès(p => { const n = fn(p); try { localStorage.setItem(CLÉ, JSON.stringify(n)) } catch { /* stockage indisponible */ } return n })
   const aller = id => { setParams(id === 'plan' ? {} : { vue: id }, { replace: false }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -40,7 +41,7 @@ export default function PipelinesProjets() {
   const [contenu, setContenu] = useState(null)
   const [échec, setÉchec] = useState(false)
   useEffect(() => {
-    if (vue === 'plan' || vue === 'demo' || contenu) return
+    if (vue === 'plan' || vue === 'demo' || vue === 'video' || contenu) return
     let actif = true
     chargerContenu().then(m => { if (actif) setContenu(m.default) }).catch(() => { if (actif) setÉchec(true) })
     return () => { actif = false }
@@ -79,8 +80,8 @@ export default function PipelinesProjets() {
         </div>
 
         <nav aria-label="Leçons" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, scrollbarWidth: 'none' }}>
-          {[{ id: 'plan', court: '📋 Plan' }, { id: 'demo', court: '🎬 Démo' }, ...PLAN].map(l => (
-            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Plan' : l.id === 'demo' ? 'Mode démo' : `${l.num} : ${l.titre}`} style={{
+          {[{ id: 'plan', court: '📋 Plan' }, { id: 'video', court: '🎥 Vidéo complète' }, { id: 'demo', court: '🎬 Démos' }, ...PLAN].map(l => (
+            <button key={l.id} type="button" onClick={() => aller(l.id)} aria-current={vue === l.id ? 'page' : undefined} aria-label={l.id === 'plan' ? 'Plan' : l.id === 'demo' ? 'Mode démo' : l.id === 'video' ? 'Vidéo complète' : `${l.num} : ${l.titre}`} style={{
               display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, minWidth: 42, justifyContent: 'center', padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 14,
               background: vue === l.id ? T.accent : T.surface, color: vue === l.id ? T.accentText : T.text, border: `1px solid ${vue === l.id ? T.accent : T.border}`,
             }}>{progrès.faites?.[l.id] ? '✓ ' : ''}{l.court}</button>
@@ -89,6 +90,7 @@ export default function PipelinesProjets() {
 
         {vue === 'plan' && <Plan T={T} S={S} progrès={progrès} aller={aller} />}
         {vue === 'demo' && <ModeDémo T={T} S={S} aller={aller} />}
+        {vue === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoPipelines T={T} S={S} /></Suspense>}
 
         {leçon && (
           <article key={vue}>
@@ -136,6 +138,11 @@ function Plan({ T, S, progrès, aller }) {
           <button type="button" onClick={() => aller(suivante.id)} style={S.bouton(true)}>{progrès.faites?.[PLAN[0].id] ? `▶ Continuer : ${suivante.num}` : '▶ Commencer'}</button>
           <button type="button" onClick={() => aller('demo')} style={S.bouton(false)}>🎬 Mode démo : voir les pipelines tourner</button>
         </div>
+        <button type="button" onClick={() => aller('video')} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', marginTop: 12, padding: '12px 14px', borderRadius: 14, border: `1px solid ${ROUGE}`, background: `${ROUGE}14`, color: T.text, cursor: 'pointer', textAlign: 'left' }}>
+          <span style={{ fontSize: 30 }}>🎥</span>
+          <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>La vidéo complète (21 min)</strong><br />Les notions, les 11 projets expliqués avec leur code et leur démo, puis 6 situations de production : déploiement qui casse la prod, test instable, déploiements concurrents, tag latest, mauvaise variable, validation bloquée.</span>
+          <span style={{ fontFamily: grotesk, fontWeight: 900, color: ROUGE }}>▶</span>
+        </button>
       </div>
       {groupes.map(([titre, leçons]) => (
         <div key={titre}>
