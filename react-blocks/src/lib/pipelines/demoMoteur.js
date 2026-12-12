@@ -13,7 +13,7 @@
 //   surligne: index de ligne, ou 'm<k>' pour une entrée du menu
 //   notes: { titre, icône, points: [...] }   point: 'texte'      diapositive d'explication, une puce de plus par « point »
 //   schéma: { titre, boîtes: [{ id, texte, sous }] }             schéma en flux ; actif: id | [ids] ; marque: { id: 'ok'|'ko'|'cours'|'' }
-//   graphe: { titre, unité, max, seuil, points: [...] }          courbe de supervision ; courbe: [...] la prolonge ; repère: 'texte'
+//   graphe: { titre, unité, max, seuil, basEstMauvais, points }  courbe de supervision ; courbe: [...] la prolonge ; repère: 'texte'
 //   question: { texte, choix: [...], bonne, explication }        « À toi » : la bonne réponse apparaît aux 2/3 de la durée
 //   stage: 'Build', état: 'attente'|'cours'|'ok'|'ko'|'ignoré'|'pause'|'instable'
 //   job: 'Build'                                                 GitLab : le log affiché est celui de ce job (il repart de zéro)
@@ -87,8 +87,8 @@ export function étatÀ(compilé, t) {
     if (ev.actif !== undefined) s.actifs = ev.actif == null ? [] : Array.isArray(ev.actif) ? ev.actif : [ev.actif]
     if (ev.marque) s.marques = { ...s.marques, ...ev.marque }
     if (ev.graphe) { s.scène = { type: 'graphe', ...ev.graphe }; s.courbe = ev.graphe.points.slice(0, Math.max(1, Math.ceil(ev.graphe.points.length * f))); s.repères = [] }
+    if (ev.repère) s.repères = [...s.repères, { i: Math.max(0, s.courbe.length - 1), texte: ev.repère }]   // avant la nouvelle courbe : le repère marque son début
     if (ev.courbe) s.courbe = [...s.courbe, ...ev.courbe.slice(0, Math.ceil(ev.courbe.length * f))]
-    if (ev.repère) s.repères = [...s.repères, { i: Math.max(0, s.courbe.length - 1), texte: ev.repère }]
     if (ev.job) { s.job = ev.job; s.log = [] }
     if (ev.stage) s.stages = { ...s.stages, [ev.stage]: ev.état }
     if (ev.log) s.log = [...s.log, ...ev.log.slice(0, Math.ceil(ev.log.length * f))]

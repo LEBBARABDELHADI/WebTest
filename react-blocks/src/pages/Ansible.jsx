@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import BlocCode from '../components/BlocCode'
@@ -17,6 +17,7 @@ const ÉTAPES = [
   ['retenir', '✅', 'À retenir'],
 ]
 const CLÉ = 'react-blocs-ansible'
+const VideoAnsible = lazy(() => import('../components/videos/VideoAnsible'))
 const lireProgrès = () => { try { return JSON.parse(localStorage.getItem(CLÉ) || '{}') } catch { return {} } }
 const mélanger = l => { const c = [...l]; for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]] } return c }
 const CSS = `
@@ -41,7 +42,7 @@ export default function Ansible() {
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
   const [params, setParams] = useSearchParams()
-  const étape = ÉTAPES.some(e => e[0] === params.get('etape')) ? params.get('etape') : 'definitions'
+  const étape = ÉTAPES.some(e => e[0] === params.get('etape')) || params.get('etape') === 'video' ? params.get('etape') : 'definitions'
   const [progrès, setProgrès] = useState(lireProgrès)
   const [message, setMessage] = useState('')
   const afficher = t => { setMessage(t); setTimeout(() => setMessage(m => (m === t ? '' : m)), 3500) }
@@ -104,6 +105,10 @@ export default function Ansible() {
           <span style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 13 }}>{faites}/{ÉTAPES.length}</span>
         </div>
         <nav aria-label="Étapes de la formation" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, scrollbarWidth: 'none' }}>
+          <button onClick={() => aller('video')} aria-current={étape === 'video' ? 'step' : undefined} style={{
+            display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 13.5,
+            background: étape === 'video' ? T.accent : T.surface, color: étape === 'video' ? T.accentText : T.text, border: `1px solid ${étape === 'video' ? T.accent : T.border}`,
+          }}><span aria-hidden="true">🎬</span>Vidéo complète</button>
           {ÉTAPES.map(([id, emoji, nom], k) => (
             <button key={id} onClick={() => aller(id)} aria-current={étape === id ? 'step' : undefined} style={{
               display: 'flex', alignItems: 'center', gap: 6, minHeight: 42, padding: '0 13px', borderRadius: 21, flexShrink: 0, cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, fontSize: 13.5,
@@ -112,7 +117,15 @@ export default function Ansible() {
           ))}
         </nav>
 
+        {étape === 'definitions' && (
+          <button onClick={() => aller('video')} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', marginBottom: 14, padding: '12px 14px', borderRadius: 14, border: '1px solid #ee0000', background: '#ee000014', color: T.text, cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ fontSize: 30 }}>🎬</span>
+            <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>La vidéo complète (18 min)</strong><br />Toute la formation expliquée pas à pas, puis 6 situations de production : site coupé pendant un déploiement, configuration invalide, dérive d'un serveur, mot de passe dans Git, playbook lancé sur la prod, serveurs injoignables.</span>
+            <span style={{ fontFamily: grotesk, fontWeight: 900, color: '#ee0000' }}>▶</span>
+          </button>
+        )}
         <div key={étape} className="an-monte">
+          {étape === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoAnsible T={T} S={S} /></Suspense>}
           {étape === 'definitions' && <Définitions T={T} S={S} versMémoriser={versMémoriser} />}
           {étape === 'bases' && <Bases T={T} S={S} />}
           {étape === 'exemples' && <Exemples T={T} S={S} versSimulateur={() => aller('simulateur')} />}
@@ -121,10 +134,14 @@ export default function Ansible() {
           {étape === 'retenir' && <ARetenir T={T} S={S} />}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
+        {étape === 'video' ? (
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+            <button onClick={() => aller('definitions')} style={S.bouton(true)}>📖 Commencer la formation : Définitions →</button>
+          </div>
+        ) : <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
           {iÉtape > 0 ? <button onClick={() => aller(ÉTAPES[iÉtape - 1][0])} style={S.bouton(false)}>← {ÉTAPES[iÉtape - 1][2]}</button> : <span />}
           <button onClick={suivant} style={S.bouton(true)}>{iÉtape < ÉTAPES.length - 1 ? `✓ Compris · ${ÉTAPES[iÉtape + 1][2]} →` : progrès.faites?.retenir ? '🎓 Formation terminée' : '🎓 Terminer la formation'}</button>
-        </div>
+        </div>}
       </div>
       {message && <div role="status" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 60, maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: 12, fontSize: 14, background: T.text, color: T.bg, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>{message}</div>}
     </div>

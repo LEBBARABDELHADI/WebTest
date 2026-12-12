@@ -4,8 +4,9 @@ import { compiler, étatÀ, minSec } from '../../src/lib/pipelines/demoMoteur.js
 import { VIDEO_BASICS } from '../../src/lib/videos/basicsComplete.js'
 import { VIDEO_LEARNING } from '../../src/lib/videos/learningComplete.js'
 import { VIDEO_PIPELINES } from '../../src/lib/videos/pipelinesComplete.js'
+import { VIDEO_ANSIBLE } from '../../src/lib/videos/ansibleComplete.js'
 
-const VIDÉOS = { basics: VIDEO_BASICS, learning: VIDEO_LEARNING, pipelines: VIDEO_PIPELINES }
+const VIDÉOS = { basics: VIDEO_BASICS, learning: VIDEO_LEARNING, pipelines: VIDEO_PIPELINES, ansible: VIDEO_ANSIBLE }
 
 test('chaque vidéo se compile : 12 à 35 min, au moins 12 chapitres dont 5 de production', () => {
   for (const [nom, v] of Object.entries(VIDÉOS)) {

@@ -19,11 +19,26 @@ const TEXTES = {
 const ÉTATS = { attente: ['○', '#3a4150', '#8a94ad'], cours: ['◌', '#2563eb', '#bfdbfe'], ok: ['✓', '#16a34a', '#bbf7d0'], ko: ['✕', '#dc2626', '#fecaca'], ignoré: ['⤼', '#2a2f3a', '#6b7280'], pause: ['⏸', '#d97706', '#fde68a'], instable: ['!', '#ca8a04', '#fde68a'] }
 const STATUTS = { RUNNING: '#2563eb', PAUSED: '#d97706', BLOCKED: '#d97706', ABORTED: '#64748b', SUCCESS: '#16a34a', FAILURE: '#dc2626', 'EN COURS': '#2563eb', 'EN PAUSE': '#d97706', BLOQUÉ: '#d97706', UNSTABLE: '#ca8a04' }
 const VITESSES = [1, 1.25, 1.5, 2]
-const couleurLigne = l => (/ERROR|FAILURE|failed|Failed|❌|exit code [1-9]|CRITICAL: [1-9]|HIGH: [1-9]|FATAL|OOMKilled|CrashLoopBackOff|refused|denied|No space left|Exception/.test(l) ? '#fca5a5' : /SUCCESS|succeeded|Succeeded|Approved|successfully|Passed|'OK'|Total: 0|✅|healthy|Healthy|rolled back|Running/.test(l) ? '#86efac' : /^(\+|\$)/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#7dd3fc' : /^\[Pipeline\]|^Running with|^Using Docker|^Getting source|^Checking out|^Cleaning up/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#64748b' : /WARN|Warning|skipped|Pending|Waiting/.test(l) ? '#fcd34d' : '#e2e8f0')
+// Couleurs d'Ansible : changed en jaune, ok en vert, skipping en cyan, fatal / UNREACHABLE en rouge ; la ligne du
+// PLAY RECAP prend la couleur de son pire résultat ; « +ligne » / « -ligne » d'un --diff en vert / rouge.
+function couleurAnsible(l) {
+  const r = l.match(/^\S+\s*:\s*ok=\d+\s+changed=(\d+)\s+unreachable=(\d+)\s+failed=(\d+)/)
+  if (r) return +r[2] || +r[3] ? '#fca5a5' : +r[1] ? '#fcd34d' : '#86efac'
+  if (/^(changed: |.* \| CHANGED)/.test(l)) return '#fcd34d'
+  if (/^(ok: |.* \| SUCCESS)/.test(l)) return '#86efac'
+  if (/^skipping: /.test(l)) return '#67e8f9'
+  if (/^(fatal: |.*UNREACHABLE!|ERROR! )/.test(l)) return '#fca5a5'
+  if (/^(PLAY|TASK|RUNNING HANDLER) \[|^PLAY RECAP/.test(l)) return '#f1f5f9'
+  if (/^(\+\+\+|---) /.test(l)) return '#94a3b8'
+  if (/^\+[^+ ]/.test(l)) return '#86efac'
+  if (/^-[^- ]/.test(l)) return '#fca5a5'
+  return null
+}
+const couleurLigne = l => couleurAnsible(l) ?? (/ERROR|FAILURE|failed|Failed|❌|exit code [1-9]|CRITICAL: [1-9]|HIGH: [1-9]|FATAL|OOMKilled|CrashLoopBackOff|refused|denied|No space left|Exception/.test(l) ? '#fca5a5' : /SUCCESS|succeeded|Succeeded|Approved|successfully|Passed|'OK'|Total: 0|✅|healthy|Healthy|rolled back|Running/.test(l) ? '#86efac' : /^(\+|\$)/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#7dd3fc' : /^\[Pipeline\]|^Running with|^Using Docker|^Getting source|^Checking out|^Cleaning up/.test(l.replace(/^\d\d:\d\d:\d\d\s+/, '')) ? '#64748b' : /WARN|Warning|skipped|Pending|Waiting/.test(l) ? '#fcd34d' : '#e2e8f0')
 
 // Ce que la synthèse vocale lit mal : sigles, noms de fichiers, flèches (le sous-titre, lui, reste inchangé).
 const PRONONCIATION = {
-  fr: [[/CI\/CD/g, 'C I C D'], [/\bCI\b/g, 'C I'], [/\bCD\b/g, 'C D'], [/Jenkinsfile/g, 'Jenkins file'], [/kubectl/g, 'kube control'], [/\bYAML\b/g, 'yamel'], [/JCasC/g, 'configuration as code'], [/JENKINS_HOME/g, 'Jenkins home'], [/\bSCM\b/g, 'S C M'], [/\bJUnit\b/g, 'J unit'], [/\bURL\b/g, 'U R L'], [/\bnpm\b/g, 'N P M'], [/\bMR\b/g, 'merge request'], [/\bPR\b/g, 'pull request'], [/5xx/g, 'cinq cents'], [/→/g, ', puis '], [/[`*_]/g, ' '], [/\.gitlab-ci\.yml/g, 'gitlab C I point yamel'], [/\bk8s\b/gi, 'kubernetes'], [/\bRBAC\b/g, 'R back'], [/\bSSH\b/g, 'S S H'], [/\bJVM\b/g, 'J V M'], [/\bAPI\b/g, 'A P I'], [/\bOOM\b/g, 'out of memory']],
+  fr: [[/CI\/CD/g, 'C I C D'], [/\bCI\b/g, 'C I'], [/\bCD\b/g, 'C D'], [/Jenkinsfile/g, 'Jenkins file'], [/kubectl/g, 'kube control'], [/\bYAML\b/g, 'yamel'], [/JCasC/g, 'configuration as code'], [/JENKINS_HOME/g, 'Jenkins home'], [/\bSCM\b/g, 'S C M'], [/\bJUnit\b/g, 'J unit'], [/\bURL\b/g, 'U R L'], [/\bnpm\b/g, 'N P M'], [/\bMR\b/g, 'merge request'], [/\bPR\b/g, 'pull request'], [/5xx/g, 'cinq cents'], [/→/g, ', puis '], [/[`*_]/g, ' '], [/\.gitlab-ci\.yml/g, 'gitlab C I point yamel'], [/\bk8s\b/gi, 'kubernetes'], [/\bRBAC\b/g, 'R back'], [/\bSSH\b/g, 'S S H'], [/\bJVM\b/g, 'J V M'], [/\bAPI\b/g, 'A P I'], [/\bOOM\b/g, 'out of memory'], [/\bnginx\b/gi, 'engine X'], [/Jinja ?2?/g, 'Jinja'], [/\bsudo\b/g, 'soudou'], [/\bJSON\b/g, 'jayzone'], [/\bINI\b/g, 'I N I']],
   en: [[/Jenkinsfile/g, 'Jenkins file'], [/kubectl/g, 'kube control'], [/JCasC/g, 'configuration as code'], [/→/g, ', then '], [/[`*_]/g, ' ']],
 }
 const prononcer = (texte, langue) => (PRONONCIATION[langue] || []).reduce((t, [re, r]) => t.replace(re, r), texte)
@@ -126,7 +141,7 @@ function Graphe({ sc, courbe, repères }) {
   const y = v => H - m.b - (Math.min(v, max) / max) * (H - m.h - m.b)
   const chemin = courbe.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
   const dernier = courbe[courbe.length - 1] ?? 0
-  const alerte = sc.seuil != null && dernier >= sc.seuil
+  const alerte = sc.seuil != null && (sc.basEstMauvais ? dernier < sc.seuil : dernier >= sc.seuil)   // ex. taux de réussite : trop bas = alerte
   return (
     <div style={{ flex: 1, minHeight: 0, padding: 10, display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
