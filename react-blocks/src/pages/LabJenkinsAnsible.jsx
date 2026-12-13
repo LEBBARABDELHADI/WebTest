@@ -94,7 +94,7 @@ export default function LabJenkinsAnsible() {
             <a href="#fichiers" style={S.bouton(false)}>📂 Voir les fichiers</a>
           </div>
           <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.55, padding: '8px 12px', borderRadius: 10, borderLeft: '4px solid #2e9e6b', background: '#2e9e6b14' }}>
-            <strong>Testé en vrai le {LAB.testéLe}</strong> : chaque étape a été jouée de bout en bout. Les sorties et les captures de ce guide viennent de ce passage.
+            <strong>Testé en vrai le {LAB.testéLe}</strong> : le lab a été joué deux fois de bout en bout, la seconde à partir de ce zip et dans l'ordre du guide. Les sorties et les captures viennent de ces passages ; chez toi, seuls les mots de passe, les heures et les numéros changent.
           </p>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
             {LAB.versions.map(([n, v]) => <span key={n} style={{ fontSize: 12.5, fontFamily: grotesk, padding: '4px 10px', borderRadius: 999, border: `1px solid ${T.border}`, background: T.surface2 ?? T.bg }}><b>{n}</b> {v}</span>)}
