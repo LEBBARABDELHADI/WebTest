@@ -1,0 +1,6 @@
+# Ce qui n'entre JAMAIS dans une image : les secrets et le dépôt infra.
+secrets
+.env
+infra
+scripts
+*.md

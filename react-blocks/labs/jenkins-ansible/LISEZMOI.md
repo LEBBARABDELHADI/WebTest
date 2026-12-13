@@ -1,0 +1,47 @@
+# Lab Jenkins + Ansible
+
+Un lab complet sur ta machine, avec Docker :
+
+- un **Jenkins 2.580.3 LTS** entièrement configuré par du code (Configuration as Code) : utilisateur, agent,
+  credentials et job sont créés au démarrage ;
+- un **agent Jenkins** qui contient **Ansible 2.22** et **ansible-lint**, auquel Jenkins se connecte en SSH ;
+- un **serveur Git** (Gitea 28.4) ;
+- **4 serveurs Debian 13** gérés par Ansible : `stg-web1` (préproduction) et une production avec `web1`, `web2`
+  derrière le répartiteur de charge `lb1`.
+
+Le pipeline : `git push` → qualité (ansible-lint, syntaxe) → simulation et déploiement en staging → test de
+fumée → **validation humaine** → production, **un serveur web à la fois** → test de fumée.
+
+## Prérequis
+
+- Docker avec Compose v2 (Docker Desktop sur Windows et macOS ; sous Windows, travaille dans **WSL 2**) ;
+- environ 4 Go de mémoire libre et 6 Go de disque ;
+- `git`, `bash`, `curl` et `ssh-keygen` (paquet openssh-client) ;
+- les ports 8080, 3000, 8000 et 8001 libres (sinon, change-les dans `.env` après l'étape 1).
+
+## Les étapes
+
+1. `bash preparer.sh` : mots de passe, clés SSH et empreintes des serveurs (dossier `secrets/`).
+2. `docker compose up -d --build` : construit et démarre le lab (5 à 10 minutes la première fois).
+3. Ansible à la main : `docker compose exec -u jenkins agent bash`, puis `cd ~/infra` et :
+   `ansible all -m ansible.builtin.ping`, `ansible-playbook site.yml --check --diff`, `ansible-playbook site.yml`,
+   puis relance-le : `changed=0`. La préproduction répond sur http://localhost:8001.
+4. `bash scripts/init-gitea.sh` : crée le dépôt `lab/infra` dans Gitea (http://localhost:3000) et pousse `infra/`.
+5. Jenkins : http://localhost:8080, utilisateur `admin`, mot de passe dans `secrets/admin_password`.
+6. Job `infra` → **Build Now** une première fois, puis **Build with Parameters** ; valide l'étape « Déployer en
+   production ? ». La production répond sur http://localhost:8000.
+7. Modifie `infra/roles/web/templates/index.html.j2`, puis `git commit -am "…"` et `git push` dans `infra/` :
+   Jenkins voit le commit en 2 minutes maximum et relance le pipeline.
+8. Pendant un déploiement en production, lance `bash scripts/sonde.sh` : aucune requête ne doit échouer.
+9. Casse exprès la configuration nginx (`roles/web/templates/nginx.conf.j2`) : `validate` bloque le déploiement,
+   le site reste en ligne.
+10. Secret avec Vault : dans l'agent, `ansible-vault encrypt_string --vault-password-file ~/.vault_pass
+    'mon-jeton-123' --name api_token`, colle le résultat dans `infra/group_vars/all/vault.yml`, pousse.
+
+Le guide complet, avec les sorties attendues et le dépannage, est dans la page « Lab Jenkins + Ansible » du site.
+
+## Arrêter, reprendre, recommencer
+
+- `docker compose stop` / `docker compose start` : pause et reprise, rien n'est perdu.
+- `docker compose down` : supprime les conteneurs, garde les volumes (Jenkins, Gitea).
+- `docker compose down -v` : supprime aussi les volumes. Tout recommence à zéro (garde `secrets/`).
