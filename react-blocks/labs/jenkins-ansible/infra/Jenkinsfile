@@ -21,7 +21,7 @@ pipeline {
     buildDiscarder(logRotator(numToKeepStr: '20'))
   }
   parameters {
-    string(name: 'VERSION', defaultValue: '1.0.0', description: 'Version affichée par le site')
+    string(name: 'VERSION', defaultValue: '', description: 'Version à afficher. Vide : 1.0.<numéro du build>')
   }
   triggers {
     pollSCM('H/2 * * * *')                // Jenkins regarde Git toutes les 2 minutes (actif après le 1er build)
@@ -29,7 +29,7 @@ pipeline {
   environment {
     ANSIBLE_FORCE_COLOR = '1'
     ANSIBLE_CONFIG = 'ansible.cfg'
-    VERSION_SITE = "${params.VERSION}"    // le shell lit la version dans une variable, entre guillemets
+    VERSION_SITE = "${params.VERSION ?: '1.0.' + env.BUILD_NUMBER}"   // le shell la lit dans une variable, entre guillemets
   }
   stages {
     stage('Qualité') {
@@ -58,7 +58,7 @@ pipeline {
         ok 'Déployer'
       }
       steps {
-        echo "Validé : version ${params.VERSION} vers la production"
+        echo "Validé : version ${env.VERSION_SITE} vers la production"
       }
     }
     stage('Production') {
@@ -71,7 +71,7 @@ pipeline {
     }
   }
   post {
-    success { echo "Site en version ${params.VERSION} : http://localhost:8000 (production), http://localhost:8001 (staging)" }
+    success { echo "Site en version ${env.VERSION_SITE} : http://localhost:8000 (production), http://localhost:8001 (staging)" }
     failure { echo 'Échec : lis la console à partir de la première erreur (en rouge).' }
   }
 }

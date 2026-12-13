@@ -86,6 +86,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'jenkins') return { titre: 'Learning Jenkins', icône: 'code' }
   if (outil === 'jenkins-basics') return { titre: 'Jenkins Basics', icône: 'code' }
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
+  if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
   if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
   if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : sous === 'course' ? 'Course' : sous === 'kart' ? 'Kart' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
@@ -221,6 +222,7 @@ export default function Home({ foyerId = 'lebbar' }) {
       return { j, faites: Object.values(r.faites || {}).filter(f => f.date === aujourdhuiLocal()).length }
     } catch { return null }
   })()
+  const labFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-lab-jenkins-ansible') || '{}')).filter(Boolean).length } catch { return 0 } })()
   const basesFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins-basics') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const livret = lireLocal('livret', espace)
   const livretFaites = Object.values(livret.leçons || {}).filter(l => l?.faite).length
@@ -269,6 +271,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
     { to: `/certification/${espace}`, icône: 'cible', titre: 'Préparation certification', chiffre: certif ? (certif.j > 0 ? `J-${certif.j}` : '🎯') : '🎓', unité: certif ? 'avant l\'examen' : '', détail: certif ? (certif.faites ? `${certif.faites} séance${certif.faites > 1 ? 's' : ''} faite${certif.faites > 1 ? 's' : ''} aujourd'hui` : 'Voir les séances du jour') : 'Plan DOP-C02, CKA, Terraform' },
+    { to: `/lab-jenkins-ansible/${espace}`, icône: 'code', titre: 'Lab Jenkins + Ansible', chiffre: `${labFaites}/15`, unité: 'étapes', détail: labFaites ? 'Reprendre le lab' : 'Docker, Gitea, pipeline, Ansible' },
     { to: `/pipelines/${espace}`, icône: 'code', titre: 'Pipelines CI/CD', chiffre: `${pipelinesFaits}/13`, unité: 'étapes', détail: pipelinesFaits ? 'Reprendre les projets' : '8 projets Jenkins + GitLab' },
     { to: `/jeux/${espace}`, icône: 'manette', titre: 'Jeux', chiffre: '🎮', unité: '', détail: 'Super Plombier ou Tarzan' },
     { to: `/outils/${espace}`, icône: 'code', titre: 'Outils DevOps', chiffre: (lireLocal('commandes', espace).commandes || []).length, unité: 'commandes', détail: 'CIDR, cron, chmod, JWT, JSON/YAML…' },

@@ -124,6 +124,13 @@ export default function Ansible() {
             <span style={{ fontFamily: grotesk, fontWeight: 900, color: '#ee0000' }}>▶</span>
           </button>
         )}
+        {étape === 'definitions' && (
+          <Link to={`/lab-jenkins-ansible/${espace}`} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, padding: '12px 14px', borderRadius: 14, border: '1px solid #2e9e6b', background: '#2e9e6b14', color: T.text, textDecoration: 'none' }}>
+            <span style={{ fontSize: 30 }}>🧪</span>
+            <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>Lab complet Jenkins + Ansible</strong><br />Pratique sur ta machine : de vrais serveurs Debian, des playbooks, des rôles, Vault, et un pipeline Jenkins qui déploie sans coupure.</span>
+            <span style={{ fontFamily: grotesk, fontWeight: 900, color: '#2e9e6b' }}>→</span>
+          </Link>
+        )}
         <div key={étape} className="an-monte">
           {étape === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoAnsible T={T} S={S} /></Suspense>}
           {étape === 'definitions' && <Définitions T={T} S={S} versMémoriser={versMémoriser} />}

@@ -1,5 +1,5 @@
 # Contrôleur Jenkins du lab : version LTS figée, plugins installés à la construction, configuration par du code
-# (Configuration as Code) : utilisateur admin, agent, credentials et job sont créés au démarrage, sans clic.
+# (Configuration as Code) : utilisateur admin, agent et credentials sont créés au démarrage, sans clic (le job se crée dans l'interface).
 FROM jenkins/jenkins:2.580.3-lts-jdk21
 
 USER root

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node outils/telechargements/generer.mjs",
+    "build": "vite build && node outils/telechargements/generer.mjs && node outils/labs/generer.mjs",
     "telechargements": "node outils/telechargements/generer.mjs --sortie public/telechargements",
     "lint": "eslint .",
     "preview": "vite preview",

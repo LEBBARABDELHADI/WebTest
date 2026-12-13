@@ -102,7 +102,7 @@ export default function Jenkins() {
           ))}
         </nav>
 
-        {vue === 'plan' && <Plan T={T} S={S} progrès={progrès} aller={aller} />}
+        {vue === 'plan' && <Plan T={T} S={S} progrès={progrès} aller={aller} espace={espace} />}
         {vue === 'video' && <Suspense fallback={<p style={{ ...S.carte, color: T.textMuted }}>⏳ Chargement de la vidéo…</p>}><VideoLearning T={T} S={S} /></Suspense>}
 
         {module && (
@@ -165,7 +165,7 @@ function Liste({ titre, items }) {
   )
 }
 
-function Plan({ T, S, progrès, aller }) {
+function Plan({ T, S, progrès, aller, espace }) {
   return (
     <section aria-labelledby="plan-titre">
       <div style={S.carte}>
@@ -174,6 +174,11 @@ function Plan({ T, S, progrès, aller }) {
           <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>La vidéo complète, en français (21 min)</strong><br />Le Lab 0 et les 13 modules expliqués avec les vraies sorties du labo, puis 6 situations de production : mise à jour de plugins qui casse tout, mémoire saturée, jeton expiré, déploiement raté, serveur perdu, verrou Terraform.</span>
           <span style={{ fontFamily: grotesk, fontWeight: 900, color: ROUGE }}>▶</span>
         </button>
+        <Link to={`/lab-jenkins-ansible/${espace}`} lang="fr" style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box', margin: '0 0 14px', padding: '12px 14px', borderRadius: 14, border: '1px solid #2e9e6b', background: '#2e9e6b14', color: T.text, textDecoration: 'none' }}>
+          <span style={{ fontSize: 30 }}>🧪</span>
+          <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}><strong style={{ fontFamily: grotesk, fontSize: 16 }}>Lab complet Jenkins + Ansible</strong><br />Sur ta machine avec Docker : Jenkins configuré par du code, Gitea, un pipeline staging → validation → production, et Ansible qui déploie sans coupure. 15 étapes, testées en vrai.</span>
+          <span style={{ fontFamily: grotesk, fontWeight: 900, color: '#2e9e6b' }}>→</span>
+        </Link>
         <h2 id="plan-titre" style={{ fontFamily: grotesk, fontSize: 23, margin: '0 0 8px' }}>Course plan</h2>
         <p style={{ margin: '0 0 10px', fontSize: 15.5, lineHeight: 1.65 }}>Thirteen progressive modules take you from "what is Jenkins?" to an enterprise CI/CD chain <strong>GitHub/GitLab → Jenkins → Maven → SonarQube → Docker → Nexus → Kubernetes → Ansible</strong>. Every notion is explained before it is used, every lab is reproducible on your machine, and the examples are consistent from one module to the next: they all start from the Jenkins of <strong>Lab 0</strong>.</p>
         <p style={{ margin: '0 0 6px', fontFamily: grotesk, fontWeight: 800 }}>Each module contains</p>
