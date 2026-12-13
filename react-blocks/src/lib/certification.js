@@ -6,10 +6,71 @@
 // Poids et domaines d'après les guides d'examen publics (à revérifier sur le site officiel avant l'examen).
 // minutes : estimation de travail pour quelqu'un qui pratique déjà ; pratique : atelier sur un compte / un cluster.
 const S = (id, titre, minutes, pratique = false) => ({ id, titre, minutes, pratique })
+// Plan « 1 h par jour » : 60 min chaque jour de la semaine (dimanche d'abord, comme dispo).
+export const UNE_HEURE_PAR_JOUR = [60, 60, 60, 60, 60, 60, 60]
 export const PROGRAMMES = {
+  // Guide officiel SOA-C03, version 1.2 du 29 octobre 2026 : 5 domaines, tâches et services cités.
+  // Sujets en multiples de 45 min : avec 1 h par jour, une séance de 45 min + 15 min de révision.
+  'aws-soa': {
+    nom: 'AWS Certified CloudOps Engineer – Associate', code: 'SOA-C03', court: 'AWS CloudOps', icône: '☁️', couleur: '#ff9900',
+    examen: { minutes: 130, questions: 65, réussite: '720 / 1000', échelle: 1000 }, site: 'https://aws.amazon.com/certification/certified-cloudops-engineer-associate/',
+    guide: 'https://docs.aws.amazon.com/aws-certification/latest/sysops-administrator-associate-03/sysops-administrator-associate-03.html',
+    dispo: UNE_HEURE_PAR_JOUR, séanceMax: 45,
+    prépa: 'aws', set: 'soa-c03',
+    infos: [
+      'Ancien nom : SysOps Administrator – Associate. 65 questions (50 notées, 15 non notées et non signalées), à choix unique ou multiple, 130 min, réussite à 720 / 1000, 150 USD, valable 3 ans.',
+      'Pas de version française (anglais, japonais…). Si l\'anglais n\'est pas ta langue maternelle, demande l\'aménagement « ESL +30 » (30 min de plus) dans ton compte AWS Certification, avant chaque réservation.',
+      'Programme d\'après le guide officiel, version 1.2 du 29 octobre 2026 : relis-le avant de réserver, il évolue.',
+    ],
+    domaines: [
+      { id: 'o1', nom: 'Surveillance, journalisation, remédiation et performance', poids: 22, sujets: [
+        S('cw', 'CloudWatch : métriques, alarmes, alarmes composites, notifications SNS', 90),
+        S('agent', 'Agent CloudWatch (EC2, ECS, EKS), Container Insights, Managed Service for Prometheus', 45),
+        S('logs', 'CloudWatch Logs : filtres de métriques, Logs Insights ; tableaux de bord multi-comptes et multi-régions', 45),
+        S('ct', 'CloudTrail : journaux d\'API, trail d\'organisation, retrouver qui a changé quoi', 45),
+        S('eb', 'EventBridge : règles, bus, transformation des événements, dépanner une règle', 45),
+        S('remed', 'Remédiation automatique : runbooks Systems Manager Automation, Lambda ; agents d\'IA cités par le guide (AWS DevOps Agent, Kiro)', 45),
+        S('perf', 'Performance : Compute Optimizer, EBS (gp3, io2), groupes de placement EC2, S3 (multipart, Transfer Acceleration, DataSync, cycle de vie), EFS, FSx, S3 Files', 90),
+        S('rds', 'Bases de données : RDS Performance Insights, RDS Proxy, alarmes', 45),
+        S('lab1', 'Atelier : agent CloudWatch sur une EC2, filtre de métrique, alarme vers SNS, tableau de bord', 90, true) ] },
+      { id: 'o2', nom: 'Fiabilité et continuité d\'activité', poids: 22, sujets: [
+        S('asg', 'Auto Scaling : suivi de cible, par étapes, planifié, prédictif ; hooks de cycle de vie ; mise à l\'échelle ECS', 90),
+        S('cache', 'Cache : CloudFront, ElastiCache, DAX', 45),
+        S('bdd', 'Bases élastiques : réplicas en lecture, stockage RDS automatique, Aurora Serverless v2, capacité DynamoDB', 45),
+        S('ha', 'Haute disponibilité : ELB (ALB, NLB) et contrôles de santé, contrôles Route 53, Multi-AZ, Application Recovery Controller', 90),
+        S('backup', 'Sauvegardes : AWS Backup (plans, coffres, copies entre régions et comptes), instantanés EBS, versioning S3 et FSx', 45),
+        S('dr', 'Restauration et reprise : point-in-time, RTO et RPO, sauvegarde-restauration, pilot light, warm standby, actif-actif', 45),
+        S('lab2', 'Atelier : ALB et groupe Auto Scaling sur 2 AZ, test de panne, restauration d\'une base à un instant donné', 90, true) ] },
+      { id: 'o3', nom: 'Déploiement, provisionnement et automatisation', poids: 22, sujets: [
+        S('ami', 'AMI et images de conteneurs : EC2 Image Builder, ECR', 45),
+        S('cfn', 'CloudFormation : change sets, dérive, rollback, DeletionPolicy, cfn-init et cfn-signal, erreurs fréquentes', 90),
+        S('cdk', 'AWS CDK ; plusieurs comptes et régions : StackSets, AWS RAM', 45),
+        S('deploy', 'Stratégies de déploiement (rolling, blue/green, canary) et pannes de déploiement (sous-réseau trop petit, permissions, quotas)', 45),
+        S('tf', 'Outils tiers : Terraform et Git pour déployer sur AWS', 45),
+        S('ssm', 'Systems Manager : Run Command, Patch Manager, State Manager, Session Manager, Parameter Store, inventaire', 90),
+        S('event', 'Automatisation par événements : EventBridge (et planifications), Lambda, notifications S3, Step Functions', 45),
+        S('lab3', 'Atelier : pile CloudFormation (change set, dérive corrigée), puis Patch Manager sur des EC2 gérées', 90, true) ] },
+      { id: 'o4', nom: 'Sécurité et conformité', poids: 16, sujets: [
+        S('iam', 'IAM : politiques et conditions, rôles, fédération, MFA, mots de passe ; ordre d\'évaluation, limites de permissions', 90),
+        S('acces', 'Dépanner un accès refusé : CloudTrail, IAM Access Analyzer, simulateur de politiques', 45),
+        S('org', 'Multi-comptes : Organizations, SCP, IAM Identity Center, Control Tower ; limiter les régions et les services', 45),
+        S('config', 'Conformité continue : AWS Config (règles, packs de conformité, remédiation), Trusted Advisor', 45),
+        S('data', 'Protection des données : classification (Macie), KMS (politiques de clé, rotation), ACM, Secrets Manager ou Parameter Store', 90),
+        S('detect', 'Constats de sécurité : Security Hub, GuardDuty, Inspector, AWS Security Agent ; les corriger', 45),
+        S('lab4', 'Atelier : SCP qui interdit une région, règle Config avec remédiation, secret avec rotation automatique', 90, true) ] },
+      { id: 'o5', nom: 'Réseau et diffusion de contenu', poids: 18, sujets: [
+        S('vpc', 'VPC : sous-réseaux, tables de routage, Internet Gateway, NAT Gateway, egress-only, groupes de sécurité et NACL', 90),
+        S('prive', 'Connectivité privée et hybride : points de terminaison VPC, PrivateLink, peering, Transit Gateway, VPN Site-to-Site, Client VPN', 90),
+        S('protec', 'Protection et coût du réseau : WAF, Shield, Network Firewall, Route 53 Resolver DNS Firewall ; coût des NAT et des transferts', 45),
+        S('r53', 'Route 53 : zones, Alias, politiques de routage, contrôles de santé, journaux de requêtes, Resolver', 90),
+        S('cdn', 'CloudFront et Global Accelerator : origines, comportements, cache, invalidations, problèmes de cache', 45),
+        S('diag', 'Dépannage réseau : VPC Flow Logs, Reachability Analyzer, journaux ELB, WAF et CloudFront, surveillance réseau CloudWatch', 45),
+        S('lab5', 'Atelier : VPC sur 2 AZ (public et privé), NAT, point de terminaison S3, puis un accès bloqué diagnostiqué avec Flow Logs et Reachability Analyzer', 90, true) ] },
+    ],
+  },
   'aws-dop': {
     nom: 'AWS Certified DevOps Engineer – Professional', code: 'DOP-C02', court: 'AWS DevOps Pro', icône: '☁️', couleur: '#ff9900',
-    examen: { minutes: 180, questions: 75, réussite: '750 / 1000' }, site: 'https://aws.amazon.com/certification/certified-devops-engineer-professional/',
+    examen: { minutes: 180, questions: 75, réussite: '750 / 1000', échelle: 1000 }, site: 'https://aws.amazon.com/certification/certified-devops-engineer-professional/',
     domaines: [
       { id: 'd1', nom: 'Automatisation du cycle de développement', poids: 22, sujets: [
         S('cp', 'CodePipeline : étapes, actions, approbation manuelle, multi-comptes', 120), S('cb', 'CodeBuild : buildspec, cache, rapports de tests', 90),
@@ -70,10 +131,13 @@ export const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
 
 // ---------- réglages par défaut ----------
 export function réglagesParDéfaut(aujourdhui = new Date(), cert = 'aws-dop') {
+  const prog = PROGRAMMES[cert] || {}
   return {
     cert, début: iso(aujourdhui), examen: iso(ajouter(aujourdhui, 98)),
-    dispo: [90, 45, 45, 45, 45, 0, 120],          // minutes par jour de la semaine, dimanche d'abord (vendredi : repos)
-    séanceMax: 40, heure: '19:30', marge: 10,      // durée max d'une séance, heure de début (export), % de marge
+    // minutes par jour de la semaine, dimanche d'abord : celles du programme (1 h par jour pour CloudOps),
+    // sinon 45 min en semaine, 1 h 30 le dimanche, 2 h le samedi, repos le vendredi
+    dispo: prog.dispo ? [...prog.dispo] : [90, 45, 45, 45, 45, 0, 120],
+    séanceMax: prog.séanceMax || 40, heure: '19:30', marge: 10,      // durée max d'une séance, heure de début (export), % de marge
     confiance: {},                                   // id de domaine → 1 à 5
     indispo: [], ajustements: {},                    // dates indisponibles ; date → minutes disponibles ce jour-là
     faites: {},                                      // id de tâche → { date, minutes, note (1-5) }
@@ -217,6 +281,38 @@ export function planifier(r, aujourdhui = new Date()) {
   const libreMin = dates.reduce((s, k) => s + Math.max(0, capUtile(k) - charge(k)), 0) - débordement.reduce((s, x) => s + x.minutes, 0)
   const parJour = totalCap / Math.max(1, dates.length)
   return { prog, jours, débordement, stats: { resteMin, faitMin, totalPrévu, capRestante, capUtile: totalCap, libreMin, joursAvantExamen: écart(auj, examen), margeJours: parJour ? Math.floor(libreMin / parJour) : 0, dernière } }
+}
+
+// ---------- semaine par semaine ----------
+// Le plan regroupé par semaine (lundi → dimanche) : premier jour du plan dans la semaine, tâches, minutes, sujets
+// étudiés (sans le « (1/2) » des séances découpées), examens blancs (avec les parties tombées cette semaine-là) et
+// révision finale. Sert à l'aperçu du plan et au ruban des semaines.
+export function semaines(plan) {
+  const l = []
+  const nbParties = {}
+  for (const j of Object.values(plan.jours)) {
+    const d = jour(j.date), lundi = iso(ajouter(d, -((d.getDay() + 6) % 7)))
+    let s = l.at(-1)
+    if (!s || s.lundi !== lundi) { s = { lundi, premier: j.date, tâches: [], examen: false }; l.push(s) }
+    s.tâches.push(...j.tâches); if (j.examen) s.examen = true
+    for (const t of j.tâches) if (t.type === 'blanc') nbParties[t.groupe] = (nbParties[t.groupe] || 0) + 1
+  }
+  return l.map(s => {
+    const sujets = []
+    for (const t of s.tâches) {
+      if ((t.type !== 'étude' && t.type !== 'pratique') || sujets.some(x => x.domaine === t.domaine && x.sujet === t.sujet)) continue
+      sujets.push({ domaine: t.domaine, sujet: t.sujet, titre: t.titre.replace(/ \(\d+\/\d+\)$/, ''), pratique: t.type === 'pratique' })
+    }
+    return {
+      ...s, sujets,
+      minutes: s.tâches.reduce((n, t) => n + t.minutes, 0),
+      blancs: [...new Set(s.tâches.filter(t => t.type === 'blanc').map(t => t.groupe))].map(groupe => ({
+        groupe, n: Number(groupe.split('-')[1]), total: nbParties[groupe],
+        parties: s.tâches.filter(t => t.groupe === groupe).map(t => Number(t.id.match(/-p(\d+)$/)?.[1] || 1)).sort((a, b) => a - b),
+      })),
+      finale: s.tâches.some(t => t.type === 'final'),
+    }
+  })
 }
 
 // ---------- préparation par domaine ----------

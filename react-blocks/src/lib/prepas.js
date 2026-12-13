@@ -20,7 +20,8 @@ export const PRÉPAS = {
       {
         titre: '📋 L\'examen', points: [
           'Nouveau nom de l\'examen **SysOps Administrator** (code SOA-C03).',
-          '**65 questions** (choix unique ou multiple), **130 minutes**, réussite à **720/1000**. Valable 3 ans.',
+          '**65 questions** (choix unique ou multiple), **130 minutes**, réussite à **720/1000**. 150 USD, valable 3 ans.',
+          'Pas de version française : en anglais, demande l\'aménagement **ESL +30** (30 min de plus) avant de réserver.',
           'Cinq domaines : surveillance 22 %, fiabilité 22 %, déploiement 22 %, sécurité 16 %, réseau 18 %.',
           'Vérifie le guide officiel sur aws.amazon.com avant de réserver : contenu et format peuvent évoluer.',
         ],

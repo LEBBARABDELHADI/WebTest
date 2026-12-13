@@ -81,6 +81,7 @@ export default function Prépa() {
   ].filter(Boolean)
 
   const outils = [
+    prépa.id === 'aws' && { emoji: '📅', titre: 'Plan 1 h par jour', détail: 'Séances du jour, révisions, examens blancs', lien: `/certification/${espace}` },
     prépa.id === 'aws' && { emoji: '📚', titre: 'Set SOA-C03', détail: '197 questions : réponse, explication, console, discussion', lien: `/set/soa-c03/${espace}` },
     { emoji: '🃏', titre: 'Réviser mes cartes', détail: `${cartes.length} cartes · ${dues.length} à revoir`, lien: `${M}?action=reviser&${modèles(prépa.paquets)}` },
     objectif && { emoji: '📝', titre: 'Examen blanc', détail: `${objectif.questions} q. · ${objectif.minutes} min · pondéré`, lien: `${M}?action=examen&objectif=${objectif.id}` },
