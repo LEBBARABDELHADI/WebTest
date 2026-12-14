@@ -277,6 +277,35 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/outils/${espace}`, icône: 'code', titre: 'Outils DevOps', chiffre: (lireLocal('commandes', espace).commandes || []).length, unité: 'commandes', détail: 'CIDR, cron, chmod, JWT, JSON/YAML…' },
   ]
 
+  // Trois catégories : Learning (apprendre, certifier), Perso (mon quotidien), Tools (outils)
+  const CATÉGORIES = {
+    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification'],
+    Perso: ['Programme', 'Notes', 'Habitudes', 'Agenda', 'Jeux'],
+    Tools: ['Graph', 'Graphe amélioré', 'Timer', 'Outils DevOps'],
+  }
+  const tuilesDe = cat => CATÉGORIES[cat].map(n => tuiles.find(t => t.titre === n)).filter(Boolean)
+
+  const grilleTuiles = liste => (
+    <div className="grille-outils" style={{ display: 'grid', gap: '10px', marginBottom: '26px' }}>
+          {liste.map(t => (
+            <Link key={t.titre} to={t.to} className="tuile" style={{ ...carteStyle, padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '10px', textDecoration: 'none', color: T.text, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ width: '34px', height: '34px', borderRadius: '10px', background: `${T.accent}1f`, color: T.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon nom={t.icône} taille={18} />
+                </span>
+                <span style={{ flex: 1, fontWeight: 700, fontSize: '15px', fontFamily: grotesk }}>{t.titre}</span>
+                <Icon nom="fleche" taille={14} style={{ color: T.textMuted }} />
+              </div>
+              <div>
+                <span style={{ fontFamily: serif, fontSize: '30px', lineHeight: 1, color: t.alerte ? T.danger : T.text, fontVariantNumeric: 'tabular-nums' }}>{t.chiffre}</span>
+                {t.unité && <span style={{ marginLeft: '7px', fontSize: '13px', color: T.textMuted }}>{t.unité}</span>}
+              </div>
+              <p style={{ margin: 0, fontSize: '12.5px', color: t.alerte ? T.danger : T.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.détail}</p>
+            </Link>
+          ))}
+    </div>
+  )
+
   const carteStyle = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: '16px' }
   const titreBloc = { margin: '0 0 10px', fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: T.textMuted, fontFamily: grotesk }
   const niveaux = ['Débutant', 'Intermédiaire', 'Avancé']
@@ -365,25 +394,9 @@ export default function Home({ foyerId = 'lebbar' }) {
           ))}
         </nav>
 
-        {/* Outils */}
-        <div className="grille-outils" style={{ display: 'grid', gap: '10px', marginBottom: '26px' }}>
-          {tuiles.map(t => (
-            <Link key={t.titre} to={t.to} className="tuile" style={{ ...carteStyle, padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: '10px', textDecoration: 'none', color: T.text, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ width: '34px', height: '34px', borderRadius: '10px', background: `${T.accent}1f`, color: T.accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon nom={t.icône} taille={18} />
-                </span>
-                <span style={{ flex: 1, fontWeight: 700, fontSize: '15px', fontFamily: grotesk }}>{t.titre}</span>
-                <Icon nom="fleche" taille={14} style={{ color: T.textMuted }} />
-              </div>
-              <div>
-                <span style={{ fontFamily: serif, fontSize: '30px', lineHeight: 1, color: t.alerte ? T.danger : T.text, fontVariantNumeric: 'tabular-nums' }}>{t.chiffre}</span>
-                {t.unité && <span style={{ marginLeft: '7px', fontSize: '13px', color: T.textMuted }}>{t.unité}</span>}
-              </div>
-              <p style={{ margin: 0, fontSize: '12.5px', color: t.alerte ? T.danger : T.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.détail}</p>
-            </Link>
-          ))}
-        </div>
+        {/* Learning */}
+        <h2 style={titreBloc}>📚 Learning</h2>
+        {grilleTuiles(tuilesDe('Learning'))}
 
         {/* Préparer un examen */}
         <h2 style={titreBloc}>Préparer un examen</h2>
@@ -403,6 +416,14 @@ export default function Home({ foyerId = 'lebbar' }) {
             )
           })}
         </div>
+
+        {/* Perso */}
+        <h2 style={titreBloc}>🏠 Perso</h2>
+        {grilleTuiles(tuilesDe('Perso'))}
+
+        {/* Tools */}
+        <h2 style={titreBloc}>🛠️ Tools</h2>
+        {grilleTuiles(tuilesDe('Tools'))}
 
         {/* Reprendre + carte du jour */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '18px', marginBottom: '26px', alignItems: 'start' }}>
