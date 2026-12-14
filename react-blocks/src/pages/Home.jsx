@@ -216,7 +216,7 @@ export default function Home({ foyerId = 'lebbar' }) {
   const pipelinesFaits = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-pipelines-projets') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const certif = (() => {
     try {
-      const d = JSON.parse(localStorage.getItem(`react-blocs-certification-${espace}`) || '{}'), r = d.certs?.[d.actif || 'aws-soa']
+      const d = JSON.parse(localStorage.getItem(`react-blocs-certification-${espace}`) || '{}'), r = d.certs?.[d.actif && d.actif !== 'aws-soa' ? d.actif : 'aws-cloudops']
       if (!r?.examen) return null
       const j = Math.round((new Date(`${r.examen}T12:00:00`) - new Date(`${aujourdhuiLocal()}T12:00:00`)) / 86400000)
       return { j, faites: Object.values(r.faites || {}).filter(f => f.date === aujourdhuiLocal()).length }

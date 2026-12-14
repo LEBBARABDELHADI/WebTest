@@ -21,7 +21,14 @@ const NOMS_TYPES = { étude: 'Étude', pratique: 'Pratique', révision: 'Révisi
 const NOTES = [['😣', 'Très difficile'], ['😕', 'Difficile'], ['😐', 'Moyen'], ['🙂', 'Bien'], ['😎', 'Maîtrisé']]
 const ÉTATS = { ok: ['✅', 'Dans les temps', '#2e9e6b'], juste: ['⚠️', 'Serré', '#c98a00'], retard: ['🔴', 'En retard', '#e2574c'] }
 
-const compléterDonnées = d => ({ actif: d?.actif && PROGRAMMES[d.actif] ? d.actif : 'aws-soa', certs: d?.certs && typeof d.certs === 'object' ? d.certs : {} })
+const CERT_PAR_DÉFAUT = 'aws-cloudops'
+// Plans retirés : l'ancien plan CloudOps (id 'aws-soa') est abandonné, le nouveau suit le parcours Skill Builder (id 'aws-cloudops').
+const ANCIENS = ['aws-soa']
+const compléterDonnées = d => {
+  const certs = d?.certs && typeof d.certs === 'object' ? { ...d.certs } : {}
+  for (const id of ANCIENS) delete certs[id]
+  return { actif: d?.actif && PROGRAMMES[d.actif] ? d.actif : CERT_PAR_DÉFAUT, certs }
+}
 const lireFocus = () => { try { return JSON.parse(localStorage.getItem(CLÉ_FOCUS) || 'null') } catch { return null } }
 const dateLongue = k => jour(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 const dateCourte = k => jour(k).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -122,6 +129,10 @@ export default function PreparationCertification() {
 function Démarrage({ T, S, cert, auj, onValider }) {
   const prog = PROGRAMMES[cert]
   const [r, setR] = useState(() => { const d = réglagesParDéfaut(jour(auj), cert); return { ...d, examen: dateConseillée(d, jour(auj)) } })
+  // la date suit les acquis cochés, tant qu'elle n'a pas été choisie à la main
+  const [manuelle, setManuelle] = useState(false)
+  const changerAcquis = acquis => setR(x => { const n = { ...x, acquis }; return manuelle ? n : { ...n, examen: dateConseillée(n, jour(auj)) } })
+  const nbAcquis = Object.values(r.acquis || {}).filter(Boolean).length
   const plan = useMemo(() => planifier(r, jour(auj)), [r, auj])
   const total = plan.stats.resteMin
   return (
@@ -133,13 +144,23 @@ function Démarrage({ T, S, cert, auj, onValider }) {
         Examen : {prog.examen.questions} questions, {heures(prog.examen.minutes)}, réussite {prog.examen.réussite}. Programme : {prog.domaines.length} domaines, environ {heures(total)} de travail (révisions et examens blancs compris).{' '}
         <a href={prog.site} target="_blank" rel="noreferrer" style={{ color: T.accent }}>Page officielle ↗</a>
       </p>
-      {prog.infos && <ul style={{ margin: '0 0 14px', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13, lineHeight: 1.5, color: T.textMuted }}>{prog.infos.map(x => <li key={x}>{x}</li>)}</ul>}
+      {prog.infos && <ul style={{ margin: '0 0 10px', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13, lineHeight: 1.5, color: T.textMuted }}>{prog.infos.map(x => <li key={x}>{x}</li>)}</ul>}
+      {prog.détails && (
+        <details style={{ margin: '0 0 10px' }}>
+          <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 800, fontSize: 13.5, minHeight: 36, display: 'flex', alignItems: 'center' }}>ℹ️ Détails du parcours</summary>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13, lineHeight: 1.5, color: T.textMuted }}>{prog.détails.map(x => <li key={x}>{x}</li>)}</ul>
+        </details>
+      )}
+      <details style={{ margin: '0 0 14px' }}>
+        <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 800, fontSize: 13.5, minHeight: 36, display: 'flex', alignItems: 'center' }}>🧩 Mes acquis ({nbAcquis}) : ce que j'ai déjà fait</summary>
+        <div style={{ marginTop: 6 }}><Acquis T={T} S={S} prog={prog} acquis={r.acquis} onChange={changerAcquis} /></div>
+      </details>
       <Disponibilités T={T} S={S} dispo={r.dispo} onChange={dispo => setR(x => ({ ...x, dispo }))} />
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', margin: '14px 0' }}>
         <label style={{ fontSize: 13, color: T.textMuted, fontFamily: grotesk, display: 'grid', gap: 4 }}>Date d'examen
-          <input type="date" value={r.examen} min={iso(ajouter(jour(auj), 7))} onChange={e => e.target.value && setR(x => ({ ...x, examen: e.target.value }))} style={S.champ} />
+          <input type="date" value={r.examen} min={iso(ajouter(jour(auj), 7))} onChange={e => { if (e.target.value) { setManuelle(true); setR(x => ({ ...x, examen: e.target.value })) } }} style={S.champ} />
         </label>
-        <button onClick={() => setR(x => ({ ...x, examen: dateConseillée(x, jour(auj)) }))} style={S.bouton()}>📅 Date conseillée</button>
+        <button onClick={() => { setManuelle(false); setR(x => ({ ...x, examen: dateConseillée(x, jour(auj)) })) }} style={S.bouton()}>📅 Date conseillée</button>
       </div>
       <Bilan T={T} plan={plan} r={r} auj={auj} />
       <button onClick={() => onValider({ ...r, début: auj })} style={{ ...S.bouton(true), width: '100%', marginTop: 12, minHeight: 48, fontSize: 15 }}>Générer mon plan</button>
@@ -149,14 +170,39 @@ function Démarrage({ T, S, cert, auj, onValider }) {
   )
 }
 
+// ---------- mes acquis : ce qui est déjà fait ou maîtrisé, retiré du plan ----------
+function Acquis({ T, S, prog, acquis, onChange }) {
+  const sujets = prog.domaines.flatMap(d => d.sujets)
+  const cochés = sujets.filter(s => acquis?.[s.id])
+  const basculer = id => { const n = { ...acquis }; if (n[id]) delete n[id]; else n[id] = true; onChange(n) }
+  return (
+    <div>
+      <p style={{ ...S.étiquette, margin: '0 0 4px' }}>{cochés.length} sujet{cochés.length > 1 ? 's' : ''} acquis{cochés.length ? ` · ${heures(cochés.reduce((n, s) => n + s.minutes, 0))}` : ''}</p>
+      <p style={{ fontSize: 12.5, color: T.textMuted, margin: '0 0 6px', lineHeight: 1.45 }}>Coche ce que tu as déjà fait ou que tu maîtrises : ça sort du plan, et la date conseillée se rapproche.</p>
+      {prog.domaines.map(d => (
+        <div key={d.id}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: grotesk, fontWeight: 800, fontSize: 13, margin: '10px 0 0' }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: couleurDomaine(prog, d.id), flex: 'none' }} />{d.nom}</div>
+          {d.sujets.map(s => (
+            <label key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 13.5, lineHeight: 1.35, cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!acquis?.[s.id]} onChange={() => basculer(s.id)} style={{ width: 20, height: 20, flex: 'none' }} />
+              <span style={{ flex: 1, minWidth: 0 }}>{s.pratique ? '🛠️ ' : ''}{s.titre} <span style={{ color: T.textMuted }}>· {heures(s.minutes)}</span></span>
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ---------- liens : fiche et outils, questions, guide officiel ----------
 function Liens({ T, prog, espace }) {
   const style = { display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', borderRadius: 17, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 12.5, textDecoration: 'none' }
   const liens = [prog.prépa && [`/prepa/${prog.prépa}/${espace}`, '📄 Fiche, cartes et labos'], prog.set && [`/set/${prog.set}/${espace}`, `📚 Questions ${prog.code}`]].filter(Boolean)
-  if (!liens.length && !prog.guide) return null
+  if (!liens.length && !prog.guide && !prog.parcours) return null
   return (
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '0 0 12px' }}>
       {liens.map(([to, t]) => <Link key={to} to={to} style={style}>{t}</Link>)}
+      {prog.parcours && <a href={prog.parcours} target="_blank" rel="noreferrer" style={style}>🧭 Parcours Skill Builder ↗</a>}
       {prog.guide && <a href={prog.guide} target="_blank" rel="noreferrer" style={style}>📘 Guide de l'examen ↗</a>}
     </div>
   )
@@ -171,19 +217,23 @@ function Aperçu({ T, S, plan, r }) {
   // un examen blanc est coupé en parties quand aucun jour n'a assez de temps pour le faire d'un coup ;
   // ses parties peuvent tomber sur deux semaines
   const blanc = b => {
-    const format = `${prog.examen.questions} questions, ${heures(prog.examen.minutes)}`
-    if (b.total === 1) return `Examen blanc n°${b.n} (${format}), puis son analyse`
-    if (b.parties.length === b.total) return `Examen blanc n°${b.n} (${format}, en ${b.total} parties), puis son analyse`
+    const modèle = prog.blancs?.[b.n - 1]
+    const questions = prog.blancs ? modèle?.questions : prog.examen.questions
+    const format = [questions && `${questions} questions`, heures(modèle?.minutes || prog.examen.minutes)].filter(Boolean).join(', ')
+    if (b.total === 1) return `${b.nom} (${format}), puis son analyse`
+    if (b.parties.length === b.total) return `${b.nom} (${format}, en ${b.total} parties), puis son analyse`
     const quelles = b.parties.length === 1 ? `partie ${b.parties[0]}` : `parties ${b.parties.slice(0, -1).join(', ')} et ${b.parties.at(-1)}`
-    return `Examen blanc n°${b.n}, ${quelles} sur ${b.total}${b.parties.at(-1) === b.total ? ', puis son analyse' : ` (${format} en tout)`}`
+    return `${b.nom}, ${quelles} sur ${b.total}${b.parties.at(-1) === b.total ? ', puis son analyse' : ` (${format} en tout)`}`
   }
   return (
     <section style={S.carte} aria-labelledby="t-apercu">
       <p id="t-apercu" style={S.étiquette}>Aperçu du plan · {parJour}</p>
       <p style={{ fontSize: 13.5, margin: '0 0 12px', lineHeight: 1.5 }}>
         <b>{l.length} semaines</b> jusqu'à l'examen, dont {travail} avec des séances : le reste est ta marge pour les imprévus.
-        {r.séanceMax <= 45 && r.dispo.every(x => x === 60) ? ' Chaque jour : 15 min de révision des sujets déjà vus, puis une séance de 45 min (étude ou atelier).' : ''}
-        {' '}Trois examens blancs : à mi-parcours, vers les trois quarts, puis dans les dernières semaines.
+        {prog.ordre
+          ? ' Les séances suivent l\'ordre du parcours officiel : un cours est découpé en séances de 45 min, un lab d\'1 h se fait d\'une traite. Quand il reste 15 min dans la journée, c\'est une révision d\'un cours déjà vu.'
+          : r.séanceMax <= 45 && r.dispo.every(x => x === 60) ? ' Chaque jour : 15 min de révision des sujets déjà vus, puis une séance de 45 min (étude ou atelier).' : ''}
+        {prog.blancs ? ' Trois examens blancs, dont le dernier vient après les révisions par domaine.' : ' Trois examens blancs : à mi-parcours, vers les trois quarts, puis dans les dernières semaines.'}
       </p>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
         {l.map((s, i) => (
@@ -609,8 +659,9 @@ function Domaines({ T, S, r, prép, modifier }) {
               <ul style={{ margin: '8px 0 0', padding: '0 0 0 4px', listStyle: 'none', display: 'grid', gap: 4 }}>
                 {prog.domaines.find(x => x.id === d.id).sujets.map(s => {
                   const ids = Object.keys(r.faites).filter(k => k.startsWith(`${d.id}-${s.id}-`))
-                  const n = Math.max(1, Math.ceil(s.minutes / r.séanceMax))
-                  return <li key={s.id} style={{ fontSize: 13.5, lineHeight: 1.4 }}>{ids.length >= n ? '✅' : ids.length ? '🟡' : '⬜'} {s.pratique ? '🛠️ ' : ''}{s.titre} <span style={{ color: T.textMuted }}>· {heures(s.minutes)}</span></li>
+                  const n = Math.max(1, Math.ceil(s.minutes / (s.séance || r.séanceMax)))
+                  const acquis = !!r.acquis?.[s.id]
+                  return <li key={s.id} style={{ fontSize: 13.5, lineHeight: 1.4 }}>{acquis || ids.length >= n ? '✅' : ids.length ? '🟡' : '⬜'} {s.pratique ? '🛠️ ' : ''}{s.titre} <span style={{ color: T.textMuted }}>· {heures(s.minutes)}{acquis ? ' · acquis' : ''}</span></li>
                 })}
               </ul>
             )}
@@ -628,14 +679,15 @@ function Blancs({ T, S, r, plan, prép, auj, modifier, afficher }) {
   const [score, setScore] = useState('')
   const [date, setDate] = useState(auj)
   const [parDomaine, setParDomaine] = useState({})
+  const [diagnostic, setDiagnostic] = useState(false)
   const enregistrer = () => {
     const domaines = Object.fromEntries(Object.entries(parDomaine).filter(([, v]) => v !== '').map(([k, v]) => [k, Math.max(0, Math.min(100, Number(v)))]))
     if (!score && !Object.keys(domaines).length) return
-    const blanc = { date, score: score === '' ? null : Number(score), domaines }
-    const faibles = Object.entries(domaines).filter(([, v]) => v < 70).length
+    const blanc = { date, score: score === '' ? null : Number(score), domaines, ...(diagnostic ? { diagnostic: true } : {}) }
+    const faibles = diagnostic ? 0 : Object.entries(domaines).filter(([, v]) => v < 70).length
     modifier(x => ajouterBlanc(x, blanc))
-    setScore(''); setParDomaine({})
-    afficher(faibles ? `📝 Enregistré : ${Math.min(3, faibles)} rattrapage(s) ajouté(s) au plan` : '📝 Examen blanc enregistré')
+    setScore(''); setParDomaine({}); setDiagnostic(false)
+    afficher(diagnostic ? '📝 Diagnostic enregistré : aucun rattrapage ajouté' : faibles ? `📝 Enregistré : ${Math.min(3, faibles)} rattrapage(s) ajouté(s) au plan` : '📝 Examen blanc enregistré')
   }
   const blancs = [...r.blancs].sort((a, b) => (a.date < b.date ? 1 : -1))
   const prévus = Object.values(plan.jours).filter(j => j.tâches.some(t => t.type === 'blanc')).map(j => ({ date: j.date, t: j.tâches.filter(t => t.type === 'blanc') }))
@@ -644,7 +696,7 @@ function Blancs({ T, S, r, plan, prép, auj, modifier, afficher }) {
       <div style={S.carte}>
         <p style={S.étiquette}>Calendrier des examens blancs</p>
         {prévus.map(p => <div key={p.date} style={{ fontSize: 13.5, padding: '4px 0' }}>{p.t.every(t => t.fait) ? '✅' : '📝'} <b>{dateCourte(p.date)}</b> · {p.t.map(t => t.titre).join(' · ')}</div>)}
-        <p style={{ fontSize: 12.5, color: T.textMuted, margin: '8px 0 0', lineHeight: 1.5 }}>Fais-les en conditions réelles (chronomètre, sans notes). Le lendemain, l'analyse : pour chaque erreur, note pourquoi la bonne réponse est la bonne. Vise 80 % avant l'examen.{prog.set ? ` Pour les questions : le Set ${prog.code}, lien en haut de la page.` : ''}</p>
+        <p style={{ fontSize: 12.5, color: T.textMuted, margin: '8px 0 0', lineHeight: 1.5 }}>Fais-les en conditions réelles (chronomètre, sans notes). Le lendemain, l'analyse : pour chaque erreur, note pourquoi la bonne réponse est la bonne. Vise 80 % avant l'examen.{prog.conseilBlancs ? ` ${prog.conseilBlancs}` : prog.set ? ` Pour les questions : le Set ${prog.code}, lien en haut de la page.` : ''}</p>
       </div>
       <div style={S.carte}>
         <p style={S.étiquette}>Saisir un résultat</p>
@@ -653,6 +705,12 @@ function Blancs({ T, S, r, plan, prép, auj, modifier, afficher }) {
           <label style={{ display: 'grid', gap: 4, fontSize: 13, color: T.textMuted, fontFamily: grotesk }}>Score global {prog.examen.échelle === 1000 ? '(sur 1000)' : '(%)'}<input inputMode="numeric" value={score} onChange={e => setScore(e.target.value.replace(/\D/g, ''))} placeholder={prog.examen.échelle === 1000 ? '780' : '72'} style={{ ...S.champ, width: 110 }} /></label>
         </div>
         <p style={{ fontSize: 13, color: T.textMuted, margin: '0 0 6px' }}>% de bonnes réponses par domaine (sous 70 % : rattrapage ajouté au plan)</p>
+        {prog.blancs?.some(b => b.diagnostic) && (
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, fontSize: 13.5, lineHeight: 1.35, cursor: 'pointer', margin: '0 0 6px' }}>
+            <input type="checkbox" checked={diagnostic} onChange={e => setDiagnostic(e.target.checked)} style={{ width: 20, height: 20, flex: 'none' }} />
+            <span>C'est le diagnostic de départ (Official Pretest) : ne pas ajouter de rattrapage</span>
+          </label>
+        )}
         <div style={{ display: 'grid', gap: 6 }}>
           {prog.domaines.map(d => (
             <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}>
@@ -670,7 +728,7 @@ function Blancs({ T, S, r, plan, prép, auj, modifier, afficher }) {
           {blancs.map((b, i) => (
             <div key={`${b.date}-${i}`} style={{ padding: '8px 0', borderTop: i ? `1px solid ${T.border}` : 'none' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <b style={{ fontSize: 14 }}>{dateCourte(b.date)}</b>
+                <b style={{ fontSize: 14 }}>{dateCourte(b.date)}{b.diagnostic ? ' · diagnostic' : ''}</b>
                 <span style={{ fontFamily: grotesk, fontWeight: 800 }}>{b.score != null ? b.score : '—'}</span>
               </div>
               <div style={{ display: 'flex', gap: 3, marginTop: 6, alignItems: 'end', height: 34 }}>
@@ -726,6 +784,9 @@ function Réglages({ T, S, r, plan, auj, modifier, afficher, onRecommencer }) {
           </label>
         </div>
         <p style={{ fontSize: 12.5, color: T.textMuted, margin: '8px 0 0', lineHeight: 1.5 }}>La marge laisse {r.marge} % de chaque créneau libre pour absorber les imprévus. Pour un jour précis (vacances, soirée prise), touche-le dans le calendrier.</p>
+      </div>
+      <div style={S.carte}>
+        <Acquis T={T} S={S} prog={plan.prog} acquis={r.acquis} onChange={acquis => modifier(x => ({ ...x, acquis }))} />
       </div>
       <div style={S.carte}>
         <p style={S.étiquette}>Agenda</p>

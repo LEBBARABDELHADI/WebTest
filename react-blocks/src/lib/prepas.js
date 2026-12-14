@@ -27,6 +27,15 @@ export const PRÉPAS = {
         ],
       },
       {
+        titre: '🧭 Parcours officiel Skill Builder (4 étapes)', points: [
+          '**Étape 1** : guide de l\'examen et **Official Practice Question Set** (40 min).',
+          '**Étape 2** : **Official Pretest** (2 h 10, diagnostic), puis l\'**AWS CloudOps Engineer Learning Plan (includes labs)** : 37 formations, 17 cours et 20 labs, 85 h 10.',
+          '**Étape 3** : cours **Domain Review** et **Domain Practice** (questions et flashcards), puis AWS SimuLearn ou Escape Room selon disponibilité.',
+          '**Étape 4** : **Official Practice Exam** (2 h 10), puis Exam Prep Summary.',
+          'Tout est en anglais. Le plan « Préparation certification » suit ce parcours, à raison d\'1 h par jour.',
+        ],
+      },
+      {
         titre: '📈 Surveillance, journalisation, performance (22 %)', points: [
           '**CloudWatch** = métriques, alarmes, logs, tableaux de bord. Mémoire et disque EC2 → **agent CloudWatch**.',
           'Surveillance EC2 de base : 5 min ; détaillée : 1 min.',

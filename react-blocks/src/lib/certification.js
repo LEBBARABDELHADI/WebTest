@@ -5,67 +5,110 @@
 // ---------- programmes ----------
 // Poids et domaines d'après les guides d'examen publics (à revérifier sur le site officiel avant l'examen).
 // minutes : estimation de travail pour quelqu'un qui pratique déjà ; pratique : atelier sur un compte / un cluster.
-const S = (id, titre, minutes, pratique = false) => ({ id, titre, minutes, pratique })
+// plus : séance (durée max d'une séance de ce sujet), rév: false (pas de révision espacée), sb (formation Skill Builder)
+const S = (id, titre, minutes, pratique = false, plus = {}) => ({ id, titre, minutes, pratique, ...plus })
+// Parcours Skill Builder : un cours se découpe en séances ; un lab se fait d'une traite (séance jusqu'à 1 h).
+const COURS = (id, titre, minutes) => S(id, `Cours · ${titre}`, minutes, false, { sb: true })
+const LAB = (id, titre, minutes) => S(id, `Lab · ${titre}`, minutes, true, { sb: true, séance: 60 })
+const ÉTAPE = (id, titre, minutes) => S(id, titre, minutes, false, { rév: false })
 // Plan « 1 h par jour » : 60 min chaque jour de la semaine (dimanche d'abord, comme dispo).
 export const UNE_HEURE_PAR_JOUR = [60, 60, 60, 60, 60, 60, 60]
 export const PROGRAMMES = {
-  // Guide officiel SOA-C03, version 1.2 du 29 octobre 2026 : 5 domaines, tâches et services cités.
-  // Sujets en multiples de 45 min : avec 1 h par jour, une séance de 45 min + 15 min de révision.
-  'aws-soa': {
+  // AWS Certified CloudOps Engineer – Associate (SOA-C03). Le plan suit le parcours officiel de Skill Builder
+  // (« Exam Prep Plan », 4 étapes) et son « AWS CloudOps Engineer Learning Plan (includes labs) » : 37 formations,
+  // 17 cours et 20 labs, 85 h 10 en tout, dans l'ordre de la page. Domaines, poids et services : guide officiel
+  // version 1.2 du 29 octobre 2026. Le rattachement d'une formation à un domaine est le nôtre (d'après sa description).
+  'aws-cloudops': {
     nom: 'AWS Certified CloudOps Engineer – Associate', code: 'SOA-C03', court: 'AWS CloudOps', icône: '☁️', couleur: '#ff9900',
     examen: { minutes: 130, questions: 65, réussite: '720 / 1000', échelle: 1000 }, site: 'https://aws.amazon.com/certification/certified-cloudops-engineer-associate/',
     guide: 'https://docs.aws.amazon.com/aws-certification/latest/sysops-administrator-associate-03/sysops-administrator-associate-03.html',
+    parcours: 'https://skillbuilder.aws/category/exam-prep/cloudops-engineer-associate-SOA-C03',
     dispo: UNE_HEURE_PAR_JOUR, séanceMax: 45,
     prépa: 'aws', set: 'soa-c03',
+    // Terminés dans Skill Builder au 14 décembre 2026 : les 3 labs marqués « Complete ».
+    acquisParDéfaut: ['lab-iam', 'lab-anomalie', 'lab-iac'],
+    blancs: [
+      { nom: 'Official Pretest (Skill Builder), diagnostic de départ', minutes: 130, fraction: 0.04, diagnostic: true },
+      { nom: 'Examen du Set SOA-C03 du site', questions: 65, minutes: 130, fraction: 0.55 },
+      { nom: 'Official Practice Exam (Skill Builder)', minutes: 130, après: 'prat5' },
+    ],
+    conseilBlancs: 'Trois examens : l\'Official Pretest de Skill Builder (diagnostic de départ : coche « diagnostic » en saisissant son résultat), 65 questions chronométrées du Set SOA-C03 du site, puis l\'Official Practice Exam de Skill Builder.',
     infos: [
       'Ancien nom : SysOps Administrator – Associate. 65 questions (50 notées, 15 non notées et non signalées), à choix unique ou multiple, 130 min, réussite à 720 / 1000, 150 USD, valable 3 ans.',
-      'Pas de version française (anglais, japonais…). Si l\'anglais n\'est pas ta langue maternelle, demande l\'aménagement « ESL +30 » (30 min de plus) dans ton compte AWS Certification, avant chaque réservation.',
+      'Pas de version française. Si l\'anglais n\'est pas ta langue maternelle, demande l\'aménagement « ESL +30 » (30 min de plus) dans ton compte AWS Certification, avant chaque réservation.',
+      'Le plan suit le parcours officiel de Skill Builder, dans son ordre : étape 1 (guide, Official Practice Question Set), étape 2 (Official Pretest, puis les 37 formations du Learning Plan : 17 cours et 20 labs, 85 h 10), étape 3 (Domain Review et Domain Practice), étape 4 (Official Practice Exam).',
+    ],
+    détails: [
+      'Les 3 labs que Skill Builder indiquait terminés au 14 décembre 2026 sont cochés comme acquis (liste « Mes acquis »). Les deux cours commencés (Curriculum Overview, Managing Access) restent à faire : coche-les si tu les as finis.',
+      'La page de l\'étape 3 compte 15 activités, mais seules deux étaient visibles (Exam Prep Overview, Domain 1 Review, 1 h 30). Les Domain Review 2 à 5 et les Domain Practice sont donc planifiés avec des durées estimées (≈ 1 h 30 et ≈ 1 h).',
+      'Les cours s\'appellent « AWS CloudOps Engineer - … » dans Skill Builder ; le préfixe est retiré ici. Le rattachement de chaque formation à un domaine de l\'examen est le nôtre : il sert aux couleurs et aux scores, pas à l\'ordre, qui est celui de Skill Builder.',
       'Programme d\'après le guide officiel, version 1.2 du 29 octobre 2026 : relis-le avant de réserver, il évolue.',
+    ],
+    // Ordre de Skill Builder (étape 1, puis le Learning Plan formation par formation, puis l'étape 3).
+    ordre: [
+      'guide', 'qs',
+      'apercu', 'intro', 'acces', 'lab-iam', 'monitoring', 'lab-anomalie', 'lab-logs', 'lab-supervision',
+      'reseaux', 'lab-vpc3', 'lab-peering', 'lab-vpclog', 'lab-peered', 'dns', 'compute', 'lab-rightsize', 'lab-ecs',
+      'stockage-montable', 'lab-ebs', 'stockage-objet', 'lab-s3', 'bdd', 'lab-aurora', 'donnees', 'ha', 'lab-ha',
+      'global', 'lab-cf', 'deploiement', 'lab-iac', 'tolerance', 'lab-backup', 'audit', 'lab-config',
+      'gestion', 'lab-patch', 'lab-ops',
+      'rev1', 'prat1', 'rev2', 'prat2', 'rev3', 'prat3', 'rev4', 'prat4', 'rev5', 'prat5',
     ],
     domaines: [
       { id: 'o1', nom: 'Surveillance, journalisation, remédiation et performance', poids: 22, sujets: [
-        S('cw', 'CloudWatch : métriques, alarmes, alarmes composites, notifications SNS', 90),
-        S('agent', 'Agent CloudWatch (EC2, ECS, EKS), Container Insights, Managed Service for Prometheus', 45),
-        S('logs', 'CloudWatch Logs : filtres de métriques, Logs Insights ; tableaux de bord multi-comptes et multi-régions', 45),
-        S('ct', 'CloudTrail : journaux d\'API, trail d\'organisation, retrouver qui a changé quoi', 45),
-        S('eb', 'EventBridge : règles, bus, transformation des événements, dépanner une règle', 45),
-        S('remed', 'Remédiation automatique : runbooks Systems Manager Automation, Lambda ; agents d\'IA cités par le guide (AWS DevOps Agent, Kiro)', 45),
-        S('perf', 'Performance : Compute Optimizer, EBS (gp3, io2), groupes de placement EC2, S3 (multipart, Transfer Acceleration, DataSync, cycle de vie), EFS, FSx, S3 Files', 90),
-        S('rds', 'Bases de données : RDS Performance Insights, RDS Proxy, alarmes', 45),
-        S('lab1', 'Atelier : agent CloudWatch sur une EC2, filtre de métrique, alarme vers SNS, tableau de bord', 90, true) ] },
+        ÉTAPE('guide', 'Étape 1 · Guide officiel de l\'examen + Exam Prep Overview (5 min)', 50),
+        ÉTAPE('qs', 'Étape 1 · Official Practice Question Set (Skill Builder)', 40),
+        COURS('apercu', 'Curriculum Overview', 10),
+        COURS('intro', 'Introduction to Cloud Operations', 50),
+        COURS('monitoring', 'Monitoring', 420),
+        LAB('lab-anomalie', 'DevOps and AI on AWS: CloudWatch Anomaly Detection', 60),
+        LAB('lab-logs', 'Collecting and Analyzing Logs with Amazon CloudWatch Logs Insights', 90),
+        LAB('lab-supervision', 'Monitoring Applications and Infrastructure', 60),
+        LAB('lab-rightsize', 'Rightsize EC2 Instances using Amazon CloudWatch Metrics', 60),
+        LAB('lab-ecs', 'Optimize Container Workloads Running on Amazon Elastic Container Service (Amazon ECS)', 60),
+        COURS('stockage-montable', 'Managing and Optimizing Mountable Storage', 220),
+        LAB('lab-ebs', 'Managing EBS Volumes: Capacity, Performance, and Data Protection', 60),
+        COURS('stockage-objet', 'Managing and Optimizing Object Storage', 130),
+        LAB('lab-s3', 'Multi-part Uploads, Batch Operations, and Cross-Region Replication with S3', 60),
+        ÉTAPE('rev1', 'Étape 3 · Domain 1 Review (1 h 30)', 90),
+        ÉTAPE('prat1', 'Étape 3 · Domain 1 Practice (questions et flashcards, ≈ 1 h)', 60) ] },
       { id: 'o2', nom: 'Fiabilité et continuité d\'activité', poids: 22, sujets: [
-        S('asg', 'Auto Scaling : suivi de cible, par étapes, planifié, prédictif ; hooks de cycle de vie ; mise à l\'échelle ECS', 90),
-        S('cache', 'Cache : CloudFront, ElastiCache, DAX', 45),
-        S('bdd', 'Bases élastiques : réplicas en lecture, stockage RDS automatique, Aurora Serverless v2, capacité DynamoDB', 45),
-        S('ha', 'Haute disponibilité : ELB (ALB, NLB) et contrôles de santé, contrôles Route 53, Multi-AZ, Application Recovery Controller', 90),
-        S('backup', 'Sauvegardes : AWS Backup (plans, coffres, copies entre régions et comptes), instantanés EBS, versioning S3 et FSx', 45),
-        S('dr', 'Restauration et reprise : point-in-time, RTO et RPO, sauvegarde-restauration, pilot light, warm standby, actif-actif', 45),
-        S('lab2', 'Atelier : ALB et groupe Auto Scaling sur 2 AZ, test de panne, restauration d\'une base à un instant donné', 90, true) ] },
+        COURS('bdd', 'Managing and Optimizing AWS Databases', 190),
+        LAB('lab-aurora', 'Effortless Relational Scalability with Amazon Aurora Serverless v2', 120),
+        COURS('ha', 'Configuring Highly Available Systems', 350),
+        LAB('lab-ha', 'Configuring High Availability for Your Application', 60),
+        COURS('tolerance', 'Configuring Fault-Tolerant Systems', 140),
+        LAB('lab-backup', 'Creating and Automating Backups With AWS Backup', 60),
+        ÉTAPE('rev2', 'Étape 3 · Domain 2 Review (≈ 1 h 30)', 90),
+        ÉTAPE('prat2', 'Étape 3 · Domain 2 Practice (≈ 1 h)', 60) ] },
       { id: 'o3', nom: 'Déploiement, provisionnement et automatisation', poids: 22, sujets: [
-        S('ami', 'AMI et images de conteneurs : EC2 Image Builder, ECR', 45),
-        S('cfn', 'CloudFormation : change sets, dérive, rollback, DeletionPolicy, cfn-init et cfn-signal, erreurs fréquentes', 90),
-        S('cdk', 'AWS CDK ; plusieurs comptes et régions : StackSets, AWS RAM', 45),
-        S('deploy', 'Stratégies de déploiement (rolling, blue/green, canary) et pannes de déploiement (sous-réseau trop petit, permissions, quotas)', 45),
-        S('tf', 'Outils tiers : Terraform et Git pour déployer sur AWS', 45),
-        S('ssm', 'Systems Manager : Run Command, Patch Manager, State Manager, Session Manager, Parameter Store, inventaire', 90),
-        S('event', 'Automatisation par événements : EventBridge (et planifications), Lambda, notifications S3, Step Functions', 45),
-        S('lab3', 'Atelier : pile CloudFormation (change set, dérive corrigée), puis Patch Manager sur des EC2 gérées', 90, true) ] },
+        COURS('compute', 'Deploying and Configuring Compute Resources', 350),
+        COURS('deploiement', 'Automating Resource Deployment', 190),
+        LAB('lab-iac', 'Deploying and managing Infrastructure as Code', 60),
+        COURS('gestion', 'Automating Resource Management and Remediation', 130),
+        LAB('lab-patch', 'Automate Patch Operations using AWS Systems Manager Patch Manager', 60),
+        LAB('lab-ops', 'Automating Operations as Code', 60),
+        ÉTAPE('rev3', 'Étape 3 · Domain 3 Review (≈ 1 h 30)', 90),
+        ÉTAPE('prat3', 'Étape 3 · Domain 3 Practice (≈ 1 h)', 60) ] },
       { id: 'o4', nom: 'Sécurité et conformité', poids: 16, sujets: [
-        S('iam', 'IAM : politiques et conditions, rôles, fédération, MFA, mots de passe ; ordre d\'évaluation, limites de permissions', 90),
-        S('acces', 'Dépanner un accès refusé : CloudTrail, IAM Access Analyzer, simulateur de politiques', 45),
-        S('org', 'Multi-comptes : Organizations, SCP, IAM Identity Center, Control Tower ; limiter les régions et les services', 45),
-        S('config', 'Conformité continue : AWS Config (règles, packs de conformité, remédiation), Trusted Advisor', 45),
-        S('data', 'Protection des données : classification (Macie), KMS (politiques de clé, rotation), ACM, Secrets Manager ou Parameter Store', 90),
-        S('detect', 'Constats de sécurité : Security Hub, GuardDuty, Inspector, AWS Security Agent ; les corriger', 45),
-        S('lab4', 'Atelier : SCP qui interdit une région, règle Config avec remédiation, secret avec rotation automatique', 90, true) ] },
+        COURS('acces', 'Managing Access', 180),
+        LAB('lab-iam', 'Configuring IAM Identity and resource-based policies', 60),
+        COURS('donnees', 'Data Protection', 190),
+        COURS('audit', 'Auditing and Ongoing Detection', 220),
+        LAB('lab-config', 'Automate Infrastructure Compliance with AWS Config', 60),
+        ÉTAPE('rev4', 'Étape 3 · Domain 4 Review (≈ 1 h 30)', 90),
+        ÉTAPE('prat4', 'Étape 3 · Domain 4 Practice (≈ 1 h)', 60) ] },
       { id: 'o5', nom: 'Réseau et diffusion de contenu', poids: 18, sujets: [
-        S('vpc', 'VPC : sous-réseaux, tables de routage, Internet Gateway, NAT Gateway, egress-only, groupes de sécurité et NACL', 90),
-        S('prive', 'Connectivité privée et hybride : points de terminaison VPC, PrivateLink, peering, Transit Gateway, VPN Site-to-Site, Client VPN', 90),
-        S('protec', 'Protection et coût du réseau : WAF, Shield, Network Firewall, Route 53 Resolver DNS Firewall ; coût des NAT et des transferts', 45),
-        S('r53', 'Route 53 : zones, Alias, politiques de routage, contrôles de santé, journaux de requêtes, Resolver', 90),
-        S('cdn', 'CloudFront et Global Accelerator : origines, comportements, cache, invalidations, problèmes de cache', 45),
-        S('diag', 'Dépannage réseau : VPC Flow Logs, Reachability Analyzer, journaux ELB, WAF et CloudFront, surveillance réseau CloudWatch', 45),
-        S('lab5', 'Atelier : VPC sur 2 AZ (public et privé), NAT, point de terminaison S3, puis un accès bloqué diagnostiqué avec Flow Logs et Reachability Analyzer', 90, true) ] },
+        COURS('reseaux', 'Operating Secure and Resilient Networks', 300),
+        LAB('lab-vpc3', 'Configuring and Deploying Amazon VPC for a 3-tier Web App', 90),
+        LAB('lab-peering', 'Comparing Amazon Virtual Private Cloud (VPC) Peering and AWS Transit Gateway', 180),
+        LAB('lab-vpclog', 'VPC Logging and Troubleshooting', 120),
+        LAB('lab-peered', 'Troubleshooting Network Connectivity in a Peered VPC', 60),
+        COURS('dns', 'Operating DNS on AWS', 270),
+        COURS('global', 'Operating Globally High Performing Networks', 240),
+        LAB('lab-cf', 'Working with Amazon CloudFront for Dynamic Content Acceleration', 90),
+        ÉTAPE('rev5', 'Étape 3 · Domain 5 Review (≈ 1 h 30)', 90),
+        ÉTAPE('prat5', 'Étape 3 · Domain 5 Practice (≈ 1 h)', 60) ] },
     ],
   },
   'aws-dop': {
@@ -139,6 +182,7 @@ export function réglagesParDéfaut(aujourdhui = new Date(), cert = 'aws-dop') {
     dispo: prog.dispo ? [...prog.dispo] : [90, 45, 45, 45, 45, 0, 120],
     séanceMax: prog.séanceMax || 40, heure: '19:30', marge: 10,      // durée max d'une séance, heure de début (export), % de marge
     confiance: {},                                   // id de domaine → 1 à 5
+    acquis: Object.fromEntries((prog.acquisParDéfaut || []).map(id => [id, true])),   // id de sujet → déjà fait (hors plan)
     indispo: [], ajustements: {},                    // dates indisponibles ; date → minutes disponibles ce jour-là
     faites: {},                                      // id de tâche → { date, minutes, note (1-5) }
     épinglées: {},                                   // id de tâche → date choisie à la main
@@ -162,29 +206,47 @@ export function confianceDe(r, id) {
 }
 export function tâches(r) {
   const prog = PROGRAMMES[r.cert]
+  const acquis = r.acquis || {}
   const prio = d => d.poids * (6 - confianceDe(r, d.id))
   const domaines = [...prog.domaines].sort((a, b) => prio(b) - prio(a))
-  const files = domaines.map(d => d.sujets.flatMap(s => {
-    const n = Math.max(1, Math.ceil(s.minutes / r.séanceMax)), m = Math.ceil(s.minutes / n)
-    return Array.from({ length: n }, (_, k) => ({ id: `${d.id}-${s.id}-${k + 1}`, type: s.pratique ? 'pratique' : 'étude', domaine: d.id, sujet: s.id, titre: n > 1 ? `${s.titre} (${k + 1}/${n})` : s.titre, minutes: m }))
-  }))
+  // Séances d'un sujet : découpé en morceaux d'au plus la durée maximale (celle du sujet s'il en a une : 1 h pour un lab).
+  const séances = (d, s) => {
+    const max = s.séance || r.séanceMax
+    const n = Math.max(1, Math.ceil(s.minutes / max)), m = Math.ceil(s.minutes / n)
+    return Array.from({ length: n }, (_, k) => ({ id: `${d.id}-${s.id}-${k + 1}`, type: s.pratique ? 'pratique' : 'étude', domaine: d.id, sujet: s.id, titre: n > 1 ? `${s.titre} (${k + 1}/${n})` : s.titre, minutes: m, dernière: k === n - 1, révision: s.rév !== false }))
+  }
   const étude = []
-  // entrelacement pondéré : le domaine le plus prioritaire revient plus souvent
-  const pas = files.map(() => 0), poids = domaines.map(prio)
-  while (files.some(f => f.length)) {
-    let meilleur = -1
-    files.forEach((f, i) => { if (f.length && (meilleur < 0 || pas[i] / poids[i] < pas[meilleur] / poids[meilleur])) meilleur = i })
-    étude.push(files[meilleur].shift()); pas[meilleur]++
+  if (prog.ordre) {
+    // ordre imposé par le programme (parcours Skill Builder), sans entrelacement ; les acquis sont sautés
+    const lieu = {}
+    for (const d of prog.domaines) for (const s of d.sujets) lieu[s.id] = [d, s]
+    for (const id of prog.ordre) if (lieu[id] && !acquis[id]) étude.push(...séances(...lieu[id]))
+  } else {
+    const files = domaines.map(d => d.sujets.filter(s => !acquis[s.id]).flatMap(s => séances(d, s)))
+    // entrelacement pondéré : le domaine le plus prioritaire revient plus souvent
+    const pas = files.map(() => 0), poids = domaines.map(prio)
+    while (files.some(f => f.length)) {
+      let meilleur = -1
+      files.forEach((f, i) => { if (f.length && (meilleur < 0 || pas[i] / poids[i] < pas[meilleur] / poids[meilleur])) meilleur = i })
+      étude.push(files[meilleur].shift()); pas[meilleur]++
+    }
   }
   // Si aucun jour habituel n'est assez long pour l'examen complet, il est coupé en parties sur des jours proches.
   const plusLongJour = Math.max(1, ...r.dispo)
-  const parts = Math.min(3, Math.max(1, Math.ceil(prog.examen.minutes / plusLongJour)))
-  const blancs = [0.5, 0.72, 0.86].flatMap((f, k) => Array.from({ length: parts }, (_, p) => ({
-    id: parts > 1 ? `blanc-${k + 1}-p${p + 1}` : `blanc-${k + 1}`, groupe: `blanc-${k + 1}`, type: 'blanc', fraction: f,
-    titre: parts > 1 ? `Examen blanc n°${k + 1}, partie ${p + 1}/${parts} (${Math.ceil(prog.examen.questions / parts)} questions, ${Math.ceil(prog.examen.minutes / parts)} min)` : `Examen blanc n°${k + 1} (${prog.examen.questions} questions, ${prog.examen.minutes} min)`,
-    minutes: Math.ceil(prog.examen.minutes / parts),
-  })))
-  const analyses = [1, 2, 3].map(k => ({ id: `analyse-${k}`, type: 'analyse', titre: `Analyse de l'examen blanc n°${k} : relire chaque erreur`, minutes: Math.min(45, r.séanceMax), après: `blanc-${k}` }))
+  const modèles = prog.blancs || [0.5, 0.72, 0.86].map(fraction => ({ fraction }))
+  const détail = (q, m) => `${q ? `${q} questions, ` : ''}${m} min`
+  const blancs = modèles.flatMap((b, k) => {
+    const minutes = b.minutes || prog.examen.minutes
+    const questions = prog.blancs ? b.questions : prog.examen.questions
+    const parts = Math.min(3, Math.max(1, Math.ceil(minutes / plusLongJour)))
+    const nom = b.nom || `Examen blanc n°${k + 1}`
+    return Array.from({ length: parts }, (_, p) => ({
+      id: parts > 1 ? `blanc-${k + 1}-p${p + 1}` : `blanc-${k + 1}`, groupe: `blanc-${k + 1}`, type: 'blanc', fraction: b.fraction, aprèsSujet: b.après, nom, diagnostic: !!b.diagnostic,
+      titre: parts > 1 ? `${nom}, partie ${p + 1}/${parts} (${détail(questions && Math.ceil(questions / parts), Math.ceil(minutes / parts))})` : `${nom} (${détail(questions, minutes)})`,
+      minutes: Math.ceil(minutes / parts),
+    }))
+  })
+  const analyses = modèles.map((b, k) => ({ id: `analyse-${k + 1}`, type: 'analyse', titre: b.nom ? `Analyse : ${b.nom}, relire chaque erreur` : `Analyse de l'examen blanc n°${k + 1} : relire chaque erreur`, minutes: Math.min(45, r.séanceMax), après: `blanc-${k + 1}` }))
   const remédiations = (r.remédiations || []).map(x => ({ id: `remed-${x.domaine}-${x.n}`, type: 'remédiation', domaine: x.domaine, titre: `Rattrapage : ${prog.domaines.find(d => d.id === x.domaine)?.nom}`, minutes: Math.min(60, r.séanceMax), prioritaire: true }))
   const finale = [{ id: 'final-1', type: 'final', titre: 'Révision finale : fiches et pièges', minutes: Math.min(60, r.séanceMax), fin: 2 }, { id: 'final-2', type: 'final', titre: 'Révision légère, logistique de l\'examen (pièce d\'identité, salle ou PC)', minutes: Math.min(30, r.séanceMax), fin: 1 }]
   return { étude, blancs, analyses, remédiations, finale }
@@ -214,8 +276,10 @@ export function planifier(r, aujourdhui = new Date()) {
   const départ = écart(début, auj) > 0 ? auj : début
   const dates = Object.keys(jours).filter(k => écart(départ, k) >= 0 && !jours[k].examen)
   const capUtile = k => Math.round(jours[k].capacité * (1 - r.marge / 100))
+  // une séance plus longue que la capacité utile (un lab d'1 h un jour d'1 h, marge comprise) peut prendre toute la capacité
+  const place = (k, m) => (m > capUtile(k) ? jours[k].capacité : capUtile(k)) - charge(k)
   const placer = (x, àPartirDe = 0, jusquA = dates.length - 1) => {
-    for (let i = Math.max(0, àPartirDe); i <= jusquA; i++) { const k = dates[i]; if (capUtile(k) - charge(k) >= x.minutes) { jours[k].tâches.push(x); return k } }
+    for (let i = Math.max(0, àPartirDe); i <= jusquA; i++) { const k = dates[i]; if (place(k, x.minutes) >= x.minutes) { jours[k].tâches.push(x); return k } }
     return null
   }
   const indexDe = k => Math.max(0, dates.indexOf(k))
@@ -229,37 +293,45 @@ export function planifier(r, aujourdhui = new Date()) {
   const indexBlanc = {}
   const libre = (i, m) => i >= 0 && i < dates.length && jours[dates[i]].capacité - charge(dates[i]) >= m   // un examen blanc peut prendre tout le créneau
   const groupes = [...new Set(t.blancs.map(x => x.groupe))]
-  for (const g of groupes) {
+  // Un examen blanc « après un sujet » (le dernier d'un parcours : l'Official Practice Exam après les révisions de domaine)
+  // est posé une fois l'étude placée, sur le premier créneau libre qui suit la dernière séance de ce sujet.
+  const aprèsSujet = g => t.blancs.find(x => x.groupe === g).aprèsSujet
+  const dernierIndexDe = sujet => dates.reduce((m, k, i) => (jours[k].tâches.some(x => x.sujet === sujet) ? i : m), -1)
+  const poser = g => {
     const parts = t.blancs.filter(x => x.groupe === g)
     const déjà = parts.filter(x => placées.has(x.id)).map(x => indexDe(r.faites[x.id]?.date || r.épinglées[x.id]))
     const reste = parts.filter(x => !placées.has(x.id))
     if (déjà.length) indexBlanc[g] = Math.max(...déjà)
-    if (!reste.length) continue
+    if (!reste.length) return
     // essaie de caser toutes les parties restantes, chacune sur le premier jour libre après la précédente
     const essai = i0 => { const pris = []; let j = i0; for (const x of reste) { while (j < dates.length && !libre(j, x.minutes)) j++; if (j >= dates.length) return null; pris.push(j); j++ } return pris }
     const àIndex = f => Math.floor(écart(début, examen) * f) - écart(début, départ)
     const précédent = groupes.slice(0, groupes.indexOf(g)).reduce((m, h) => Math.max(m, indexBlanc[h] ?? -1), -1)
-    const min = déjà.length ? Math.max(...déjà) + 1 : Math.max(précédent + 2, àIndex(reste[0].fraction - 0.15))
-    const visé = Math.max(min, àIndex(reste[0].fraction))
+    const après = aprèsSujet(g)
+    const min = déjà.length ? Math.max(...déjà) + 1 : après ? Math.max(précédent + 2, dernierIndexDe(après) + 1) : Math.max(précédent + 2, àIndex(reste[0].fraction - 0.15))
+    const visé = après ? min : Math.max(min, àIndex(reste[0].fraction))
     let pris = null
     for (let d = 0; d < dates.length && !pris; d++) for (const i0 of [visé - d, visé + d]) if (!pris && i0 >= min && i0 < dates.length) pris = essai(i0)
-    if (!pris) { débordement.push(...reste); continue }
+    if (!pris) { débordement.push(...reste); return }
     reste.forEach((x, n) => jours[dates[pris[n]]].tâches.push(x))
     indexBlanc[g] = pris.at(-1)
   }
-  for (const x of t.analyses.filter(x => !placées.has(x.id))) if (!placer(x, (indexBlanc[x.après] ?? 0) + 1)) débordement.push(x)
+  for (const g of groupes.filter(g => !aprèsSujet(g))) poser(g)
+  for (const x of t.analyses.filter(x => !placées.has(x.id) && !aprèsSujet(x.après))) if (!placer(x, (indexBlanc[x.après] ?? 0) + 1)) débordement.push(x)
   // 6. étude et pratique, dans l'ordre entrelacé, + révisions espacées
   let curseur = 0
   const révisions = []
   for (const x of t.étude) {
     let dateÉtude = r.faites[x.id]?.date || (placées.has(x.id) ? r.épinglées[x.id] : null)
     if (!dateÉtude) { dateÉtude = placer(x, curseur); if (!dateÉtude) { débordement.push(x); continue } curseur = indexDe(dateÉtude) }
-    if (x.type === 'étude' && x.id.endsWith('-1')) {
+    if (x.type === 'étude' && x.dernière && x.révision) {
       const note = r.faites[x.id]?.note ?? 3
       const délais = note <= 2 ? [1, 3, 7] : note >= 5 ? [7] : [2, 7]
-      délais.forEach((dl, n) => révisions.push({ id: `rev-${x.id}-${n + 1}`, type: 'révision', domaine: x.domaine, titre: `Révision : ${x.titre.replace(/ \(1\/\d+\)$/, '')}`, minutes: 15, dû: iso(ajouter(dateÉtude, dl)) }))
+      délais.forEach((dl, n) => révisions.push({ id: `rev-${x.id}-${n + 1}`, type: 'révision', domaine: x.domaine, titre: `Révision : ${x.titre.replace(/ \(\d+\/\d+\)$/, '')}`, minutes: 15, dû: iso(ajouter(dateÉtude, dl)) }))
     }
   }
+  for (const g of groupes.filter(aprèsSujet)) poser(g)
+  for (const x of t.analyses.filter(x => !placées.has(x.id) && aprèsSujet(x.après))) if (!placer(x, (indexBlanc[x.après] ?? 0) + 1)) débordement.push(x)
   for (const x of révisions) {
     if (r.faites[x.id]) { if (jours[r.faites[x.id].date] && !jours[r.faites[x.id].date].tâches.some(y => y.id === x.id)) jours[r.faites[x.id].date].tâches.push({ ...x, fait: true }); continue }
     if (placées.has(x.id)) { jours[r.épinglées[x.id]].tâches.push({ ...x, épinglée: true }); continue }
@@ -307,7 +379,7 @@ export function semaines(plan) {
       ...s, sujets,
       minutes: s.tâches.reduce((n, t) => n + t.minutes, 0),
       blancs: [...new Set(s.tâches.filter(t => t.type === 'blanc').map(t => t.groupe))].map(groupe => ({
-        groupe, n: Number(groupe.split('-')[1]), total: nbParties[groupe],
+        groupe, n: Number(groupe.split('-')[1]), nom: s.tâches.find(t => t.groupe === groupe).nom, total: nbParties[groupe],
         parties: s.tâches.filter(t => t.groupe === groupe).map(t => Number(t.id.match(/-p(\d+)$/)?.[1] || 1)).sort((a, b) => a - b),
       })),
       finale: s.tâches.some(t => t.type === 'final'),
@@ -321,7 +393,8 @@ export function préparation(r, plan) {
   const dernier = [...(r.blancs || [])].sort((a, b) => (a.date < b.date ? 1 : -1))[0]
   const parDomaine = prog.domaines.map(d => {
     const étude = tâches(r).étude.filter(x => x.domaine === d.id)
-    const total = étude.reduce((s, x) => s + x.minutes, 0), fait = étude.filter(x => r.faites[x.id]).reduce((s, x) => s + x.minutes, 0)
+    const acquisMin = d.sujets.filter(x => (r.acquis || {})[x.id]).reduce((n, x) => n + x.minutes, 0)
+    const total = étude.reduce((s, x) => s + x.minutes, 0) + acquisMin, fait = étude.filter(x => r.faites[x.id]).reduce((s, x) => s + x.minutes, 0) + acquisMin
     const progrès = total ? fait / total : 0
     const blanc = dernier?.domaines?.[d.id] != null ? dernier.domaines[d.id] / 100 : null
     const conf = confianceDe(r, d.id) / 5
@@ -372,7 +445,7 @@ export const heures = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 
 
 // ---------- examens blancs : rattrapage automatique des domaines faibles ----------
 export function ajouterBlanc(r, blanc) {
-  const faibles = Object.entries(blanc.domaines || {}).filter(([, v]) => v < 70).sort((a, b) => a[1] - b[1]).map(([d]) => d)
+  const faibles = blanc.diagnostic ? [] : Object.entries(blanc.domaines || {}).filter(([, v]) => v < 70).sort((a, b) => a[1] - b[1]).map(([d]) => d)
   const n = (r.blancs || []).length + 1
   return { ...r, blancs: [...(r.blancs || []), blanc], remédiations: [...(r.remédiations || []), ...faibles.slice(0, 3).map(d => ({ domaine: d, n }))] }
 }
