@@ -200,8 +200,8 @@ function SectionQuestion({ T, q, p, noter, précédente, suivante }) {
           {q.explication && (
             <div style={bloc}>
               <p style={titre}>📖 Explication détaillée</p>
-              <div style={{ fontSize: 15, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{gras(q.explication)}</div>
-              {q.aRetenir && <p style={{ margin: '12px 0 0', padding: '8px 12px', borderRadius: 10, background: `${T.accent}18`, fontSize: 14.5 }}>💡 <strong>À retenir :</strong> {q.aRetenir}</p>}
+              <div lang="en" style={{ fontSize: 15, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{gras(q.explication)}</div>
+              {q.aRetenir && <p lang="en" style={{ margin: '12px 0 0', padding: '8px 12px', borderRadius: 10, background: `${T.accent}18`, fontSize: 14.5 }}>💡 <strong>À retenir :</strong> {q.aRetenir}</p>}
             </div>
           )}
           {q.console?.length > 0 && (
@@ -212,12 +212,12 @@ function SectionQuestion({ T, q, p, noter, précédente, suivante }) {
                   <li key={i}>
                     <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 10px', borderRadius: 10, background: étapes.has(i) ? '#2e9e6b14' : T.bg, cursor: 'pointer', fontSize: 14.5, lineHeight: 1.5 }}>
                       <input type="checkbox" checked={étapes.has(i)} onChange={() => setÉtapes(s => { const x = new Set(s); if (x.has(i)) x.delete(i); else x.add(i); noter({ étapes: [...x] }); return x })} style={{ width: 20, height: 20, marginTop: 2, accentColor: '#2e9e6b', flexShrink: 0 }} />
-                      <span><strong style={{ fontFamily: grotesk }}>{i + 1}.</strong> {gras(é)}</span>
+                      <span lang="en"><strong style={{ fontFamily: grotesk }}>{i + 1}.</strong> {gras(é)}</span>
                     </label>
                   </li>
                 ))}
               </ol>
-              {q.nettoyage && <p style={{ margin: '10px 0 0', fontSize: 13.5, color: '#b07400' }}>🧹 Nettoyage : {q.nettoyage}</p>}
+              {q.nettoyage && <p lang="en" style={{ margin: '10px 0 0', fontSize: 13.5, color: '#b07400' }}>🧹 Nettoyage : {q.nettoyage}</p>}
               <p style={{ margin: '6px 0 0', fontSize: 12, color: T.textMuted }}>À faire sur un compte d'entraînement, avec une alerte de budget.</p>
             </div>
           )}
