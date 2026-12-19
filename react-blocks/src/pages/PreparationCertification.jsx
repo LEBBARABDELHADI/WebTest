@@ -198,7 +198,7 @@ function Acquis({ T, S, prog, acquis, onChange }) {
 function Liens({ T, prog, espace }) {
   const style = { display: 'inline-flex', alignItems: 'center', minHeight: 34, padding: '0 12px', borderRadius: 17, border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 12.5, textDecoration: 'none' }
   const liens = [prog.prépa && [`/prepa/${prog.prépa}/${espace}`, '📄 Fiche, cartes et labos'], prog.set && [`/set/${prog.set}/${espace}`, `📚 Questions ${prog.code}`]].filter(Boolean)
-  if (!liens.length && !prog.guide && !prog.parcours) return null
+  liens.push([`/plan/${espace}`, '🧭 Planification'])
   return (
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '0 0 12px' }}>
       {liens.map(([to, t]) => <Link key={to} to={to} style={style}>{t}</Link>)}

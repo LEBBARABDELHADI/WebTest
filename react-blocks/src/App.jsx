@@ -46,6 +46,7 @@ const PAGES = {
   PipelinesProjets: () => import('./pages/PipelinesProjets'),
   LabJenkinsAnsible: () => import('./pages/LabJenkinsAnsible'),
   PreparationCertification: () => import('./pages/PreparationCertification'),
+  Planification: () => import('./pages/Planification'),
   Jeux: () => import('./pages/Jeux'),
   SuperPlombier: () => import('./pages/SuperPlombier'),
   Tarzan: () => import('./pages/Tarzan'),
@@ -77,6 +78,7 @@ const JenkinsBasics = charger(PAGES.JenkinsBasics)
 const PipelinesProjets = charger(PAGES.PipelinesProjets)
 const LabJenkinsAnsible = charger(PAGES.LabJenkinsAnsible)
 const PreparationCertification = charger(PAGES.PreparationCertification)
+const Planification = charger(PAGES.Planification)
 const Jeux = charger(PAGES.Jeux)
 const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
@@ -213,6 +215,8 @@ function App() {
       <Route path="/lab-jenkins-ansible/:espace" element={<EspaceRoute Page={LabJenkinsAnsible} />} />
       <Route path="/certification" element={<Navigate to="/certification/perso" replace />} />
       <Route path="/certification/:espace" element={<EspaceRoute Page={PreparationCertification} />} />
+      <Route path="/plan" element={<Navigate to="/plan/perso" replace />} />
+      <Route path="/plan/:espace" element={<EspaceRoute Page={Planification} />} />
       <Route path="/jeux" element={<Navigate to="/jeux/perso" replace />} />
       <Route path="/jeux/:espace" element={<EspaceRoute Page={Jeux} />} />
       <Route path="/jeux/:espace/plombier" element={<EspaceRoute Page={SuperPlombier} />} />

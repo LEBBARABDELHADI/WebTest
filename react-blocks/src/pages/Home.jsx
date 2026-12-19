@@ -11,6 +11,7 @@ import { lireRécents, depuis } from '../lib/recents'
 import { verrouiller } from '../components/Verrou'
 import RechercheGlobale from '../components/RechercheGlobale'
 import { joursAvant, compteÀRebours } from '../lib/certifications'
+import { résumé as résuméPlanification } from '../lib/planification'
 import Sauvegarde from '../components/Sauvegarde'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { useDonnéesFoyer, ajouterRapidement, analyserSaisie, lireLocal } from '../lib/donneesFoyer'
@@ -88,6 +89,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
   if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
   if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
+  if (outil === 'plan') return { titre: 'Planification', icône: 'cible' }
   if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : sous === 'course' ? 'Course' : sous === 'kart' ? 'Kart' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
   if (outil === 'livret2026') return { titre: 'Livret du citoyen 2026', icône: 'livre' }
@@ -222,6 +224,7 @@ export default function Home({ foyerId = 'lebbar' }) {
       return { j, faites: Object.values(r.faites || {}).filter(f => f.date === aujourdhuiLocal()).length }
     } catch { return null }
   })()
+  const planif = (() => { try { return résuméPlanification(JSON.parse(localStorage.getItem(`react-blocs-planification-${espace}`) || '{}')) } catch { return résuméPlanification(null) } })()
   const labFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-lab-jenkins-ansible') || '{}')).filter(Boolean).length } catch { return 0 } })()
   const basesFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins-basics') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const livret = lireLocal('livret', espace)
@@ -271,6 +274,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
     { to: `/certification/${espace}`, icône: 'cible', titre: 'Préparation certification', chiffre: certif ? (certif.j > 0 ? `J-${certif.j}` : '🎯') : '🎓', unité: certif ? 'avant l\'examen' : '', détail: certif ? (certif.faites ? `${certif.faites} séance${certif.faites > 1 ? 's' : ''} faite${certif.faites > 1 ? 's' : ''} aujourd'hui` : 'Voir les séances du jour') : 'Plan CloudOps, DevOps Pro, CKA, Terraform' },
+    { to: `/plan/${espace}`, icône: 'cible', titre: 'Planification', chiffre: planif.restantes, unité: planif.restantes > 1 ? 'tâches à prioriser' : 'tâche à prioriser', détail: planif.premier ? `D'abord : ${planif.premier}` : 'Court, moyen, long terme' },
     { to: `/lab-jenkins-ansible/${espace}`, icône: 'code', titre: 'Lab Jenkins + Ansible', chiffre: `${labFaites}/15`, unité: 'étapes', détail: labFaites ? 'Reprendre le lab' : 'Docker, Gitea, pipeline, Ansible' },
     { to: `/pipelines/${espace}`, icône: 'code', titre: 'Pipelines CI/CD', chiffre: `${pipelinesFaits}/13`, unité: 'étapes', détail: pipelinesFaits ? 'Reprendre les projets' : '8 projets Jenkins + GitLab' },
     { to: `/jeux/${espace}`, icône: 'manette', titre: 'Jeux', chiffre: '🎮', unité: '', détail: 'Super Plombier ou Tarzan' },
@@ -279,7 +283,7 @@ export default function Home({ foyerId = 'lebbar' }) {
 
   // Trois catégories : Learning (apprendre, certifier), Perso (mon quotidien), Tools (outils)
   const CATÉGORIES = {
-    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification'],
+    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification', 'Planification'],
     Perso: ['Programme', 'Notes', 'Habitudes', 'Agenda', 'Jeux'],
     Tools: ['Graph', 'Graphe amélioré', 'Timer', 'Outils DevOps'],
   }
