@@ -4,7 +4,10 @@ import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
+import PanneauSync from '../components/PanneauSync'
 import { TOKEN_KEY, lireFichierBinaire } from '../lib/githubSync'
+import { useDonnéesSynchronisées } from '../lib/synchro'
+import { lireBase, écrireBase } from '../lib/fusion'
 
 // Set de questions AWS CloudOps (SOA-C03). Le contenu (questions en anglais,
 // discussions, explications) est dans le dépôt de données PRIVÉ : il est lu
@@ -15,6 +18,19 @@ import { TOKEN_KEY, lireFichierBinaire } from '../lib/githubSync'
 const CHEMIN = 'react-blocks/src/data/aws-soa-c03.json'
 const CACHE = 'react-blocs-set-soa'
 const CLÉ_PROGRÈS = 'react-blocs-set-soa-progres'
+// Progression (réponses, ⭐ à revoir, étapes console) : sur l'appareil ET dans le dépôt privé, comme les autres pages.
+// Ancien format (avant la synchro) : la carte { n° : {...} } directement ; elle est reprise telle quelle.
+const compléterProgrès = d => {
+  const o = d && typeof d === 'object' && !Array.isArray(d) ? d : {}
+  const brut = o.progrès && typeof o.progrès === 'object' && !Array.isArray(o.progrès) ? o.progrès : (o.version ? {} : o)
+  const progrès = {}
+  for (const [k, v] of Object.entries(brut)) if (/^\d+$/.test(k) && v && typeof v === 'object' && !Array.isArray(v)) progrès[k] = v
+  return { version: 1, progrès }
+}
+const CONFIG_PROGRÈS = { id: 'set-soa-c03', stockage: CLÉ_PROGRÈS, chemin: 'react-blocks/src/data/set-soa-c03-progres.json', données: {}, créerSiAbsent: true }
+// Première ouverture depuis la synchro : la progression déjà sur l'appareil compte comme « à envoyer »
+// (base vide), pour être fusionnée avec celle du dépôt au lieu d'être remplacée.
+const préparerBase = () => { if (lireBase(CLÉ_PROGRÈS) == null) écrireBase(CLÉ_PROGRÈS, JSON.stringify(compléterProgrès({}))) }
 const DOMAINES = { surveillance: '📈 Surveillance', fiabilite: '🛟 Fiabilité', deploiement: '🚀 Déploiement', securite: '🔐 Sécurité', reseau: '🌐 Réseau' }
 const lire = (k, défaut) => { try { return JSON.parse(localStorage.getItem(k)) ?? défaut } catch { return défaut } }
 const gras = t => (t || '').split(/(\*\*[^*]+\*\*)/g).map((m, i) => (m.startsWith('**') ? <strong key={i}>{m.slice(2, -2)}</strong> : m))
@@ -29,7 +45,9 @@ export default function SetQuestions() {
   const [set, setSet] = useState(() => lire(CACHE, null))
   const [erreur, setErreur] = useState('')
   const [chargement, setChargement] = useState(false)
-  const [progrès, setProgrès] = useState(() => lire(CLÉ_PROGRÈS, {}))
+  useState(préparerBase)
+  const { data: suivi, setData: setSuivi, token, statut, erreur: erreurSync, connecter, déconnecter } = useDonnéesSynchronisées(CONFIG_PROGRÈS, compléterProgrès)
+  const progrès = suivi.progrès
   const [filtre, setFiltre] = useState('toutes')
   const [domaine, setDomaine] = useState('')
   const [recherche, setRecherche] = useState('')
@@ -51,10 +69,9 @@ export default function SetQuestions() {
   useEffect(() => { charger() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const questions = set?.questions || []
-  const noter = (num, champs) => setProgrès(p => {
-    const x = { ...p, [num]: { ...(p[num] || {}), ...champs } }
-    try { localStorage.setItem(CLÉ_PROGRÈS, JSON.stringify(x)) } catch { /* ignore */ }
-    return x
+  const noter = (num, champs) => setSuivi(d => {
+    const x = compléterProgrès(d)
+    return { ...x, progrès: { ...x.progrès, [num]: { ...(x.progrès[num] || {}), ...champs } } }
   })
   const liste = useMemo(() => {
     const q = recherche.trim().toLowerCase()
@@ -89,6 +106,7 @@ export default function SetQuestions() {
         <p style={{ fontFamily: grotesk, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', color: T.accent, margin: '0 0 4px', fontWeight: 600 }}>AWS Certified CloudOps Engineer – Associate (SOA-C03)</p>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 30, margin: '0 0 10px', lineHeight: 1.1 }}>📚 Set de questions</h1>
 
+        <PanneauSync statut={statut} erreur={erreurSync} token={token} connecter={connecter} déconnecter={déconnecter} nomFichier="set-soa-c03-progres.json" marginBottom="12px" />
         {!set && (
           <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, padding: 16 }}>
             <p style={{ margin: '0 0 10px', fontSize: 14.5 }}>{chargement ? 'Chargement des questions…' : erreur || 'Aucune question chargée.'}</p>
@@ -120,6 +138,7 @@ export default function SetQuestions() {
               <button onClick={() => liste.length && ouvrir(liste[Math.floor(Math.random() * liste.length)].n)} style={puce(false)} title="Question au hasard">🎲</button>
             </div>
 
+            <p style={{ fontSize: 12.5, color: T.textMuted, margin: '-4px 0 10px' }}>{token ? '💾 Réponses, ⭐ et étapes enregistrées sur cet appareil et dans ton dépôt privé : tu les retrouves sur tous tes appareils.' : '💾 Réponses et ⭐ enregistrées sur cet appareil seulement : connecte ton token pour les retrouver partout.'}</p>
             {/* Une pastille par question (section), repliable */}
             <button onClick={() => setGrille(g => !g)} aria-expanded={grille} style={{ ...puce(false), width: '100%', minHeight: 42, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span>📋 Toutes les questions ({liste.length})</span><span>{grille ? '▲' : '▼'}</span>

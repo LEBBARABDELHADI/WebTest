@@ -81,11 +81,26 @@ export function useDonnéesSynchronisées(config, compléter) {
         écrireBase(config.stockage, dernierEnvoiRef.current)
         if (!àEnvoyer) ignorerÉcritureRef.current = true
         setData(données)
-        if (àEnvoyer) annoncer('Modifications faites hors ligne ajoutées à la version en ligne')
+        // la fusion peut rendre le même objet qu'avant : on déclenche l'envoi explicitement
+        if (àEnvoyer) { annoncer('Modifications faites hors ligne ajoutées à la version en ligne'); setRelance(r => r + 1) }
         setStatut(token ? 'connecté' : 'lecture-seule')
       })
       .catch(err => {
         if (annulé) return
+        // Fichier pas encore créé (nouvel outil, `créerSiAbsent`) : on part d'un fichier vide ; ce qui est déjà
+        // sur l'appareil est gardé et envoyé, et la première écriture crée le fichier.
+        if (err.statut === 404 && token && config.créerSiAbsent) {
+          shaRef.current = null
+          const vide = compléter(config.données)
+          const { données, àEnvoyer } = réconcilier({ distant: vide, local: dataRef.current, base: lireBase(config.stockage) })
+          dernierEnvoiRef.current = JSON.stringify(vide)
+          écrireBase(config.stockage, dernierEnvoiRef.current)
+          if (!àEnvoyer) ignorerÉcritureRef.current = true
+          setData(données)
+          if (àEnvoyer) setRelance(r => r + 1)
+          setStatut('connecté')
+          return
+        }
         setStatut('erreur')
         setErreur(err.message)
       })
