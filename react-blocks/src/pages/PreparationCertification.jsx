@@ -13,6 +13,9 @@ import {
   PROGRAMMES, ICÔNES_TYPE, JOURS, UNE_HEURE_PAR_JOUR, réglagesParDéfaut, compléter, planifier, préparation, trajectoire, ajouterBlanc,
   versIcs, dateConseillée, semaines, iso, ajouter, écart, jour, heures,
 } from '../lib/certification'
+import { compléterPlan } from '../lib/plan/moteur'
+import { idObjectif } from '../lib/plan/certification'
+import CertifUnifiee from '../components/plan/CertifUnifiee'
 
 const CLÉ_FOCUS = 'react-blocs-certif-focus'
 const COULEURS_DOMAINES = ['#f0a839', '#4a9d94', '#5b8dc9', '#8b7ab8', '#e2574c', '#2e9e6b']
@@ -24,10 +27,13 @@ const ÉTATS = { ok: ['✅', 'Dans les temps', '#2e9e6b'], juste: ['⚠️', 'Se
 const CERT_PAR_DÉFAUT = 'aws-cloudops'
 // Plans retirés : l'ancien plan CloudOps (id 'aws-soa') est abandonné, le nouveau suit le parcours Skill Builder (id 'aws-cloudops').
 const ANCIENS = ['aws-soa']
+// Les plans retirés sont gardés dans « anciens » (pour reprendre leur date d'examen), plus dans « certs ».
+// « moteur » : 'ancien' pour réafficher l'ancien moteur d'une certification passée au plan unifié.
 const compléterDonnées = d => {
   const certs = d?.certs && typeof d.certs === 'object' ? { ...d.certs } : {}
-  for (const id of ANCIENS) delete certs[id]
-  return { actif: d?.actif && PROGRAMMES[d.actif] ? d.actif : CERT_PAR_DÉFAUT, certs }
+  const anciens = d?.anciens && typeof d.anciens === 'object' ? { ...d.anciens } : {}
+  for (const id of ANCIENS) if (certs[id]) { anciens[id] = certs[id]; delete certs[id] }
+  return { actif: d?.actif && PROGRAMMES[d.actif] ? d.actif : CERT_PAR_DÉFAUT, certs, anciens, moteur: d?.moteur && typeof d.moteur === 'object' ? d.moteur : {} }
 }
 const lireFocus = () => { try { return JSON.parse(localStorage.getItem(CLÉ_FOCUS) || 'null') } catch { return null } }
 const dateLongue = k => jour(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -42,6 +48,8 @@ export default function PreparationCertification() {
   const { mode, basculer } = useThemeMode()
   const config = useMemo(() => ({ id: espace, stockage: `react-blocs-certification-${espace}`, chemin: `react-blocks/src/data/certification-${espace}.json`, données: {} }), [espace])
   const { data, setData, token, statut, erreur, connecter, déconnecter } = useDonnéesSynchronisées(config, compléterDonnées)
+  const configPlan = useMemo(() => ({ id: `plan-${espace}`, stockage: `react-blocs-plan-${espace}`, chemin: `react-blocks/src/data/plan-${espace}.json`, données: {} }), [espace])
+  const { data: planData, setData: setPlan } = useDonnéesSynchronisées(configPlan, compléterPlan)
   // « aujourd'hui » relu chaque minute (le plan bascule tout seul à minuit)
   const [maintenant, setMaintenant] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t) }, [])
@@ -97,7 +105,11 @@ export default function PreparationCertification() {
         </div>
         <Liens T={T} prog={PROGRAMMES[data.actif]} espace={espace} />
 
-        {!r ? <Démarrage key={data.actif} T={T} S={S} cert={data.actif} auj={auj} onValider={démarrer} /> : (
+        <CertifUnifiee key={`unifie-${data.actif}`} T={T} espace={espace} cert={data.actif} plan={planData} setPlan={fn => setPlan(d => fn(compléterPlan(d)))} brut={data}
+          importé={planData.objectifs.some(o => o.id === idObjectif(data.actif))} unifié={planData.objectifs.some(o => o.id === idObjectif(data.actif)) && data.moteur?.[data.actif] !== 'ancien'}
+          onMoteur={m => setData(d => ({ ...d, moteur: { ...d.moteur, [d.actif]: m } }))} annoncer={afficher} />
+
+        {planData.objectifs.some(o => o.id === idObjectif(data.actif)) && data.moteur?.[data.actif] !== 'ancien' ? null : !r ? <Démarrage key={data.actif} T={T} S={S} cert={data.actif} auj={auj} onValider={démarrer} /> : (
           <>
             <EnTête T={T} S={S} r={r} plan={plan} prép={prép} traj={traj} auj={auj} />
             <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 0, zIndex: 5, background: T.bg, paddingTop: 6 }}>

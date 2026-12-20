@@ -42,6 +42,14 @@ export function construireIndex(lire, foyer, auj) {
       && (c.récurrence === 'quotidienne' || (c.récurrence === 'hebdomadaire' && c.récurrenceJour === jourSemaine))).forEach(c => {
       ajouter(auj, { type: 'quotidienne', espace: étiquette, titre: c.texte.split('\n')[0], fait: faiteLe(c, auj), lien: `/taches/${espace}?carte=${c.id}` })
     })
+    // séances du plan unifié (/plan)
+    try {
+      const plan = JSON.parse(localStorage.getItem(`react-blocs-plan-${espace}`) || 'null')
+      const titres = new Map((plan?.tâches || []).map(x => [x.id, x.titre]))
+      ;(plan?.placements || []).filter(p => titres.has(p.tâcheId) && p.état !== 'manqué').forEach(p => ajouter(p.date, {
+        type: 'planifiée', espace: étiquette, titre: `🧭 ${titres.get(p.tâcheId)}`, détail: `${p.minutes} min`, fait: !!p.fait, retard: !p.fait && p.date < auj, lien: `/plan/${espace}`,
+      }))
+    } catch { /* stockage indisponible */ }
     const m = lire('memoriser', espace)
     const révisions = new Map()
     ;(m.cartes || []).forEach(c => {
