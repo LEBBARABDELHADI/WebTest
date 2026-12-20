@@ -11,7 +11,7 @@ import { LAB0, COMPOSE, SCRIPT_SHELL } from '../../src/lib/jenkins/lab0.js'
 import { MODULE1, JENKINSFILE_HELLO } from '../../src/lib/jenkins/module1.js'
 import MODULE2, { COMPOSE_AGENT, PROXY_SERVICE, NGINX_CONF, DOCKERFILE_CASC, PLUGINS_TXT, CASC_YAML, COMPOSE_CASC, INSTALL_SH, OVERRIDE_CONF } from '../../src/lib/jenkins/module2.js'
 import MODULE3, { BUILD_REPORT_SH } from '../../src/lib/jenkins/module3.js'
-import MODULE4, { JF1, JF2, JF3, JF4, JF5, JF_SCRIPTED, JF_BROKEN_A, JF_BROKEN_B, JF_FIXED } from '../../src/lib/jenkins/module4.js'
+import MODULE4, { JF1, JF2, JF3, JF4, JF5, JF_SCRIPTED, JF_BROKEN_A, JF_BROKEN_B, JF_FIXED, JF_NOTIFY, JF_NOTIFY_EXT, COMPOSE_MAILPIT } from '../../src/lib/jenkins/module4.js'
 import MODULE5, { COMPOSE_GITEA, JF_INVENTORY, BUILD_SH, TEST_SH } from '../../src/lib/jenkins/module5.js'
 import MODULE6, { AGENT_DOCKERFILE, COMPOSE_AGENT_BUILD, POM_XML, CI_SETTINGS, JF_API, JF_WEB, JF_PY, PACKAGE_JSON, OSV_TOML, REQUIREMENTS, REQUIREMENTS_V1 } from '../../src/lib/jenkins/module6.js'
 import MODULE7, { COMPOSE_DOCKER, COMPOSE_AGENT1, DOCKERFILE_AGENT_EXTRAIT, DOCKERFILE, JF_SERVICE, DSL_EXTRAIT, DOCKER_CLEANUP } from '../../src/lib/jenkins/module7.js'
@@ -19,7 +19,7 @@ import MODULE8, { KIND_CLUSTER, RBAC_YAML, JF_K8S_HELLO, DEPLOYMENT_YAML, JF_DEP
 import MODULE9, { COMPOSE_WEB1, DEPLOY_WEB1, SAFE_PIPELINE, LEAKY_PIPELINE, USE_TEAM_TOKEN, SANDBOX_DEMO } from '../../src/lib/jenkins/module9.js'
 import MODULE10, { SITE_YML, JENKINSFILE_ANSIBLE, TF_MAIN, TERRAFORM_RBAC, JENKINSFILE_TERRAFORM, JENKINSFILE_SONAR, JENKINSFILE_NEXUS, CI_SETTINGS as CI_SETTINGS_M10, PROMETHEUS_YML } from '../../src/lib/jenkins/module10.js'
 import MODULE11, { JENKINSFILE_E2E_JAVA, JENKINSFILE_E2E_DOCKER, HOST_VARS_APP2 } from '../../src/lib/jenkins/module11.js'
-import MODULE12, { JENKINSFILE_MAINTENANCE, JENKINSFILE_BACKUP, COMPOSE_OPS1 } from '../../src/lib/jenkins/module12.js'
+import MODULE12, { JENKINSFILE_MAINTENANCE, JENKINSFILE_BACKUP, COMPOSE_OPS1, LIB_STANDARD_PIPELINE, LIB_LAB_VERSION, LIB_SEMVER, JF_ORDERS, JF_BILLING, CASC_LIBRARY, CASC_AUDIT, JF_TRUSTED, LIB_WHERE_AM_I } from '../../src/lib/jenkins/module12.js'
 import MODULE13, { JENKINSFILE_CAPSTONE, ANSIBLE_CAPSTONE_PROXY, APP_JAVA, DOCKERFILE_CAPSTONE } from '../../src/lib/jenkins/module13.js'
 import CONTENU_BASES, { BASICS_FAIL } from '../../src/lib/jenkins/basics.js'
 import { PLAN_BASES, DURÉE_TOTALE, durée } from '../../src/lib/jenkins/basics-plan.js'
@@ -203,7 +203,21 @@ test('module 4 : chaque Jenkinsfile et sa sortie réelle concordent', () => {
   assert.ok(sortie(/pipeline-artifacts #2/).includes('Recording test results'))
   assert.ok(sortie(/version A/).includes('Unknown stage section "sh"'))
   assert.ok(sortie(/version B/).includes("expecting anything but ''\\n''; got it anyway"))
-  assert.equal(MODULE4.find(b => b.t === 'quiz').questions.length, 10)
+  // 4.8 Notifications : Jenkinsfiles exécutés, e-mails réellement reçus, trois erreurs réelles et leurs correctifs.
+  for (const s of ['failure {', 'fixed {', "mail to: 'team@lab.local'", '${env.BUILD_URL}console', 'FAIL_TESTS']) assert.ok(JF_NOTIFY.includes(s), s)
+  for (const s of ['emailext', 'recipientProviders: [requestor()]', '${BUILD_LOG, maxLines=8}', 'attachLog: true']) assert.ok(JF_NOTIFY_EXT.includes(s), s)
+  assert.equal(équilibre(JF_NOTIFY), 0); assert.equal(équilibre(JF_NOTIFY_EXT), 0)
+  assert.equal(yaml.load(COMPOSE_MAILPIT).mailpit.image, 'axllent/mailpit:v1.35.1')
+  const boîte = sortie(/notify-demo — four real builds/)
+  for (const s of ['FAILED: notify-demo #2', 'FAILED: notify-demo #3', 'FIXED: notify-demo #4']) assert.ok(boîte.includes(s), s)
+  assert.ok(!/notify-demo #1/.test(boîte.split('$ curl')[1]), 'aucun e-mail pour le premier succès')
+  assert.ok(sortie(/notify-demo #2 → Console Output/).includes('[Pipeline] mail') && sortie(/notify-demo #2 → Console Output/).endsWith('Finished: FAILURE'))
+  assert.ok(sortie(/Jenkins URL empty/).includes('Console: nullconsole'))
+  assert.ok(sortie(/notify-ext #1/).includes('ClassNotFoundException: hudson.matrix.MatrixBuild'))
+  assert.ok(sortie(/notify-ext #2/).includes('Failed after second try sending email'))
+  assert.ok(sortie(/notify-ext #3/).includes('To: team@lab.local, admin@lab.local') && sortie(/notify-ext #3/).includes('build.log'))
+  assert.ok(tout.some(b => b.t === 'callout' && /[Nn]ot run/.test(b.title ?? '') && /slackSend/.test(b.text)), 'chat : décrit, jamais prétendu exécuté')
+  assert.equal(MODULE4.find(b => b.t === 'quiz').questions.length, 12)
 })
 
 test('module 5 : Gitea, Jenkinsfile GitFlow et sorties réelles concordent', () => {
@@ -484,7 +498,36 @@ test('module 12 : un nœud mis hors ligne et restauré pour de vrai sur une inst
   // Support bundle : documenté, jamais prétendu généré.
   const bundle = tout.filter(b => b.t === 'callout' && /support bundle/i.test(JSON.stringify(b)))
   assert.ok(bundle.some(b => /[Nn]ot run/.test(b.title ?? '') || /[Nn]ot run/.test(b.text)))
-  assert.equal(MODULE12.find(b => b.t === 'quiz').questions.length, 10)
+  // 12.8 Shared Library : code de la bibliothèque, déclaration JCasC, versions épinglées, erreur réelle, code de confiance.
+  for (const s of ['def call(Map config = [:])', "stage('Security scan')", 'labVersion(', "libraryResource('org/lab/version.txt')", 'notifyTeam(']) assert.ok(LIB_STANDARD_PIPELINE.includes(s), s)
+  assert.ok(LIB_LAB_VERSION.includes('import org.lab.Semver') && LIB_SEMVER.startsWith('package org.lab') && LIB_SEMVER.includes('implements Serializable'))
+  assert.ok(JF_ORDERS.startsWith("@Library('lab-lib') _") && JF_BILLING.startsWith("@Library('lab-lib@v1.1.0') _"))
+  const lib = yaml.load(CASC_LIBRARY).unclassified.globalLibraries.libraries[0]
+  assert.equal(lib.name, 'lab-lib'); assert.equal(lib.defaultVersion, 'v1.0.0'); assert.equal(lib.allowVersionOverride, true)
+  assert.equal(lib.retriever.modernSCM.scm.git.credentialsId, 'gitea-bot')
+  assert.ok(sortie(/orders-api #1/).includes('Loading library lab-lib@v1.0.0') && sortie(/orders-api #1/).includes('Pipeline provided by lab-lib 1.0.0'))
+  const deux = sortie(/Both services, built right after the release/)
+  assert.ok(deux.includes('Found match: refs/tags/v1.1.0') && deux.includes('{ (Security scan)') && deux.includes('Pipeline provided by lab-lib 1.0.0'))
+  assert.ok(sortie(/lib-version-typo #1/).includes('ERROR: No version v1.2.0 found for library lab-lib'))
+  assert.ok(JF_TRUSTED.includes("@Library('lab-lib@demo-trusted') _") && LIB_WHERE_AM_I.includes("new File('/etc/hostname')"))
+  const confiance = sortie(/trusted-vs-sandbox #1/)
+  assert.ok(confiance.includes('Read by the library, on the controller: 5189db5881f4') && confiance.includes('Scripts not permitted to use new java.io.File java.lang.String'))
+  // 12.9 Sauvegarde chiffrée et restauration prouvée (empreinte du secret identique, jamais sa valeur).
+  const chiffre = sortie(/on the Docker host/)
+  for (const s of ['age encrypted file, X25519 recipient', 'not in gzip format', 'secrets/master.key', 'no identity matched any of the recipients']) assert.ok(chiffre.includes(s), s)
+  assert.ok(!/AGE-SECRET-KEY/.test(JSON.stringify(MODULE12)), 'la clé privée n\'apparaît jamais')
+  assert.ok(sortie(/Restore drill on :8082/).includes('RESTORE_EXTRACTED') && sortie(/Restore drill on :8082/).includes('alice login: HTTP 200'))
+  const emp = sortie(/credential decrypts to the same value/).split('\n')
+  assert.equal(emp.length, 2); assert.equal(emp[0].split('gitea-bot:')[1], emp[1].split('gitea-bot:')[1])
+  // 12.10 Audit Trail : qui a modifié, qui a supprimé.
+  assert.ok(yaml.load(CASC_AUDIT).unclassified['audit-trail'].loggers[0].logFile.log.endsWith('audit-%g.log'))
+  const audit = sortie(/audit-\*\.log\* \(real lines, filtered\)/)
+  assert.ok(audit.includes('/job/orders-api/configSubmit by alice') && audit.includes('/job/trusted-vs-sandbox/doDelete by admin'))
+  // 12.11 Montée de version et retour arrière réels.
+  assert.ok(sortie(/Your terminal, in the lab folder/).includes('JENKINS_TAG=2.580.3-lts-jdk21') && sortie(/Checks after the upgrade/).includes('X-Jenkins: 2.580.3'))
+  const retour = tout.filter(b => b.t === 'cmd' && /m12x_jenkins_home_rollback/.test(b.out ?? '')).map(b => b.out).join('\n')
+  assert.ok(retour.includes('X-Jenkins: 2.580.2') && retour.includes('"number":3'))
+  assert.equal(MODULE12.find(b => b.t === 'quiz').questions.length, 14)
 })
 
 test('module 13 : le projet capstone chaîne les huit outils dans un seul pipeline réel', () => {

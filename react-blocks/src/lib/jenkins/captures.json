@@ -6180,5 +6180,460 @@
    "version": "3.98.1 (OSS)",
    "image": "sonatype/nexus3:3.98.1"
   }
+ },
+ "m4-17-mailer-config": {
+  "fichier": "m4-17-mailer-config.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "E-mail Notification: used by the mail step",
+    "x": 9.22,
+    "y": 36.29,
+    "l": 80.63,
+    "h": 4
+   },
+   {
+    "n": 2,
+    "libellé": "SMTP server",
+    "x": 9.22,
+    "y": 46.16,
+    "l": 80.63,
+    "h": 5.75
+   },
+   {
+    "n": 3,
+    "libellé": "Default user e-mail suffix",
+    "x": 9.22,
+    "y": 57.79,
+    "l": 80.63,
+    "h": 5.75
+   },
+   {
+    "n": 4,
+    "libellé": "Test configuration by sending a test e-mail",
+    "x": 9.22,
+    "y": 71.99,
+    "l": 24.6,
+    "h": 3.75
+   }
+  ]
+ },
+ "m4-18-emailext-config": {
+  "fichier": "m4-18-emailext-config.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Extended E-mail Notification: its OWN SMTP server",
+    "x": 9.22,
+    "y": 8.28,
+    "l": 80.63,
+    "h": 4
+   },
+   {
+    "n": 2,
+    "libellé": "SMTP server: mailpit",
+    "x": 9.22,
+    "y": 18.16,
+    "l": 80.63,
+    "h": 5.75
+   },
+   {
+    "n": 3,
+    "libellé": "SMTP Port: 1025",
+    "x": 9.22,
+    "y": 29.78,
+    "l": 80.63,
+    "h": 5.75
+   }
+  ]
+ },
+ "m4-19-jenkins-url": {
+  "fichier": "m4-19-jenkins-url.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Jenkins URL: used in every link of every e-mail",
+    "x": 9.22,
+    "y": 18.17,
+    "l": 80.63,
+    "h": 5.75
+   },
+   {
+    "n": 2,
+    "libellé": "System Admin e-mail address: the sender",
+    "x": 9.22,
+    "y": 33.92,
+    "l": 80.63,
+    "h": 5.75
+   }
+  ]
+ },
+ "m4-20-mailpit-inbox": {
+  "fichier": "m4-20-mailpit-inbox.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "http://localhost:8025/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "FAILED #2: the first failure",
+    "x": 38.28,
+    "y": 36.69,
+    "l": 12.74,
+    "h": 3.13
+   },
+   {
+    "n": 2,
+    "libellé": "FAILED #3: failed again, mailed again",
+    "x": 38.28,
+    "y": 29.64,
+    "l": 13.28,
+    "h": 3.13
+   },
+   {
+    "n": 3,
+    "libellé": "FIXED #4: back to normal",
+    "x": 38.28,
+    "y": 22.59,
+    "l": 12.79,
+    "h": 3.13
+   },
+   {
+    "n": 4,
+    "libellé": "emailext: to the team and to who started the build",
+    "x": 38.28,
+    "y": 8.5,
+    "l": 11.37,
+    "h": 3.13
+   }
+  ],
+  "outil": {
+   "nom": "Mailpit",
+   "version": "1.35.1",
+   "image": "axllent/mailpit:v1.35.1"
+  }
+ },
+ "m4-21-mailpit-emailext": {
+  "fichier": "m4-21-mailpit-emailext.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "http://localhost:8025/view/…",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "To: the list + the requester (admin)",
+    "x": 44.23,
+    "y": 11.75,
+    "l": 9.13,
+    "h": 3.13
+   },
+   {
+    "n": 2,
+    "libellé": "The last lines of the log, in the body",
+    "x": 25.31,
+    "y": 32.5,
+    "l": 74.69,
+    "h": 29.04
+   },
+   {
+    "n": 3,
+    "libellé": "build.log attached",
+    "x": 89.88,
+    "y": 8.25,
+    "l": 8.56,
+    "h": 4.5
+   }
+  ],
+  "outil": {
+   "nom": "Mailpit",
+   "version": "1.35.1",
+   "image": "axllent/mailpit:v1.35.1"
+  }
+ },
+ "m12-10-library-config": {
+  "fichier": "m12-10-library-config.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Name: what a Jenkinsfile writes in @Library(...)",
+    "x": 10.39,
+    "y": 31.99,
+    "l": 78.28,
+    "h": 5.75
+   },
+   {
+    "n": 2,
+    "libellé": "Default version: a Git tag",
+    "x": 10.39,
+    "y": 43.62,
+    "l": 78.28,
+    "h": 5.75
+   },
+   {
+    "n": 3,
+    "libellé": "Jenkins resolved the tag to a real commit",
+    "x": 10.39,
+    "y": 49.87,
+    "l": 78.28,
+    "h": 3.62
+   },
+   {
+    "n": 4,
+    "libellé": "Allow default version to be overridden",
+    "x": 12.97,
+    "y": 59.94,
+    "l": 20.51,
+    "h": 3.75
+   },
+   {
+    "n": 5,
+    "libellé": "Retrieval method: Modern SCM",
+    "x": 10.39,
+    "y": 77.97,
+    "l": 78.28,
+    "h": 5.75
+   }
+  ]
+ },
+ "m12-11-library-git": {
+  "fichier": "m12-11-library-git.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Project Repository: the library repo in Gitea",
+    "x": 15.39,
+    "y": 31.98,
+    "l": 73.28,
+    "h": 5.75
+   },
+   {
+    "n": 2,
+    "libellé": "Credentials: the read-only bot token",
+    "x": 15.39,
+    "y": 43.6,
+    "l": 65.57,
+    "h": 5.75
+   }
+  ]
+ },
+ "m12-12-gitea-library": {
+  "fichier": "m12-12-gitea-library.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "http://localhost:3000/lab/jenkins-shared-lib",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "vars/: one file = one pipeline step",
+    "x": 4.84,
+    "y": 54.2,
+    "l": 2.84,
+    "h": 3.5
+   },
+   {
+    "n": 2,
+    "libellé": "src/: Groovy classes (org.lab.Semver)",
+    "x": 4.84,
+    "y": 49.57,
+    "l": 6.28,
+    "h": 3.5
+   },
+   {
+    "n": 3,
+    "libellé": "resources/: files read with libraryResource",
+    "x": 4.84,
+    "y": 44.95,
+    "l": 9.83,
+    "h": 3.5
+   },
+   {
+    "n": 4,
+    "libellé": "Tags: the releases services pin",
+    "x": 50.08,
+    "y": 28.45,
+    "l": 24.53,
+    "h": 5.13
+   }
+  ],
+  "outil": {
+   "nom": "Gitea",
+   "version": "28.4.0",
+   "image": "docker.gitea.com/gitea:28.4.0"
+  }
+ },
+ "m12-13-billing-stages": {
+  "fichier": "m12-13-billing-stages.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/job/billing-api/2/stages/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Build",
+    "x": 32.19,
+    "y": 26.25,
+    "l": 0.7,
+    "h": 1.13
+   },
+   {
+    "n": 2,
+    "libellé": "Test",
+    "x": 43.13,
+    "y": 26.25,
+    "l": 0.7,
+    "h": 1.13
+   },
+   {
+    "n": 3,
+    "libellé": "Security scan: new in lab-lib 1.1.0",
+    "x": 54.06,
+    "y": 26.25,
+    "l": 0.7,
+    "h": 1.13
+   },
+   {
+    "n": 4,
+    "libellé": "Package",
+    "x": 65,
+    "y": 26.25,
+    "l": 0.7,
+    "h": 1.13
+   }
+  ]
+ },
+ "m12-14-audit-config": {
+  "fichier": "m12-14-audit-config.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/configure",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "Audit Trail, in Manage Jenkins → System",
+    "x": 9.22,
+    "y": 8.3,
+    "l": 80.63,
+    "h": 4
+   },
+   {
+    "n": 2,
+    "libellé": "Log Location (%g = rotation number)",
+    "x": 10.39,
+    "y": 28.55,
+    "l": 78.28,
+    "h": 5.75
+   },
+   {
+    "n": 3,
+    "libellé": "Rotation: 10 MB per file",
+    "x": 10.39,
+    "y": 40.17,
+    "l": 78.28,
+    "h": 5.75
+   },
+   {
+    "n": 4,
+    "libellé": "Keep 5 files",
+    "x": 10.39,
+    "y": 51.8,
+    "l": 78.28,
+    "h": 5.75
+   }
+  ]
+ },
+ "m12-15-version-before": {
+  "fichier": "m12-15-version-before.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/about/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "The running version of the controller",
+    "x": 9.22,
+    "y": 13.5,
+    "l": 68.5,
+    "h": 3.25
+   }
+  ]
+ },
+ "m12-16-quiet-down": {
+  "fichier": "m12-16-quiet-down.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "The controller is preparing for shutdown: no new build starts",
+    "x": 28.28,
+    "y": 7.75,
+    "l": 70,
+    "h": 5.38
+   },
+   {
+    "n": 2,
+    "libellé": "The queue says it too, with a way to cancel",
+    "x": 0.55,
+    "y": 36.1,
+    "l": 26.25,
+    "h": 7.5
+   },
+   {
+    "n": 3,
+    "libellé": "No build running on agent-1: safe to stop",
+    "x": 23.42,
+    "y": 50.7,
+    "l": 2.13,
+    "h": 3.25
+   }
+  ]
+ },
+ "m12-17-version-after": {
+  "fichier": "m12-17-version-after.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/about/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "The running version of the controller",
+    "x": 9.22,
+    "y": 13.5,
+    "l": 68.5,
+    "h": 3.25
+   }
+  ]
+ },
+ "m12-18-version-rollback": {
+  "fichier": "m12-18-version-rollback.jpg",
+  "largeur": 1920,
+  "hauteur": 1200,
+  "url": "/manage/about/",
+  "marqueurs": [
+   {
+    "n": 1,
+    "libellé": "The running version of the controller",
+    "x": 9.22,
+    "y": 13.5,
+    "l": 68.5,
+    "h": 3.25
+   }
+  ]
  }
 }

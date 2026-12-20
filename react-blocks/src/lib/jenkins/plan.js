@@ -50,11 +50,11 @@ export const PLAN = [
     tp: ['Lab 3.1 — A parameterized Freestyle job', 'Lab 3.2 — Use a secret text credential without leaking it', 'Lab 3.3 — Trigger and follow a build from the command line'],
   },
   {
-    id: 'm4', num: 'Module 4', titre: 'Jenkins Pipeline', niveau: 'intermédiaire', durée: '5 h', disponible: true,
-    résumé: 'Pipeline as code: Declarative vs Scripted, the Jenkinsfile structure, variables, when, parameters, error handling and artifacts — with commented Jenkinsfiles.',
-    objectifs: ['Write Declarative pipelines from scratch', 'Read and adapt Scripted pipelines', 'Use variables, parameters and when conditions', 'Handle errors with post and try/catch', 'Archive and reuse artifacts'],
-    sujets: ['What is a Pipeline?', 'Scripted vs Declarative', 'Jenkinsfile structure', 'pipeline, agent, stages, stage, steps', 'Variables', 'when', 'Parameters', 'post, try/catch', 'Artifacts'],
-    tp: ['Lab 4.1 — Five Jenkinsfiles of growing complexity', 'Lab 4.2 — Fix a broken pipeline'],
+    id: 'm4', num: 'Module 4', titre: 'Jenkins Pipeline', niveau: 'intermédiaire', durée: '5 h 30', disponible: true,
+    résumé: 'Pipeline as code: Declarative vs Scripted, the Jenkinsfile structure, variables, when, parameters, error handling, artifacts and e-mail notifications — with commented Jenkinsfiles and real e-mails caught by a test mail server.',
+    objectifs: ['Write Declarative pipelines from scratch', 'Read and adapt Scripted pipelines', 'Use variables, parameters and when conditions', 'Handle errors with post and try/catch', 'Archive and reuse artifacts', 'Notify the team by e-mail when a build fails and when it is fixed'],
+    sujets: ['What is a Pipeline?', 'Scripted vs Declarative', 'Jenkinsfile structure', 'pipeline, agent, stages, stage, steps', 'Variables', 'when', 'Parameters', 'post, try/catch', 'Artifacts', 'Notifications (mail, Extended E-mail)'],
+    tp: ['Lab 4.1 — Five Jenkinsfiles of growing complexity', 'Lab 4.2 — Fix a broken pipeline', 'Lab 4.3 — An e-mail when it breaks, another when it is fixed'],
   },
   {
     id: 'm5', num: 'Module 5', titre: 'Git integration', niveau: 'intermédiaire', durée: '4 h', disponible: true,
@@ -106,11 +106,11 @@ export const PLAN = [
     tp: ['Lab 11.1: Java build, test, quality gate, publish — in one pipeline', 'Lab 11.2: Docker build and registry push, a second registry documented', 'Lab 11.3: one pipeline triggers a Kubernetes deployment automatically', 'Lab 11.4: Ansible host_vars, a real per-server difference', 'Lab 11.5: dependency scan + image scan + a security gate that can really stop a release'],
   },
   {
-    id: 'm12', num: 'Module 12', titre: 'Administration and operations', niveau: 'expert', durée: '5 h', disponible: true,
-    résumé: 'The same controller and agents, operated for real: a new agent node taken offline for maintenance with a real queue reacting to it, a scoped backup proven by restoring it on a disposable instance, real logs, a real plugin update with a real Safe Restart, real Prometheus numbers under load, and a real disk-space admin warning, deliberately provoked and reverted.',
-    objectifs: ['Add a node with labels and take it offline for maintenance without failing a single build', 'Back up JENKINS_HOME on purpose, scoped, and prove the restore on a disposable instance', 'Read real logs with a targeted recorder, and know what a support bundle needs', 'Update a plugin for real and understand what Safe Restart actually waits for', 'Read real executor and queue metrics under real load'],
-    sujets: ['Agents and nodes', 'Resources', 'Backup and restore', 'Logs', 'Maintenance', 'Upgrades', 'Plugins', 'Performance', 'Troubleshooting'],
-    tp: ['Lab 12.1: a new agent with labels, taken offline for maintenance', 'Lab 12.2: a backup proven by a real restore on a disposable instance', 'Exercise: logs, plugins, performance, disk space'],
+    id: 'm12', num: 'Module 12', titre: 'Administration and operations', niveau: 'expert', durée: '7 h', disponible: true,
+    résumé: 'The same controller and agents, operated for real: a new agent node taken offline for maintenance with a real queue reacting to it, a scoped backup proven by restoring it on a disposable instance, real logs, a real plugin update with a real Safe Restart, real Prometheus numbers under load, a real disk-space admin warning, deliberately provoked and reverted — then a Shared Library released in two versions, an encrypted backup proven by a restore, an audit trail of who changed what, and a real controller upgrade rolled back from its backup.',
+    objectifs: ['Add a node with labels and take it offline for maintenance without failing a single build', 'Back up JENKINS_HOME on purpose, scoped, and prove the restore on a disposable instance', 'Read real logs with a targeted recorder, and know what a support bundle needs', 'Update a plugin for real and understand what Safe Restart actually waits for', 'Read real executor and queue metrics under real load', 'Share pipeline code with a versioned Shared Library and know why it is trusted', 'Encrypt backups that contain secrets, and record who did what', 'Upgrade the controller and roll it back with evidence'],
+    sujets: ['Agents and nodes', 'Resources', 'Backup and restore', 'Logs', 'Maintenance', 'Upgrades', 'Plugins', 'Performance', 'Troubleshooting', 'Shared Libraries', 'Encrypted backups', 'Audit trail', 'Rollback'],
+    tp: ['Lab 12.1: a new agent with labels, taken offline for maintenance', 'Lab 12.2: a backup proven by a real restore on a disposable instance', 'Lab 12.3: a Shared Library for two services', 'Lab 12.4: encrypted backup, audited changes', 'Lab 12.5: upgrade the controller, then roll back', 'Exercise: logs, plugins, performance, disk space'],
   },
   {
     id: 'm13', num: 'Module 13', titre: 'Final professional project', niveau: 'expert', durée: '4 h', disponible: true,
