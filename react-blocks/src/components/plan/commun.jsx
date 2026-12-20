@@ -1,7 +1,7 @@
 // Briques communes des vues du plan unifié.
 import { useEffect, useState } from 'react'
 import { grotesk } from '../../lib/theme'
-import { STATUTS, heures, appliquerArbitrage, arrêter, pause, reprendre } from '../../lib/plan/moteur'
+import { STATUTS, PRIORITÉS, priorité, heures, appliquerArbitrage, arrêter, pause, reprendre } from '../../lib/plan/moteur'
 
 export const Pastille = ({ couleur, taille = 9 }) => <span aria-hidden="true" style={{ flex: 'none', display: 'inline-block', width: taille, height: taille, borderRadius: 2, background: couleur, transform: 'translateY(-1px)' }} />
 export const Statut = ({ statut }) => <span title={STATUTS[statut]?.[1]}>{STATUTS[statut]?.[0]}</span>
@@ -86,3 +86,35 @@ export function AjoutTemps({ ctx, onAjouter }) {
   )
 }
 
+// Durée libre : heures + minutes, avec des raccourcis.
+export function ChampDuree({ ctx, minutes, onChange, id = 'duree' }) {
+  const { S, T } = ctx
+  const h = Math.floor(minutes / 60), m = minutes % 60
+  const régler = (hh, mm) => onChange(Math.max(5, hh * 60 + mm))
+  const heuresListe = [...new Set([...Array.from({ length: 13 }, (_, i) => i), 15, 20, 25, 30, 40, 50, 60, 80, 100, h])].sort((a, b) => a - b)
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <select id={`${id}-h`} aria-label="Heures" value={h} onChange={e => régler(Number(e.target.value), m)} style={{ ...S.champ, width: 92 }}>{heuresListe.map(x => <option key={x} value={x}>{x} h</option>)}</select>
+        <select id={`${id}-m`} aria-label="Minutes" value={m - (m % 5)} onChange={e => régler(h, Number(e.target.value))} style={{ ...S.champ, width: 100 }}>{Array.from({ length: 12 }, (_, i) => i * 5).map(x => <option key={x} value={x}>{String(x).padStart(2, '0')} min</option>)}</select>
+        <span style={{ ...S.méta, fontWeight: 700, color: T.text }}>= {heures(minutes)}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {[15, 30, 60, 90, 120, 240].map(x => <button key={x} type="button" onClick={() => onChange(x)} aria-pressed={minutes === x} style={{ ...S.petit, minHeight: 36, background: minutes === x ? T.accent : T.surface, color: minutes === x ? T.accentText : T.text }}>{heures(x)}</button>)}
+      </div>
+    </div>
+  )
+}
+
+// Priorité choisie par l'utilisateur (passe avant le calcul automatique).
+export function ChoixPriorite({ ctx, valeur, onChange }) {
+  const { S } = ctx
+  return (
+    <div>
+      <div role="radiogroup" aria-label="Priorité" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {PRIORITÉS.map(p => <button key={p.id} type="button" role="radio" aria-checked={valeur === p.id} onClick={() => onChange(p.id)} style={S.puce(valeur === p.id)}>{p.emoji} {p.nom}</button>)}
+      </div>
+      <p style={{ ...S.méta, margin: '6px 0 0' }}>{priorité(valeur).aide}</p>
+    </div>
+  )
+}

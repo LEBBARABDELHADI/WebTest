@@ -1,7 +1,7 @@
 // Vue « Aujourd'hui » : le planning accepté du jour, le minuteur, la replanification à valider et les alertes.
 import { useState } from 'react'
 import { grotesk } from '../../lib/theme'
-import { parId, réalisés, restantDe, statutEffectif, faireSéance, ajouterSession, démarrer, valider, ajouter, heures, dateCourte, raisons, terminer, peutTerminer } from '../../lib/plan/moteur'
+import { parId, réalisés, restantDe, statutEffectif, faireSéance, ajouterSession, démarrer, valider, ajouter, heures, dateCourte, raisons, terminer, peutTerminer, priorité } from '../../lib/plan/moteur'
 import { Alertes, Minuteur, AjoutTemps, Pastille } from './commun'
 import { horizon } from './outils'
 
@@ -41,7 +41,7 @@ export function CarteSeance({ ctx, p, t, aujourdhui = false }) {
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${T.border}`, opacity: fait ? 0.6 : 1 }}>
       <div style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, background: h.couleur, flex: 'none' }} />
       <button onClick={() => ouvrirTâche(t.id)} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', color: T.text, cursor: 'pointer', padding: 0, minHeight: 44 }}>
-        <span style={{ display: 'block', fontSize: 14.5, fontWeight: 650, lineHeight: 1.35, textDecoration: fait ? 'line-through' : 'none' }}>{t.titre}</span>
+        <span style={{ display: 'block', fontSize: 14.5, fontWeight: 650, lineHeight: 1.35, textDecoration: fait ? 'line-through' : 'none' }}>{t.priorité !== 'auto' ? `${priorité(t.priorité).emoji} ` : ''}{t.titre}</span>
         <span style={{ display: 'block', ...S.méta, marginTop: 2 }}>{heures(p.minutes)}{obj ? ` · ${obj.titre}` : ''}{p.épinglé ? ' · 📌' : ''}{p.état === 'manqué' ? ' · manquée' : ''}{pr && !fait ? ` · ${raisons(pr)[0]}` : ''}</span>
       </button>
       {aujourdhui && !fait && (

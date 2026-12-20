@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {
   compléterPlan, nouvelleTâche, nouvelObjectif, planifier, proposition, valider, déplacer, faireSéance, ajouterSession, terminer,
   peutTerminer, statutEffectif, parId, réalisés, avancement, cycle, créeraitCycle, démarrer, pause, reprendre, arrêter, répartition,
-  priorités, raisons, versIcs, bilanSemaine, ajouter, lundi, appliquerArbitrage,
+  priorités, raisons, versIcs, bilanSemaine, ajouter, lundi, appliquerArbitrage, supprimerTâche, dupliquerTâche,
 } from '../../src/lib/plan/moteur.js'
 import { importerCertification, tâchesDuProgramme, avancementCertification, migrerPlanification, idTâche } from '../../src/lib/plan/certification.js'
 import { PROGRAMMES } from '../../src/lib/certification.js'
@@ -281,4 +281,77 @@ test('migration de l\'ancienne Planification, export .ics et bilan de semaine', 
   assert.match(ics, /BEGIN:VCALENDAR/); assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, v.placements.length)
   const b = bilanSemaine(faireSéance(v, v.placements[0].id, 60, AUJ), lundi(AUJ))
   assert.equal(b.fait, 60); assert.ok(b.prévu >= 60)
+})
+
+// ---------- tâches personnelles : priorité choisie, date de fin, manipulation ----------
+// Une certification en retard (examen dans 20 jours, 40 h de travail à 1 h/jour) occupe tout le temps libre.
+const certEnRetard = autres => {
+  const o = nouvelObjectif({ id: 'cert', titre: 'Certif', type: 'certification', échéance: ajouter(AUJ, 20) })
+  return compléterPlan({ objectifs: [o], tâches: [T('c', { objectifId: 'cert', estimation: 2400, ordre: 1 }), ...autres] })
+}
+
+test('priorité choisie : « en premier » passe avant une certification en retard, « auto » attend', () => {
+  const auto = planifier(certEnRetard([T('cv', { estimation: 90, ordre: 2 })]), AUJ)
+  assert.ok(premier(auto, 'cv') > ajouter(AUJ, 19), 'auto : la certification menacée passe d\'abord')
+  const d = certEnRetard([T('cv', { estimation: 90, ordre: 2, priorité: 'premier' })])
+  const r = planifier(d, AUJ)
+  assert.deepEqual(placementsDe(r, 'cv').map(p => p.date), [AUJ, ajouter(AUJ, 1)], 'en premier : 1 h aujourd\'hui, 30 min demain')
+  capacitéRespectée(d, r); rienNeDisparaît(d, r)
+  const p = priorités(d, AUJ).find(x => x.t.id === 'cv')
+  assert.ok(p.composantes.some(c => c.clé === 'choix' && c.points === 40), 'la raison est affichée')
+})
+
+test('priorité choisie : haute avant auto, basse après, quelle que soit la valeur calculée', () => {
+  const d = plan([T('a', { valeur: 5, importance: 5, estimation: 60 }), T('b', { valeur: 1, importance: 1, estimation: 60, priorité: 'haute' }), T('z', { valeur: 5, importance: 5, estimation: 60, priorité: 'basse', ordre: 0 })])
+  const r = planifier(d, AUJ)
+  assert.deepEqual(['b', 'a', 'z'].map(id => premier(r, id)), [AUJ, ajouter(AUJ, 1), ajouter(AUJ, 2)])
+  assert.equal(priorités(d, AUJ)[0].t.id, 'b')
+  assert.equal(compléterPlan({ tâches: [{ id: 'x', titre: 'x', priorité: 'n\'importe quoi' }] }).tâches[0].priorité, 'auto', 'valeur inconnue → auto')
+})
+
+test('date de fin d\'une tâche : respectée si possible, sinon alerte avec arbitrages', () => {
+  const ok = planifier(plan([T('cv', { estimation: 120, échéance: ajouter(AUJ, 5) })]), AUJ)
+  assert.ok(dernier(ok, 'cv') <= ajouter(AUJ, 5)); assert.equal(ok.finLe.get('cv'), ajouter(AUJ, 1))
+  assert.ok(!ok.alertes.some(a => a.type === 'date-de-fin'))
+  // même face à une certification en retard, l'échéance la plus proche passe d'abord
+  const face = planifier(certEnRetard([T('cv', { estimation: 120, échéance: ajouter(AUJ, 3), ordre: 2 })]), AUJ)
+  assert.ok(dernier(face, 'cv') <= ajouter(AUJ, 3)); assert.ok(!face.alertes.some(a => a.type === 'date-de-fin'))
+  // impossible : 5 h avant après-demain avec 1 h par jour
+  let d = plan([T('cv', { estimation: 300, échéance: ajouter(AUJ, 2) })])
+  const r = planifier(d, AUJ)
+  const a = r.alertes.find(x => x.type === 'date-de-fin')
+  assert.ok(a, 'la date de fin intenable est signalée'); assert.match(a.texte, /finirait le .* après sa date de fin/)
+  assert.deepEqual(a.arbitrages.map(x => x.type), ['prioriser', 'décaler-tâche'])
+  assert.equal(appliquerArbitrage(d, a.arbitrages[0]).tâches[0].priorité, 'premier')
+  d = appliquerArbitrage(d, a.arbitrages[1])
+  assert.equal(d.tâches[0].échéance, ajouter(AUJ, 4))
+  assert.ok(!planifier(d, AUJ).alertes.some(x => x.type === 'date-de-fin'), 'date repoussée : plus d\'alerte')
+})
+
+test('repousser une date de fin : la nouvelle date tient, même si d\'autres tâches passent alors devant', () => {
+  // le CV (haute, fin dans 3 j) et le projet (5 h pour demain) : repousser le projet le rend moins urgent que le CV
+  const d = plan([T('cv', { estimation: 150, échéance: ajouter(AUJ, 3), priorité: 'haute', ordre: 1 }), T('projet', { estimation: 300, échéance: ajouter(AUJ, 1), ordre: 2 })])
+  const a = planifier(d, AUJ).alertes.find(x => x.type === 'date-de-fin' && x.tâches[0] === 'projet')
+  const arb = a.arbitrages.find(x => x.type === 'décaler-tâche')
+  const d2 = appliquerArbitrage(d, arb)
+  const r2 = planifier(d2, AUJ)
+  assert.ok(!r2.alertes.some(x => x.type === 'date-de-fin'), `plus d'alerte après report au ${arb.date}`)
+  assert.ok(r2.finLe.get('projet') <= arb.date && r2.finLe.get('cv') <= ajouter(AUJ, 3))
+})
+
+test('supprimer et dupliquer une tâche : ordre conservé, temps enregistré jamais perdu', () => {
+  const d = plan([T('a'), T('b', { prérequis: ['a'] }), T('c', { prérequis: ['b'] })])
+  const v = valider(d, proposition(d, AUJ), AUJ)
+  const s = supprimerTâche(v, 'b')
+  assert.ok(s.ok); assert.deepEqual(s.data.tâches.map(t => t.id), ['a', 'c'])
+  assert.deepEqual(s.data.tâches.find(t => t.id === 'c').prérequis, ['a'], 'c hérite des prérequis de b')
+  assert.ok(!s.data.placements.some(p => p.tâcheId === 'b'), 'ses séances prévues disparaissent')
+  dépendancesRespectées(s.data, planifier(s.data, AUJ))
+  const avecTemps = ajouterSession(v, 'b', 20, { date: AUJ })
+  const refus = supprimerTâche(avecTemps, 'b')
+  assert.equal(refus.ok, false); assert.match(refus.raison, /abandonne-la/); assert.equal(refus.data, avecTemps)
+  const { data: dup, id } = dupliquerTâche(terminer(d, 'a', { auj: AUJ }).data, 'a')
+  const copie = dup.tâches.find(t => t.id === id)
+  assert.equal(copie.titre, 'a (copie)'); assert.equal(copie.statut, 'à faire'); assert.equal(copie.terminéeLe, undefined)
+  assert.equal(dup.tâches.length, 4)
 })

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { grotesk } from '../../lib/theme'
 import {
   HORIZONS, TYPES_OBJECTIF, parId, réalisés, avancement, statutEffectif, bloquantes, créeraitCycle, nouvelleTâche, nouvelObjectif,
-  terminer, ajouterSession, démarrer, heures, dateCourte, prérequisManquants,
+  terminer, ajouterSession, démarrer, heures, dateCourte, prérequisManquants, priorité, supprimerTâche, dupliquerTâche, uid,
 } from '../../lib/plan/moteur'
 import { MODÈLES, migrerPlanification } from '../../lib/plan/certification'
-import { Barre, Statut, AjoutTemps } from './commun'
+import { Barre, Statut, AjoutTemps, ChampDuree, ChoixPriorite } from './commun'
 import { horizon } from './outils'
 
 function Champ({ S, label, children }) { return <label style={S.label}>{label}{children}</label> }
@@ -21,9 +21,18 @@ function Note({ S, T, valeur, onChange, label }) {
 }
 
 export function EditionTache({ ctx, t }) {
-  const { T, S, data, maj, annoncer, auj } = ctx
+  const { T, S, data, maj, annoncer, auj, prop, ouvrirTâche } = ctx
   const idx = parId(data.tâches), réal = réalisés(data.sessions)
   const a = avancement(t, réal)
+  const fini = t.statut === 'terminée' || t.statut === 'abandonnée'
+  const finPrévue = fini ? null : prop.finLe.get(t.id)
+  const supprimer = () => {
+    if (!window.confirm(`Supprimer « ${t.titre} » ?\n\nLes tâches qui en dépendaient garderont l'ordre de ses propres prérequis.`)) return
+    const r = supprimerTâche(data, t.id)
+    if (!r.ok) { annoncer(r.raison); return }
+    maj(d => supprimerTâche(d, t.id).data); annoncer('🗑️ Tâche supprimée')
+  }
+  const dupliquer = () => { const id = uid(); maj(d => dupliquerTâche(d, t.id, id).data); ouvrirTâche(id); annoncer('✓ Copie créée : modifie-la') }
   const set = champs => maj(d => ({ ...d, tâches: d.tâches.map(x => (x.id === t.id ? { ...x, ...champs } : x)) }))
   const [score, setScore] = useState('')
   const candidats = data.tâches.filter(x => x.id !== t.id && !t.prérequis.includes(x.id) && x.statut !== 'abandonnée')
@@ -41,12 +50,19 @@ export function EditionTache({ ctx, t }) {
         <div style={{ marginTop: 4 }}><Barre T={T} valeur={a.réalisé} max={Math.max(a.estimé, a.réalisé)} label="Avancement" couleur="#2e9e6b" /></div>
         {data.sessions.some(s => s.tâcheId === t.id) && <details style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', ...S.méta, minHeight: 32 }}>Historique des sessions ({data.sessions.filter(s => s.tâcheId === t.id).length})</summary>{data.sessions.filter(s => s.tâcheId === t.id).slice().reverse().map(s => <div key={s.id} style={S.méta}>{dateCourte(s.date)} · {heures(s.minutes)} · {s.origine}</div>)}</details>}
       </div>
-      <Champ S={S} label="Titre"><input value={t.titre} onChange={e => set({ titre: e.target.value })} style={S.champ} /></Champ>
-      <Champ S={S} label="Description"><textarea value={t.description} onChange={e => set({ description: e.target.value })} rows={2} style={{ ...S.champ, resize: 'vertical' }} /></Champ>
+      {!fini && (
+        <p style={{ margin: 0, fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>
+          {finPrévue ? `📅 Fin prévue : ${dateCourte(finPrévue)}` : '📅 Pas encore de créneau'}
+          {finPrévue && t.échéance ? (finPrévue <= t.échéance ? ' ✓ avant ta date de fin' : ` ⚠️ après ta date de fin (${dateCourte(t.échéance)})`) : ''}
+        </p>
+      )}
+      <Champ S={S} label="Libellé"><input value={t.titre} onChange={e => set({ titre: e.target.value })} style={S.champ} /></Champ>
+      <Champ S={S} label="Description"><textarea value={t.description} onChange={e => set({ description: e.target.value })} rows={3} placeholder="Ce qu'il faut faire, liens, critères de fin…" style={{ ...S.champ, resize: 'vertical' }} /></Champ>
+      <div style={S.label}><span>Temps que ça va prendre</span><ChampDuree ctx={ctx} minutes={t.estimation} onChange={m => set({ estimation: m })} id={`t-${t.id}`} /></div>
+      <div style={S.label}><span>Priorité</span><ChoixPriorite ctx={ctx} valeur={t.priorité} onChange={p => set({ priorité: p })} /></div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <Champ S={S} label="Objectif"><select value={t.objectifId} onChange={e => set({ objectifId: e.target.value })} style={S.champ}><option value="">Sans objectif</option>{data.objectifs.map(o => <option key={o.id} value={o.id}>{o.titre}</option>)}</select></Champ>
         <Champ S={S} label="Horizon"><select value={t.horizon} onChange={e => set({ horizon: e.target.value })} style={S.champ}>{HORIZONS.map(h => <option key={h.id} value={h.id}>{h.emoji} {h.nom}</option>)}</select></Champ>
-        <Champ S={S} label="Temps estimé"><select value={t.estimation} onChange={e => set({ estimation: Number(e.target.value) })} style={S.champ}>{[...new Set([15, 30, 45, 60, 90, 120, 130, 180, 240, 300, 360, 420, 480, 600, 900, 1200, 1800, 3000, t.estimation])].sort((x, y) => x - y).map(m => <option key={m} value={m}>{heures(m)}</option>)}</select></Champ>
         <Champ S={S} label="Confiance"><select value={t.confiance} onChange={e => set({ confiance: e.target.value })} style={S.champ}>{['faible', 'moyenne', 'haute'].map(c => <option key={c} value={c}>{c}</option>)}</select></Champ>
         <Champ S={S} label="Difficulté"><select value={t.difficulté} onChange={e => set({ difficulté: Number(e.target.value) })} style={S.champ}>{[[1, 'facile'], [2, 'moyenne'], [3, 'difficile']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Champ>
       </div>
@@ -56,7 +72,7 @@ export function EditionTache({ ctx, t }) {
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
         <Champ S={S} label="Début possible"><input type="date" value={t.débutPossible} onChange={e => set({ débutPossible: e.target.value })} style={S.champ} /></Champ>
-        <Champ S={S} label="Date limite"><input type="date" value={t.échéance} onChange={e => set({ échéance: e.target.value })} style={S.champ} /></Champ>
+        <Champ S={S} label="Date de fin (au plus tard)"><input type="date" value={t.échéance} onChange={e => set({ échéance: e.target.value })} style={S.champ} /></Champ>
         <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44, fontSize: 13.5 }}><input type="checkbox" checked={!t.fractionnable} onChange={e => set({ fractionnable: !e.target.checked })} style={{ width: 20, height: 20 }} /> D'un seul bloc (insécable)</label>
         {t.fractionnable && <Champ S={S} label="Séance max."><select value={t.blocMax || 0} onChange={e => set({ blocMax: Number(e.target.value) })} style={S.champ}><option value={0}>par défaut</option>{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{heures(m)}</option>)}</select></Champ>}
       </div>
@@ -85,14 +101,20 @@ export function EditionTache({ ctx, t }) {
               <button onClick={() => set({ statut: 'abandonnée' })} style={{ ...S.bouton(), color: '#e2574c' }}>Abandonner</button>
             </>}
       </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: `1px solid ${T.border}`, paddingTop: 10 }}>
+        <button onClick={dupliquer} style={S.bouton()}>⧉ Dupliquer</button>
+        <button onClick={supprimer} style={{ ...S.bouton(), color: '#e2574c' }}>🗑️ Supprimer</button>
+      </div>
     </div>
   )
 }
 
 function LigneTâche({ ctx, t, ouverte, basculer }) {
-  const { T, S, data } = ctx
+  const { T, S, data, prop } = ctx
   const idx = parId(data.tâches), réal = réalisés(data.sessions)
   const st = statutEffectif(t, idx, réal), a = avancement(t, réal), b = bloquantes(t, idx)
+  const pr = priorité(t.priorité), fin = st !== 'terminée' && st !== 'abandonnée' ? prop.finLe.get(t.id) : null
+  const enRetard = fin && t.échéance && fin > t.échéance
   const ref = useRef(null)
   useEffect(() => { if (ouverte) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [ouverte])
   return (
@@ -100,8 +122,9 @@ function LigneTâche({ ctx, t, ouverte, basculer }) {
       <button onClick={basculer} aria-expanded={ouverte} style={{ display: 'flex', gap: 10, width: '100%', alignItems: 'center', background: 'none', border: 'none', color: T.text, textAlign: 'left', cursor: 'pointer', padding: '4px 0', minHeight: 44 }}>
         <Statut statut={st} />
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, textDecoration: st === 'terminée' ? 'line-through' : 'none' }}>{t.titre}</span>
-          <span style={{ display: 'block', ...S.méta }}>{horizon(t.horizon).emoji} {heures(a.réalisé)} / {heures(t.estimation)}{!t.fractionnable ? ' · d\'un bloc' : ''}{t.échéance ? ` · avant le ${dateCourte(t.échéance)}` : ''}{st === 'bloquée' ? ` · attend « ${b[0].titre}${b.length > 1 ? ` » +${b.length - 1}` : ' »'}` : ''}</span>
+          <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, textDecoration: st === 'terminée' ? 'line-through' : 'none' }}>{pr.id !== 'auto' && <span title={`Priorité ${pr.nom.toLowerCase()}`}>{pr.emoji} </span>}{t.titre}</span>
+          {t.description && <span style={{ display: 'block', ...S.méta, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.description}</span>}
+          <span style={{ display: 'block', ...S.méta }}>{horizon(t.horizon).emoji} {heures(a.réalisé)} / {heures(t.estimation)}{!t.fractionnable ? ' · d\'un bloc' : ''}{t.échéance ? ` · à finir le ${dateCourte(t.échéance)}` : ''}{fin ? ` · fin prévue ${dateCourte(fin)}${enRetard ? ' ⚠️' : ''}` : ''}{st === 'bloquée' ? ` · attend « ${b[0].titre}${b.length > 1 ? ` » +${b.length - 1}` : ' »'}` : ''}</span>
         </span>
         <span style={{ width: 44, flex: 'none' }}><Barre T={T} valeur={a.pourcent} max={100} hauteur={5} couleur="#2e9e6b" label="Avancement" /></span>
       </button>
@@ -131,33 +154,53 @@ function NouvelObjectif({ ctx, fermer }) {
 }
 
 export default function VueObjectifs({ ctx, tâcheOuverte, setTâcheOuverte, ancienne }) {
-  const { T, S, data, maj, annoncer, prop } = ctx
+  const { T, S, data, maj, annoncer, prop, prios } = ctx
   const [formObj, setFormObj] = useState(false)
-  const [titre, setTitre] = useState('')
-  const [objDeTâche, setObjDeTâche] = useState('')
   const [repliés, setRepliés] = useState({})
+  const [tri, setTri] = useState(() => { try { return sessionStorage.getItem('react-blocs-plan-tri') || 'ordre' } catch { return 'ordre' } })
+  const choisirTri = x => { setTri(x); try { sessionStorage.setItem('react-blocs-plan-tri', x) } catch { /* ignore */ } }
+  // le tri ne bouge pas pendant l'édition : il se fait sur un rang figé à l'ouverture de la vue
+  const rangPrio = new Map(prios.map((p, i) => [p.t.id, i]))
+  const finie = t => t.statut === 'terminée' || t.statut === 'abandonnée'
+  const comparer = (a, b) => {
+    if (tri === 'ordre') return a.ordre - b.ordre
+    if (finie(a) !== finie(b)) return finie(a) ? 1 : -1
+    if (tri === 'priorité') return (rangPrio.get(a.id) ?? 1e9) - (rangPrio.get(b.id) ?? 1e9) || a.ordre - b.ordre
+    // d'abord les tâches qui ont une date de fin (la plus proche en tête), puis les autres selon leur fin prévue
+    if (!a.échéance !== !b.échéance) return a.échéance ? -1 : 1
+    const fa = a.échéance || prop.finLe.get(a.id) || '9999', fb = b.échéance || prop.finLe.get(b.id) || '9999'
+    return fa.localeCompare(fb) || a.ordre - b.ordre
+  }
+  const [figé, setFigé] = useState(null)
+  const ordreAffiché = tâches => {
+    if (tri === 'ordre' || !tâcheOuverte) return [...tâches].sort(comparer)
+    // une tâche est ouverte : on garde l'ordre d'avant pour que rien ne saute pendant la saisie
+    const ref = figé?.tri === tri ? figé.ids : null
+    if (!ref) return [...tâches].sort(comparer)
+    return [...tâches].sort((a, b) => (ref.indexOf(a.id) + 1 || 1e9) - (ref.indexOf(b.id) + 1 || 1e9))
+  }
   const réal = réalisés(data.sessions)
   const groupes = [...data.objectifs.map(o => ({ o, tâches: data.tâches.filter(t => t.objectifId === o.id) })), { o: null, tâches: data.tâches.filter(t => !t.objectifId || !data.objectifs.some(o => o.id === t.objectifId)) }].filter(g => g.o || g.tâches.length)
-  const créer = () => {
-    if (!titre.trim()) return
-    const t = nouvelleTâche({ titre: titre.trim(), objectifId: objDeTâche, horizon: data.objectifs.find(o => o.id === objDeTâche)?.horizon || 'court' })
-    maj(d => ({ ...d, tâches: [...d.tâches, t] })); setTitre(''); setTâcheOuverte(t.id); annoncer('✓ Tâche créée : complète-la ci-dessous')
+  const basculer = id => {
+    if (tâcheOuverte !== id && tri !== 'ordre') setFigé({ tri, ids: [...data.tâches].sort(comparer).map(t => t.id) })
+    setTâcheOuverte(x => (x === id ? null : id))
   }
   const modèlesRestants = MODÈLES.filter(m => !data.tâches.some(t => t.id === m.id))
   return (
     <>
       <section aria-label="Nouvelle tâche" style={S.carte}>
-        <p style={S.étiquette}>Nouvelle tâche</p>
+        <p style={S.étiquette}>Mes tâches</p>
+        <p style={{ fontSize: 13.5, color: T.textMuted, margin: '0 0 10px', lineHeight: 1.5 }}>Ajoute ce que tu veux : libellé, description, temps nécessaire, date de fin et priorité. Le moteur la place dans tes créneaux et te dit quand elle finira.</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input value={titre} onChange={e => setTitre(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') créer() }} placeholder="Ex. : Lab VPC Flow Logs" aria-label="Titre de la tâche" style={{ ...S.champ, flex: '1 1 200px' }} />
-          <select value={objDeTâche} onChange={e => setObjDeTâche(e.target.value)} aria-label="Objectif" style={{ ...S.champ, flex: '1 1 140px' }}><option value="">Sans objectif</option>{data.objectifs.map(o => <option key={o.id} value={o.id}>{o.titre}</option>)}</select>
-          <button onClick={créer} disabled={!titre.trim()} style={{ ...S.bouton(true), opacity: titre.trim() ? 1 : 0.5 }}>Ajouter</button>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+          <button onClick={() => ctx.nouvelleTâche('')} style={S.bouton(true)}>＋ Nouvelle tâche</button>
           <button onClick={() => setFormObj(x => !x)} style={S.bouton()}>＋ Objectif</button>
           {ancienne > 0 && !data.migré.planification && <button onClick={() => { maj(d => migrerPlanification(d, JSON.parse(localStorage.getItem(ctx.cléAncienne) || '{}'))); annoncer(`✓ ${ancienne} tâches reprises de l'ancienne Planification`) }} style={S.bouton()}>Reprendre mes {ancienne} tâches de l'ancienne Planification</button>}
         </div>
         {formObj && <div style={{ marginTop: 12 }}><NouvelObjectif ctx={ctx} fermer={() => setFormObj(false)} /></div>}
+        <div role="radiogroup" aria-label="Trier les tâches" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
+          <span style={S.méta}>Trier :</span>
+          {[['ordre', 'Ordre du programme'], ['priorité', 'Priorité'], ['fin', 'Date de fin']].map(([id, nom]) => <button key={id} role="radio" aria-checked={tri === id} onClick={() => choisirTri(id)} style={S.puce(tri === id)}>{nom}</button>)}
+        </div>
       </section>
 
       {!groupes.length && <p style={{ ...S.carte, fontSize: 14, color: T.textMuted }}>Aucun objectif pour l'instant. Importe ta certification (onglet Certifications) ou crée un objectif.</p>}
@@ -168,17 +211,18 @@ export default function VueObjectifs({ ctx, tâcheOuverte, setTâcheOuverte, anc
         const alerte = o && prop.alertes.find(a => a.objectifId === o.id)
         const type = TYPES_OBJECTIF.find(t => t.id === o?.type)
         return (
-          <section key={clé} aria-label={o?.titre || 'Sans objectif'} style={{ ...S.carte, borderLeft: `4px solid ${horizon(o?.horizon || 'court').couleur}` }}>
+          <section key={clé} aria-label={o?.titre || 'Mes tâches perso'} style={{ ...S.carte, borderLeft: `4px solid ${horizon(o?.horizon || 'court').couleur}` }}>
             <button onClick={() => setRepliés(r => ({ ...r, [clé]: !replié }))} aria-expanded={!replié} style={{ width: '100%', background: 'none', border: 'none', color: T.text, textAlign: 'left', cursor: 'pointer', padding: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                <h2 style={{ fontFamily: grotesk, fontSize: 17, margin: 0 }}>{type?.emoji || '🗂️'} {o?.titre || 'Sans objectif'}</h2>
+                <h2 style={{ fontFamily: grotesk, fontSize: 17, margin: 0 }}>{type?.emoji || '📝'} {o?.titre || 'Mes tâches perso'}</h2>
                 <span style={{ ...S.méta, whiteSpace: 'nowrap' }}>{tot ? Math.round((fait / tot) * 100) : 0} %</span>
               </div>
               <div style={{ ...S.méta, margin: '2px 0 6px' }}>{tâches.length} tâche{tâches.length > 1 ? 's' : ''} · {heures(fait)} / {heures(tot)}{o?.échéance ? ` · échéance ${dateCourte(o.échéance)}` : ''}</div>
               <Barre T={T} valeur={fait} max={tot} couleur="#2e9e6b" label={`Avancement ${o?.titre || ''}`} />
             </button>
             {alerte && <p style={{ fontSize: 13, color: '#e2574c', margin: '8px 0 0' }}>🔴 {alerte.texte} Arbitrages dans Aujourd'hui ou Certifications.</p>}
-            {!replié && [...tâches].sort((a, b) => a.ordre - b.ordre).map(t => <LigneTâche key={t.id} ctx={ctx} t={t} ouverte={tâcheOuverte === t.id} basculer={() => setTâcheOuverte(x => (x === t.id ? null : t.id))} />)}
+            {!replié && ordreAffiché(tâches).map(t => <LigneTâche key={t.id} ctx={ctx} t={t} ouverte={tâcheOuverte === t.id} basculer={() => basculer(t.id)} />)}
+            {!replié && <button onClick={() => ctx.nouvelleTâche(o?.id || '')} style={{ ...S.petit, marginTop: 8, width: '100%', borderStyle: 'dashed' }}>＋ Ajouter une tâche {o ? 'à cet objectif' : 'perso'}</button>}
           </section>
         )
       })}

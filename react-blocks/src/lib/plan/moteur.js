@@ -22,6 +22,14 @@ export const TYPES_OBJECTIF = [
   { id: 'carrière', nom: 'Carrière', emoji: '🚀' },
 ]
 export const STATUTS = { bloquée: ['🔒', 'Bloquée'], 'à faire': ['⬜', 'À faire'], 'en cours': ['🟡', 'En cours'], terminée: ['✅', 'Terminée'], abandonnée: ['🗑️', 'Abandonnée'] }
+// Priorité choisie par l'utilisateur : elle passe avant le calcul automatique.
+export const PRIORITÉS = [
+  { id: 'premier', emoji: '🔥', nom: 'En premier', points: 40, aide: 'planifiée avant tout le reste, même les échéances de certification' },
+  { id: 'haute', emoji: '⬆️', nom: 'Haute', points: 20, aide: 'passe avant les tâches sans urgence' },
+  { id: 'auto', emoji: '⚖️', nom: 'Auto', points: 0, aide: 'le moteur décide (échéance, valeur, déblocage)' },
+  { id: 'basse', emoji: '⬇️', nom: 'Basse', points: -20, aide: 'quand il ne reste rien de plus important' },
+]
+export const priorité = id => PRIORITÉS.find(p => p.id === id) || PRIORITÉS[2]
 export const CONFIANCES = { faible: 'faible', moyenne: 'moyenne', haute: 'haute' }
 export const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
 const QUOTAS = { court: 60, moyen: 30, long: 10 }
@@ -49,7 +57,7 @@ export function nouvelleTâche(champs = {}) {
   return {
     id: uid(), objectifId: '', titre: '', description: '', horizon: 'court', valeur: 3, importance: 3, estimation: 60,
     confiance: 'moyenne', difficulté: 2, prérequis: [], fractionnable: true, blocMin: 15, blocMax: 0, débutPossible: '',
-    échéance: '', statut: 'à faire', validation: null, résultat: null, révisions: null, source: null, ordre: Date.now(), ...champs,
+    échéance: '', priorité: 'auto', statut: 'à faire', validation: null, résultat: null, révisions: null, source: null, ordre: Date.now(), ...champs,
   }
 }
 export const nouvelObjectif = (champs = {}) => ({ id: uid(), titre: '', type: 'formation', horizon: 'court', valeur: 3, échéance: '', source: null, ...champs })
@@ -64,6 +72,7 @@ function tâcheValide(t) {
     confiance: CONFIANCES[t.confiance] ? t.confiance : 'moyenne',
     statut: ['à faire', 'en cours', 'terminée', 'abandonnée'].includes(t.statut) ? t.statut : 'à faire',
     fractionnable: t.fractionnable !== false, débutPossible: t.débutPossible || '', échéance: t.échéance || '',
+    priorité: PRIORITÉS.some(p => p.id === t.priorité) ? t.priorité : 'auto', description: typeof t.description === 'string' ? t.description : '',
   }
 }
 export function compléterPlan(d) {
@@ -249,10 +258,14 @@ export function priorités(data, auj = aujourdhui(), { déficit = {} } = {}) {
     const risque = (t.confiance === 'faible' ? 6 : t.confiance === 'moyenne' ? 2 : 0) + (data.placements.some(p => p.tâcheId === t.id && p.état === 'manqué') ? 4 : 0)
     if (risque) c.push({ clé: 'risque', points: risque, texte: risque >= 6 ? 'estimation peu sûre ou séance manquée' : 'estimation à confirmer' })
     if (déficit[t.horizon] > 0) c.push({ clé: 'horizon', points: Math.round(5 * Math.min(1, déficit[t.horizon])), texte: `${HORIZONS.find(h => h.id === t.horizon).nom.toLowerCase()} en retard sur son quota` })
-    const score = c.reduce((s, x) => s + x.points, 0)
+    const choisie = priorité(t.priorité)
+    if (choisie.points) c.push({ clé: 'choix', points: choisie.points, texte: `${choisie.emoji} priorité choisie : ${choisie.nom.toLowerCase()}` })
+    const score = Math.max(0, c.reduce((s, x) => s + x.points, 0))
     res.push({ t, statut, restant, échéance: e, score, composantes: c.sort((a, b) => b.points - a.points), bloquantes: bloquantes(t, idx) })
   }
-  return res.sort((a, b) => b.score - a.score || a.t.ordre - b.t.ordre)
+  // la priorité choisie passe d'abord (en premier > haute > auto > basse), puis le score
+  const rang = p => PRIORITÉS.length - PRIORITÉS.indexOf(priorité(p.t.priorité))
+  return res.sort((a, b) => rang(b) - rang(a) || b.score - a.score || a.t.ordre - b.t.ordre)
 }
 function ancêtres(id, idx) {
   const vus = new Set(), pile = [...(idx.get(id)?.prérequis || [])]
@@ -274,7 +287,7 @@ export function quotasDu(data, date) {
 // ---------- planificateur ----------
 // Jour par jour à partir d'aujourd'hui : d'abord les tâches dont l'échéance est menacée (plus proche échéance d'abord),
 // sinon l'horizon le plus en retard sur son quota de la semaine, puis le meilleur score parmi les tâches prêtes.
-export function planifier(data, auj = aujourdhui(), { horizonJours = 400 } = {}) {
+export function planifier(data, auj = aujourdhui(), { horizonJours = 400, simulation = false } = {}) {
   const idx = parId(data.tâches), réal = réalisés(data.sessions), eff = échéancesEffectives(data)
   const alertes = []
   const c = cycle(data.tâches)
@@ -303,6 +316,8 @@ export function planifier(data, auj = aujourdhui(), { horizonJours = 400 } = {})
   const capEntre = (i, date) => { const j = Math.min(jours.length - 1, écart(auj, date)); return j < i ? 0 : cumul[j] - (i ? cumul[i - 1] : 0) }
   let semaine = null, parHorizon = { court: 0, moyen: 0, long: 0 }
   const signalés = new Set()
+  const amont = new Map(data.tâches.map(t => [t.id, [...ancêtres(t.id, idx)]]))
+  const avecÉchéance = data.tâches.filter(t => eff.get(t.id) && !dansCycle.has(t.id)).sort((a, b) => eff.get(a.id).localeCompare(eff.get(b.id)))
 
   for (let i = 0; i < jours.length; i++) {
     const d = jours[i]
@@ -330,19 +345,25 @@ export function planifier(data, auj = aujourdhui(), { horizonJours = 400 } = {})
       }
       const placables = candidates.filter(t => taille(t) > 0)
       if (!placables.length) break
-      // 1. échéances menacées
-      const urgentes = placables.filter(t => {
-        const e = eff.get(t.id); if (!e) return false
-        const besoin = data.tâches.filter(x => eff.get(x.id) && eff.get(x.id) <= e).reduce((n, x) => n + restant.get(x.id), 0)
-        return besoin >= 0.9 * capEntre(i, e)
-      }).sort((a, b) => eff.get(a.id).localeCompare(eff.get(b.id)) || prio.get(b.id) - prio.get(a.id))
-      let choix = urgentes[0]
-      // 2. horizon le plus en retard sur son quota, puis meilleur score
+      // 1. échéances menacées : dès qu'une échéance est serrée, tout ce qui doit finir avant passe par ordre d'échéance
+      //    (les tâches déjà impossibles à tenir après celles qu'on peut encore sauver)
+      let serrée = '', besoin = 0
+      for (const t of avecÉchéance) { besoin += restant.get(t.id); if (besoin >= 0.9 * capEntre(i, eff.get(t.id))) serrée = eff.get(t.id) }
+      const perdue = t => restant.get(t.id) + amont.get(t.id).reduce((n, x) => n + (restant.get(x) || 0), 0) > capEntre(i, eff.get(t.id))
+      const urgentes = !serrée ? [] : placables.filter(t => eff.get(t.id) && eff.get(t.id) <= serrée)
+        .map(t => [t, perdue(t)]).sort(([a, pa], [b, pb]) => pa - pb || eff.get(a.id).localeCompare(eff.get(b.id)) || prio.get(b.id) - prio.get(a.id)).map(([t]) => t)
+      // 0. ce que l'utilisateur veut « en premier » passe avant tout (échéance la plus proche, puis son ordre)
+      const parÉchéance = (a, b) => (eff.get(a.id) || '9999').localeCompare(eff.get(b.id) || '9999') || a.ordre - b.ordre
+      let choix = placables.filter(t => t.priorité === 'premier').sort(parÉchéance)[0] || urgentes[0]
+      // 1 bis. priorité haute choisie
+      if (!choix) choix = placables.filter(t => t.priorité === 'haute').sort((a, b) => prio.get(b.id) - prio.get(a.id) || parÉchéance(a, b))[0]
+      // 2. horizon le plus en retard sur son quota, puis meilleur score (les tâches « basse » en dernier)
       if (!choix) {
+        const pool = placables.some(t => t.priorité !== 'basse') ? placables.filter(t => t.priorité !== 'basse') : placables
         const total = parHorizon.court + parHorizon.moyen + parHorizon.long
-        const horizonsDispo = [...new Set(placables.map(t => t.horizon))]
+        const horizonsDispo = [...new Set(pool.map(t => t.horizon))]
         const h = horizonsDispo.sort((a, b) => (quotas[b] - (total ? parHorizon[b] / total : 0)) - (quotas[a] - (total ? parHorizon[a] / total : 0)) || quotas[b] - quotas[a])[0]
-        choix = placables.filter(t => t.horizon === h).sort((a, b) => prio.get(b.id) - prio.get(a.id) || a.ordre - b.ordre)[0]
+        choix = pool.filter(t => t.horizon === h).sort((a, b) => prio.get(b.id) - prio.get(a.id) || a.ordre - b.ordre)[0]
       }
       const m = taille(choix)
       placements.push({ tâcheId: choix.id, date: d, minutes: m })
@@ -397,6 +418,22 @@ export function planifier(data, auj = aujourdhui(), { horizonJours = 400 } = {})
       ].filter(Boolean),
     })
   }
+  // tâches avec leur propre date de fin, qui finiraient trop tard (ou sans créneau)
+  for (const t of data.tâches.filter(t => t.échéance && !fini(t) && !dansCycle.has(t.id) && restantDe(t, réal) > 0)) {
+    const f = finLe.get(t.id)
+    if (f && f <= t.échéance) continue
+    // date qui tient vraiment : repousser rend la tâche moins urgente, donc on simule sans échéance (borne haute)
+    let repli = f
+    if (!simulation) { const sans = planifier({ ...data, tâches: data.tâches.map(x => (x.id === t.id ? { ...x, échéance: '' } : x)) }, auj, { horizonJours, simulation: true }).finLe.get(t.id); if (sans && (!repli || sans > repli)) repli = sans }
+    alertes.push({
+      type: 'date-de-fin', gravité: 'erreur', tâches: [t.id],
+      texte: f ? `« ${t.titre} » finirait le ${dateCourte(f)}, après sa date de fin du ${dateCourte(t.échéance)}.` : `« ${t.titre} » ne trouve pas de créneau avant sa date de fin du ${dateCourte(t.échéance)}.`,
+      arbitrages: [
+        t.priorité !== 'premier' && { type: 'prioriser', tâcheId: t.id, texte: '🔥 La passer en premier' },
+        repli && { type: 'décaler-tâche', tâcheId: t.id, date: repli, texte: `Repousser sa date de fin au ${dateCourte(repli)}` },
+      ].filter(Boolean),
+    })
+  }
   // conflit : une séance épinglée tombe avant la fin (prévue) de ses prérequis
   for (const p of fixes) {
     const t = idx.get(p.tâcheId), avant = t.prérequis.filter(x => idx.has(x) && !fini(idx.get(x)) && (!finLe.get(x) || finLe.get(x) >= p.date))
@@ -405,6 +442,24 @@ export function planifier(data, auj = aujourdhui(), { horizonJours = 400 } = {})
   // surcharge : des placements épinglés dépassent la capacité d'un jour
   for (const [d, m] of chargeFixe) if (m > capacité(data.dispo, d)) alertes.push({ type: 'surcharge', gravité: 'attention', tâches: [], texte: `${dateCourte(d)} : ${heures(m)} épinglées pour ${heures(capacité(data.dispo, d))} disponibles.` })
   return { placements, alertes, charge, finLe, nonPlacées: nonPlacées.map(t => t.id) }
+}
+
+// ---------- manipuler les tâches ----------
+// Supprimer : seulement sans temps enregistré (sinon on abandonne, pour ne jamais perdre de sessions).
+// Les tâches qui en dépendaient héritent de ses prérequis : l'ordre reste respecté.
+export function supprimerTâche(data, id) {
+  const t = data.tâches.find(x => x.id === id)
+  if (!t) return { ok: false, data, raison: 'Tâche introuvable.' }
+  if (data.sessions.some(s => s.tâcheId === id)) return { ok: false, data, raison: 'Du temps est déjà enregistré sur cette tâche : abandonne-la plutôt, l\'historique sera gardé.' }
+  const tâches = data.tâches.filter(x => x.id !== id).map(x => (x.prérequis.includes(id) ? { ...x, prérequis: [...new Set([...x.prérequis.filter(p => p !== id), ...t.prérequis])].filter(p => p !== x.id) } : x))
+  return { ok: true, data: { ...data, tâches, placements: data.placements.filter(p => p.tâcheId !== id), enCours: data.enCours?.tâcheId === id ? null : data.enCours } }
+}
+export function dupliquerTâche(data, id, nouvelId = uid()) {
+  const t = data.tâches.find(x => x.id === id)
+  if (!t) return { data, id: null }
+  const copie = { ...t, id: nouvelId, titre: `${t.titre} (copie)`, statut: 'à faire', résultat: null, source: null, ordre: t.ordre + 0.01 }
+  delete copie.terminéeLe
+  return { data: { ...data, tâches: [...data.tâches, copie] }, id: copie.id }
 }
 
 // Appliquer un arbitrage proposé par une alerte (toujours à la demande de l'utilisateur).
@@ -416,6 +471,8 @@ export function appliquerArbitrage(data, a, objectifId) {
   }
   if (a.type === 'temps') { const plus = Math.ceil(a.minutesParSemaine / 7 / 5) * 5; return { ...data, dispo: { ...data.dispo, semaine: data.dispo.semaine.map(m => m + plus) } } }
   if (a.type === 'décaler') return { ...data, objectifs: data.objectifs.map(o => (o.id === objectifId ? { ...o, échéance: a.date } : o)) }
+  if (a.type === 'prioriser') return { ...data, tâches: data.tâches.map(t => (t.id === a.tâcheId ? { ...t, priorité: 'premier' } : t)) }
+  if (a.type === 'décaler-tâche') return { ...data, tâches: data.tâches.map(t => (t.id === a.tâcheId ? { ...t, échéance: a.date } : t)) }
   if (a.type === 'retirer') return { ...data, tâches: data.tâches.map(t => (a.tâches.includes(t.id) ? { ...t, statut: 'abandonnée' } : t)) }
   return data
 }
