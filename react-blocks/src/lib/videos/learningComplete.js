@@ -1,6 +1,6 @@
 // Vidéo complète de « Learning Jenkins » (voix off en français ; écrans, code et consoles en anglais comme dans
 // la formation) : le Lab 0 et les 13 modules résumés pour être compris, avec les vraies sorties du labo du cours
-// (Jenkins 2.580.2 LTS), puis six situations de production côté exploitation. SIMULATION : écrans reconstitués ;
+// (Jenkins 2.580.2 LTS ; montée en 2.580.3 pour le module 12.11), puis six situations de production côté exploitation. SIMULATION : écrans reconstitués ;
 // les sorties des incidents sont des reconstitutions réalistes.
 import { run, diapo, question, alerte, chap } from './aides.js'
 
@@ -110,12 +110,131 @@ stage('Apply') {
 const HEAP = { titre: 'Jenkins controller — JVM', légende: 'Heap utilisé (Go) — limite -Xmx 2 Go', unité: 'Go', max: 2.1, seuil: 1.8, prod: true, largeur: 40 }
 
 // ====================================================================================================
+// Ajouts du 20 décembre 2026 (modules 4.8 et 12.8 à 12.11), joués sur un labo dédié : vraies sorties.
+const NOTIFY = `post {
+    failure {
+        mail to: 'team@lab.local',
+             subject: "FAILED: \${env.JOB_NAME} #\${env.BUILD_NUMBER}",
+             body: "Console: \${env.BUILD_URL}console"
+    }
+    fixed {
+        mail to: 'team@lab.local',
+             subject: "FIXED: \${env.JOB_NAME} #\${env.BUILD_NUMBER}",
+             body: "Back to normal: \${env.BUILD_URL}"
+    }
+}`
+
+const ORDERS = `@Library('lab-lib') _
+
+standardPipeline(
+    name:    'orders-api',
+    version: '2.3.0',
+    build:   'echo "Compiling orders-api"',
+    test:    'echo "42 tests passed"',
+    team:    'orders-team@lab.local'
+)`
+
+const LIB = `// vars/standardPipeline.groovy — maintained once, by the platform team
+def call(Map config = [:]) {
+    pipeline {
+        agent { label config.label ?: 'linux' }
+        stages {
+            stage('Build') { steps { sh(config.build) } }
+            stage('Test')  { steps { sh(config.test) } }
+            stage('Security scan') {                        // new in 1.1.0
+                when { expression { config.scan != false } }
+                steps { sh 'echo "Dependency scan: 0 known vulnerabilities"' }
+            }
+            stage('Package') { steps { /* labVersion() + archiveArtifacts */ } }
+        }
+        post { failure { notifyTeam(to: config.team) } }
+    }
+}`
+
+const m4notif = [
+  { chapitre: 'Module 4.8 · Prévenir l\'équipe par e-mail', fichier: { nom: 'notify-demo / Jenkinsfile (post)', code: NOTIFY }, dit: 'Un ajout au module quatre : les notifications. Un build rouge que personne ne voit, c\'est pire que pas de build du tout. Leur place, c\'est le bloc post, qui s\'exécute une fois le résultat connu.' },
+  { lignes: [2, 3, 4, 5, 6], dit: 'failure : un mail quand ce build échoue. Le lien vers la console vient de l\'URL de Jenkins.' },
+  { lignes: [7, 8, 9, 10, 11], dit: 'fixed : un seul mail de retour à la normale, au premier build vert après un rouge. Pas un mail à chaque succès.' },
+  { scène: { outil: 'jenkins', titre: 'notify-demo #2', stages: ['Build', 'Test'] }, dit: 'Sur le labo, on casse le build exprès, avec un paramètre.' },
+  ...run('Build', ['Building notify-demo']),
+  ...run('Test', ['Running 12 tests', 'OrderTotalTest > rounds to 2 decimals FAILED', '+ exit 1'], { ok: false }),
+  { log: ['[Pipeline] { (Declarative: Post Actions)', '[Pipeline] mail', 'Finished: FAILURE'], statut: 'FAILURE' },
+  { popup: { type: 'mail', titre: '📧 FAILED: notify-demo #2', lignes: ['From: Jenkins Lab <jenkins@lab.local>', 'To: team@lab.local', 'The build 2 of notify-demo failed.', 'Console: http://localhost:8080/job/notify-demo/2/console'] }, dit: 'Le message arrive dans Mailpit, un faux serveur de mail qui attrape tout : on teste sans spammer une vraie équipe.', d: 4200 },
+  { fermer: true, d: 400 },
+  ...diapo('Quatre builds, trois e-mails', '📬', 'Sur quatre builds, la boîte reçoit exactement trois messages.', [
+    ['#1 vert : aucun e-mail', 'Le premier build est vert : aucun message, rien à dire.'],
+    ['#2 et #3 rouges : FAILED, FAILED', 'Deux échecs : deux messages. Avec regression au lieu de failure, seul le premier serait parti.'],
+    ['#4 vert : FIXED, une seule fois', 'Puis le retour à la normale, une seule fois.'],
+  ]),
+  ...diapo('Trois vraies erreurs, reproduites sur le labo', '🧯', 'Et trois vraies erreurs, rencontrées sur le labo.', [
+    ['URL Jenkins vide → « Console: nullconsole »', 'Sans URL de Jenkins, le mail part quand même, mais le lien devient nullconsole. Personne ne s\'en rend compte avant de cliquer.'],
+    ['emailext + attachLog → ClassNotFoundException: hudson.matrix.MatrixBuild', 'Avec Extended E-mail, joindre le journal demandait le plugin Matrix Project, qui manquait.'],
+    ['emailext → « Connection error sending email »', 'Puis une erreur de connexion, alors que mail marchait : Extended E-mail a son propre serveur SMTP, vide par défaut.'],
+  ]),
+  ...question('Le step mail fonctionne, mais emailext dit « Connection error sending email ». Pourquoi ?', ['Le serveur de mail est en panne', 'Extended E-mail a ses propres réglages SMTP, encore vides', 'Le destinataire n\'existe pas'], 1, 'ce sont deux plugins, avec deux configurations. Sur le labo, l\'erreur a disparu dès que la section Extended E-mail Notification a été remplie.'),
+]
+
+const m12lib = [
+  { chapitre: 'Module 12.8 · La Shared Library', fichier: { nom: 'orders-api / Jenkinsfile — the whole file', code: ORDERS }, dit: 'Retour au module douze, avec quatre ajouts. D\'abord la Shared Library. Dix services, dix copies du même Jenkinsfile : le jour où il faut ajouter un scan partout, on modifie dix dépôts.' },
+  { lignes: [1], dit: 'Avec une bibliothèque partagée, le Jenkinsfile d\'un service tient en quelques lignes. Arobase Library charge le code commun, à une version précise : un tag Git.' },
+  { fichier: { nom: 'jenkins-shared-lib / vars/standardPipeline.groovy (excerpt)', code: LIB }, dit: 'Le pipeline complet vit dans la bibliothèque, maintenu une seule fois par l\'équipe plateforme. Un fichier dans vars égale une étape.' },
+  { lignes: [8, 9, 10, 11], dit: 'La version un point un ajoute une étape de scan de sécurité. Mais personne ne la reçoit sans le décider.' },
+  { scène: { outil: 'jenkins', titre: 'billing-api #2', stages: ['Build', 'Test', 'Security scan', 'Package'] }, dit: 'L\'équipe facturation passe à la version un point un, en changeant une seule ligne.' },
+  { log: ['Loading library lab-lib@v1.1.0', 'Found match: refs/tags/v1.1.0 revision e2477a3f9161a4c6dbd3a8014d2e3e76b34511d7'] },
+  ...run('Build', ['Compiling billing-api']),
+  ...run('Test', ['18 tests passed']),
+  ...run('Security scan', ['Dependency scan: 0 known vulnerabilities']),
+  ...run('Package', ['Archiving artifacts']),
+  { log: ['Pipeline provided by lab-lib 1.1.0', 'Finished: SUCCESS'], statut: 'SUCCESS', dit: 'Au même moment, orders-api reste en un point zéro, sans l\'étape de scan. Deux services, deux versions, côte à côte.' },
+  { terminal: { titre: 'trusted-vs-sandbox #1 (real lines)' }, dit: 'Mais attention : une bibliothèque globale est du code de confiance. Elle s\'exécute hors du bac à sable, sur le contrôleur. Le labo l\'a prouvé.' },
+  { sortie: ['Agent hostname: c376b482d7ad', 'Read by the library, on the controller: 5189db5881f4', 'Scripts not permitted to use new java.io.File java.lang.String'], dit: 'La bibliothèque a lu un fichier du contrôleur. La même ligne, écrite dans le Jenkinsfile, a été refusée.' },
+  ...question('Qui peut pousser du code dans une bibliothèque globale peut aussi…', ['Seulement modifier des pipelines', 'Exécuter du code sur le contrôleur Jenkins', 'Rien de plus qu\'un développeur'], 1, 'le code d\'une bibliothèque globale tourne hors du bac à sable, avec les droits de Jenkins. On protège donc son dépôt comme le contrôleur lui-même : branche protégée, relecture, droits d\'écriture limités.'),
+]
+
+const m12save = [
+  { chapitre: 'Module 12.9 · Sauvegarde chiffrée et journal d\'audit', terminal: { titre: 'Sur l\'hôte Docker (real commands)' }, dit: 'Deuxième ajout. La sauvegarde du module douze contient credentials point xml et les clés de master point key. Celui qui a le fichier a tous les secrets. On la chiffre donc avant qu\'elle quitte la machine.' },
+  { tape: 'age-keygen -o backup-key.txt' },
+  { sortie: ['Public key: age137pqayy09qsrdw2djy9tqp5wmnnaqkzkarrrqyng76qusj4qufqstgeyrf'], dit: 'Une paire de clés age. Le serveur de sauvegarde ne connaît que la clé publique : il peut chiffrer, jamais déchiffrer. La clé privée reste hors ligne.' },
+  { tape: 'tar czf - … config.xml jobs users credentials.xml secrets nodes plugins audit | age -r $PUBLIC_KEY -o backups/jenkins-home-20261220-2239.tar.gz.age' },
+  { tape: 'file backups/*.age' },
+  { sortie: ['backups/jenkins-home-20261220-2239.tar.gz.age: age encrypted file, X25519 recipient'] },
+  { tape: 'tar tzf backups/*.age | head -3' },
+  { sortie: ['gzip: stdin: not in gzip format'], dit: 'Sans la clé, tar ne voit que du bruit. Et une mauvaise clé est refusée.' },
+  { tape: 'age -d -i other-key.txt backups/*.age > /dev/null' },
+  { sortie: ['age: error: no identity matched any of the recipients'] },
+  { dit: 'Puis la preuve : restauration sur une instance jetable. Les mêmes jobs, Alice peut toujours se connecter, et le secret donne la même empreinte sur les deux instances, sans jamais afficher sa valeur.' },
+  { sortie: ['[:8080] gitea-bot: 40 characters, sha256 441ce354a6d3', '[:8082] gitea-bot: 40 characters, sha256 441ce354a6d3'], d: 3800 },
+  ...diapo('Audit Trail : qui a fait quoi', '🕵️', 'Troisième ajout : le journal d\'audit, avec le plugin Audit Trail.', [
+    ['/job/orders-api/configSubmit by alice', 'On voit qui a modifié un job : ici, Alice.'],
+    ['/job/trusted-vs-sandbox/doDelete by admin', 'Et qui en a supprimé un.'],
+    ['Piège réel : rien de tout ça avant un redémarrage', 'Le piège réel du labo : activé à chaud, le plugin enregistrait les builds, mais pas les modifications. Il a fallu redémarrer Jenkins.'],
+  ]),
+]
+
+const m12up = [
+  { chapitre: 'Module 12.11 · Monter de version, et revenir en arrière', schéma: { titre: 'Monter de version, avec des preuves', boîtes: [{ id: 'b', texte: 'Backup', sous: 'chiffré, juste avant' }, { id: 'q', texte: 'Quiet down', sous: '0 build en cours' }, { id: 't', texte: 'Image tag', sous: '2.580.2 → 2.580.3' }, { id: 'u', texte: 'Pull + up', sous: 'docker compose' }, { id: 'p', texte: 'Preuves', sous: 'version, agents, builds' }] }, dit: 'Dernier ajout : monter de version le contrôleur lui-même. Avec l\'image Docker, la mise à jour tient en une ligne. Tout le reste, c\'est de la préparation et des preuves.' },
+  { actif: ['b', 'q'], marque: { b: 'ok', q: 'ok' }, dit: 'D\'abord une sauvegarde chiffrée, prise sur l\'ancienne version. Puis la mise en pause : plus aucun nouveau build ne démarre.' },
+  { actif: ['t', 'u'], marque: { t: 'ok', u: 'ok' }, d: 1400 },
+  { actif: ['p'], marque: { p: 'ok' }, dit: 'Ensuite les preuves, pas une impression : la version, les journaux, les agents, et un build par service.' },
+  { terminal: { titre: 'Dans le dossier du labo (real commands)' } },
+  { tape: 'sed -i \'s/^JENKINS_TAG=.*/JENKINS_TAG=2.580.3-lts-jdk21/\' .env && docker compose pull jenkins && docker compose up -d jenkins' },
+  { sortie: [' Image jenkins/jenkins:2.580.3-lts-jdk21 Pulled', ' Container m12x-jenkins Recreated', ' Container m12x-jenkins Started'] },
+  { tape: 'curl -sI -u admin:$ADMIN_PASSWORD http://localhost:8080/api/json | grep -i x-jenkins' },
+  { sortie: ['X-Jenkins: 2.580.3'], dit: 'Deux point cinq cent quatre-vingt point trois. L\'agent s\'est reconnecté tout seul, et les deux services ont fait un build vert.' },
+  { terminal: { titre: 'Retour arrière, pour de vrai' }, dit: 'Puis on joue le retour arrière. Pas en remettant l\'ancien tag sur les fichiers déjà mis à jour : on restaure la sauvegarde d\'avant, dans un volume neuf, avec l\'ancienne image.' },
+  { tape: 'age -d -i backup-key.txt backups/before-upgrade-2.580.2-*.tar.gz.age | docker run -i --rm -v m12x_jenkins_home_rollback:/var/jenkins_home --entrypoint tar jenkins/jenkins:2.580.2-lts-jdk21 xzf - -C /var/jenkins_home' },
+  { tape: 'docker compose up -d jenkins && curl -s … /job/orders-api/api/json?tree=lastBuild[number]' },
+  { sortie: ['X-Jenkins: 2.580.2', '{"lastBuild":{"number":3}}'], dit: 'Revenu en deux point cinq cent quatre-vingt point deux. Mais le build numéro quatre, fait après la sauvegarde, a disparu. C\'est le prix d\'un retour arrière : on prend la sauvegarde au tout dernier moment, et on garde l\'ancien volume de côté.' },
+  ...question('Après un retour arrière depuis la sauvegarde, un build récent a disparu. Le retour arrière est-il raté ?', ['Oui, il faut restaurer à nouveau', 'Non : on revient à l\'état du moment de la sauvegarde', 'Oui, la version est mauvaise'], 1, 'la restauration remet JENKINS_HOME tel qu\'il était au moment de la sauvegarde. Tout ce qui s\'est passé après n\'y est pas.'),
+]
+
 const intro = [
   ...chap('Bienvenue : ce que tu vas comprendre', diapo('Learning Jenkins — la vidéo complète', '🎬', 'Bienvenue dans la vidéo complète de Learning Jenkins. On reprend toute la formation, du labo local jusqu\'au projet final, en expliquant à chaque fois pourquoi on fait les choses.', [
     '🧪 Lab 0 : ton Jenkins local',
     '📘 Modules 1 à 4 : installation, interface, pipelines',
     '🔗 Modules 5 à 8 : Git, CI, Docker, Kubernetes',
     '🛡️ Modules 9 à 13 : sécurité, outils DevOps, exploitation, projet final',
+    ['🆕 Nouveau : notifications, Shared Library, sauvegarde chiffrée, audit, montée de version', 'Avec les derniers ajouts : les notifications par e-mail, la Shared Library, la sauvegarde chiffrée, le journal d\'audit, et une vraie montée de version suivie d\'un retour arrière.'],
     ['🚨 6 situations de production côté exploitation', 'Puis six situations de production, vues du côté de celui qui exploite Jenkins : mise à jour qui casse, mémoire saturée, jeton expiré, déploiement raté, serveur perdu, verrou Terraform.'],
     ['🤔 Des questions pour vérifier que tu as compris', 'Les écrans et les consoles restent en anglais, comme dans la formation et dans la vraie vie. Les explications sont en français.'],
   ])),
@@ -447,18 +566,19 @@ const fin = [
     ['Installer un Jenkins de production : LTS, agents, JCasC, HTTPS, droits', 'Installer un Jenkins de production : une LTS, des agents, la configuration as code, HTTPS et des droits par matrice.'],
     ['Écrire des pipelines robustes : options, secrets, erreurs, multibranche', 'Écrire des pipelines robustes : options, secrets, gestion des erreurs, multibranche.'],
     ['Enchaîner Docker, Kubernetes, Ansible, Terraform, SonarQube, Nexus', 'Enchaîner Docker, Kubernetes, Ansible, Terraform, SonarQube et Nexus.'],
-    ['Exploiter : maintenance, sauvegarde prouvée, mises à jour, supervision', 'Et exploiter Jenkins : maintenance, sauvegardes prouvées, mises à jour, supervision.'],
+    ['Exploiter : maintenance, sauvegarde chiffrée et prouvée, audit, montées de version', 'Et exploiter Jenkins : maintenance, sauvegardes chiffrées et prouvées, journal d\'audit, montées de version avec retour arrière.'],
+    ['Mutualiser : une Shared Library versionnée, et des e-mails failure / fixed', 'Et mutualiser : une bibliothèque partagée versionnée, et des notifications qui disent ce qui a changé.'],
   ])),
   ...diapo('Les réflexes d\'exploitation', '🧠', 'Et les réflexes d\'exploitation, à garder pour toujours :', [
     '1. Plugins : testés sur un contrôleur de test, jamais « Update all » en prod',
     '2. Le travail lourd dans sh, sur un agent, jamais en Groovy',
     '3. Des jetons à date d\'expiration connue, et une rotation sans changer l\'ID',
     '4. readiness + maxUnavailable 0 + rollback automatique',
-    '5. Une sauvegarde n\'existe que si on l\'a restaurée',
+    '5. Une sauvegarde n\'existe que si on l\'a restaurée — et elle est chiffrée',
     ['6. L\'infrastructure ne change que par le pipeline', 'Relis-les avant ta prochaine astreinte.'],
   ]),
   ...question('Dernière question : ta sauvegarde de JENKINS_HOME « marche ». Comment le sais-tu ?', ['La commande tar a renvoyé 0', 'Je l\'ai restaurée sur une instance jetable et vérifiée par l\'API', 'Le fichier fait 296 Mo'], 1, 'seule une restauration vérifiée le prouve. Un code de retour ou une taille de fichier ne disent rien du contenu.'),
   { notes: { titre: 'Bravo !', icône: '🎉', points: ['Refais les labs : chaque erreur de la formation est une vraie erreur', 'Puis la formation Pipelines CI/CD pour GitLab CI'] }, dit: 'Bravo, tu as parcouru toute la formation. Refais les labs : chaque erreur montrée est une vraie erreur, et c\'est en la reproduisant que tu la reconnaîtras le jour où elle arrivera en production.' },
 ]
 
-export const VIDEO_LEARNING = [intro, lab0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, prod1, prod2, prod3, prod4, prod5, prod6, fin]
+export const VIDEO_LEARNING = [intro, lab0, m1, m2, m3, m4, m4notif, m5, m6, m7, m8, m9, m10, m11, m12, m12lib, m12save, m12up, m13, prod1, prod2, prod3, prod4, prod5, prod6, fin]
