@@ -90,6 +90,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
   if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
   if (outil === 'plan') return { titre: 'Planification', icône: 'cible' }
+  if (outil === 'atelier') return { titre: `Atelier ${type.toLowerCase()}`, icône: 'calendrier' }
   if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : sous === 'course' ? 'Course' : sous === 'kart' ? 'Kart' : 'Jeux', icône: 'manette' }
   if (outil === 'tarzan') return { titre: 'Tarzan', icône: 'manette' }
   if (outil === 'livret2026') return { titre: 'Livret du citoyen 2026', icône: 'livre' }

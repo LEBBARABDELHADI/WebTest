@@ -92,7 +92,8 @@ export function useDonnéesSynchronisées(config, compléter) {
         if (err.statut === 404 && token && config.créerSiAbsent) {
           shaRef.current = null
           const vide = compléter(config.données)
-          const { données, àEnvoyer } = réconcilier({ distant: vide, local: dataRef.current, base: lireBase(config.stockage) })
+          // sans version de référence, tout ce qui est sur l'appareil compte comme nouveau (jamais remplacé par du vide)
+          const { données, àEnvoyer } = réconcilier({ distant: vide, local: dataRef.current, base: lireBase(config.stockage) ?? JSON.stringify(vide) })
           dernierEnvoiRef.current = JSON.stringify(vide)
           écrireBase(config.stockage, dernierEnvoiRef.current)
           if (!àEnvoyer) ignorerÉcritureRef.current = true

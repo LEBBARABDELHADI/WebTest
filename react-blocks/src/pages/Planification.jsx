@@ -9,6 +9,7 @@ import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { useDonnéesSynchronisées } from '../lib/synchro'
 import { compléterPlan, proposition, priorités, aujourdhui, parId } from '../lib/plan/moteur'
+import { configPlan } from '../lib/plan/stockage'
 import { styles } from '../components/plan/outils'
 import VueAujourdhui from '../components/plan/VueAujourdhui'
 import VueSemaine from '../components/plan/VueSemaine'
@@ -25,7 +26,7 @@ export default function Planification() {
   const foyer = FOYERS[foyerDeLEspace(espace)]
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
-  const config = useMemo(() => ({ id: espace, stockage: `react-blocs-plan-${espace}`, chemin: `react-blocks/src/data/plan-${espace}.json`, données: {} }), [espace])
+  const config = useMemo(() => configPlan(espace), [espace])
   const { data, setData, token, statut, erreur, connecter, déconnecter } = useDonnéesSynchronisées(config, compléterPlan)
   const [onglet, setOnglet] = useState(() => { try { return sessionStorage.getItem('react-blocs-plan-onglet') || 'aujourdhui' } catch { return 'aujourdhui' } })
   const [tâcheOuverte, setTâcheOuverte] = useState(null)

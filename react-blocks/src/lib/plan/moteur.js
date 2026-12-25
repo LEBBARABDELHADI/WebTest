@@ -20,6 +20,7 @@ export const TYPES_OBJECTIF = [
   { id: 'formation', nom: 'Formation', emoji: '📚' },
   { id: 'projet', nom: 'Projet', emoji: '🛠️' },
   { id: 'carrière', nom: 'Carrière', emoji: '🚀' },
+  { id: 'perso', nom: 'Projet perso', emoji: '🌱' },
 ]
 export const STATUTS = { bloquée: ['🔒', 'Bloquée'], 'à faire': ['⬜', 'À faire'], 'en cours': ['🟡', 'En cours'], terminée: ['✅', 'Terminée'], abandonnée: ['🗑️', 'Abandonnée'] }
 // Priorité choisie par l'utilisateur : elle passe avant le calcul automatique.
@@ -436,7 +437,9 @@ export function planifier(data, auj = aujourdhui(), { horizonJours = 400, simula
   }
   // conflit : une séance épinglée tombe avant la fin (prévue) de ses prérequis
   for (const p of fixes) {
-    const t = idx.get(p.tâcheId), avant = t.prérequis.filter(x => idx.has(x) && !fini(idx.get(x)) && (!finLe.get(x) || finLe.get(x) >= p.date))
+    // même jour permis si le prérequis passe avant dans la journée (à l'heure, sinon dans l'ordre où elles sont posées)
+    const plusTôt = x => fixes.filter(q => q.tâcheId === x && q.date === p.date).every(q => (q.heure && p.heure ? q.heure < p.heure : fixes.indexOf(q) < fixes.indexOf(p)))
+    const t = idx.get(p.tâcheId), avant = t.prérequis.filter(x => idx.has(x) && !fini(idx.get(x)) && (!finLe.get(x) || finLe.get(x) > p.date || (finLe.get(x) === p.date && !(fixes.some(q => q.tâcheId === x && q.date === p.date) && plusTôt(x)))))
     if (avant.length) alertes.push({ type: 'conflit', gravité: 'erreur', tâches: [t.id, ...avant], texte: `« ${t.titre} » est fixée au ${dateCourte(p.date)}, avant la fin de ${avant.map(x => `« ${idx.get(x).titre} »`).join(', ')}. Déplace-la plus tard.` })
   }
   // surcharge : des placements épinglés dépassent la capacité d'un jour
@@ -525,15 +528,16 @@ export function faireSéance(data, placementId, minutes, auj = aujourdhui()) {
 export function versIcs(data, auj = aujourdhui()) {
   const idx = parId(data.tâches)
   const [h, mi] = (data.dispo.heure || '19:30').split(':').map(Number)
-  const horo = (date, décalage) => { const [a, mo, j] = date.split('-').map(Number); const d = new Date(a, mo - 1, j, h, mi + décalage); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00` }
+  // décalage en minutes depuis l'heure de début par défaut, ou depuis l'heure propre à la séance
+  const horo = (date, décalage, heure) => { const [a, mo, j] = date.split('-').map(Number), [hh, mm] = heure ? heure.split(':').map(Number) : [h, mi]; const d = new Date(a, mo - 1, j, hh, mm + décalage); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00` }
   const échap = t => String(t).replace(/[\\;,]/g, x => `\\${x}`).replace(/\n/g, '\\n')
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//React Blocs//Plan unifie//FR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Mon plan']
   const stamp = horo(auj, 0), décalages = new Map()
   for (const p of data.placements.filter(p => p.date >= auj && !p.fait && p.état !== 'manqué').sort((a, b) => a.date.localeCompare(b.date))) {
     const t = idx.get(p.tâcheId); if (!t) continue
-    const déc = décalages.get(p.date) || 0
-    L.push('BEGIN:VEVENT', `UID:${p.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART:${horo(p.date, déc)}`, `DTEND:${horo(p.date, déc + p.minutes)}`, `SUMMARY:${échap(t.titre)}`, 'END:VEVENT')
-    décalages.set(p.date, déc + p.minutes + 5)
+    const déc = p.heure ? 0 : décalages.get(p.date) || 0
+    L.push('BEGIN:VEVENT', `UID:${p.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART:${horo(p.date, déc, p.heure)}`, `DTEND:${horo(p.date, déc + p.minutes, p.heure)}`, `SUMMARY:${échap(t.titre)}`, 'END:VEVENT')
+    if (!p.heure) décalages.set(p.date, déc + p.minutes + 5)
   }
   for (const o of data.objectifs.filter(o => o.échéance && o.échéance >= auj)) L.push('BEGIN:VEVENT', `UID:obj-${o.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${o.échéance.replace(/-/g, '')}`, `SUMMARY:${échap(`🎯 ${o.titre}`)}`, 'END:VEVENT')
   L.push('END:VCALENDAR')

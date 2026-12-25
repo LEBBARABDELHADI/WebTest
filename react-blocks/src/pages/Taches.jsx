@@ -8,6 +8,7 @@ import { normaliser } from '../lib/motsCles'
 import LiensÉlément from '../components/LiensElement'
 import { fusionner, réconcilier, lireBase, écrireBase, annoncer } from '../lib/fusion'
 import Icon from '../components/Icon'
+import BoutonAtelier from '../components/atelier/BoutonAtelier'
 import { BoutonIcone, Repli } from '../components/UI'
 import { T, grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, espacesPourTousLesFoyers } from '../lib/foyers'
@@ -1083,6 +1084,8 @@ export default function Taches() {
         {messageImport && (
           <p style={{ fontSize: '12px', color: T.accent, margin: '-14px 0 14px' }}>{messageImport}</p>
         )}
+
+        <BoutonAtelier espace={config.id} />
 
         <PanneauDates T={T} cartes={data.cartes} colonnes={data.colonnes} colonneTerminée={colonneTerminée} vert={vertLivraison} onBasculer={basculerFait}
           onAller={id => {

@@ -47,7 +47,7 @@ export function construireIndex(lire, foyer, auj) {
       const plan = JSON.parse(localStorage.getItem(`react-blocs-plan-${espace}`) || 'null')
       const titres = new Map((plan?.tâches || []).map(x => [x.id, x.titre]))
       ;(plan?.placements || []).filter(p => titres.has(p.tâcheId) && p.état !== 'manqué').forEach(p => ajouter(p.date, {
-        type: 'planifiée', espace: étiquette, titre: `🧭 ${titres.get(p.tâcheId)}`, détail: `${p.minutes} min`, fait: !!p.fait, retard: !p.fait && p.date < auj, lien: `/plan/${espace}`,
+        type: 'planifiée', espace: étiquette, titre: `🧭 ${titres.get(p.tâcheId)}`, détail: `${p.heure ? `${p.heure} · ` : ''}${p.minutes} min`, fait: !!p.fait, retard: !p.fait && p.date < auj, lien: `/plan/${espace}`,
       }))
     } catch { /* stockage indisponible */ }
     const m = lire('memoriser', espace)

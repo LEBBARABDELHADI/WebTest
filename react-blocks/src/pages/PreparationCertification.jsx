@@ -14,6 +14,7 @@ import {
   versIcs, dateConseillée, semaines, iso, ajouter, écart, jour, heures,
 } from '../lib/certification'
 import { compléterPlan } from '../lib/plan/moteur'
+import { configPlan } from '../lib/plan/stockage'
 import { idObjectif } from '../lib/plan/certification'
 import CertifUnifiee from '../components/plan/CertifUnifiee'
 
@@ -48,8 +49,8 @@ export default function PreparationCertification() {
   const { mode, basculer } = useThemeMode()
   const config = useMemo(() => ({ id: espace, stockage: `react-blocs-certification-${espace}`, chemin: `react-blocks/src/data/certification-${espace}.json`, données: {} }), [espace])
   const { data, setData, token, statut, erreur, connecter, déconnecter } = useDonnéesSynchronisées(config, compléterDonnées)
-  const configPlan = useMemo(() => ({ id: `plan-${espace}`, stockage: `react-blocs-plan-${espace}`, chemin: `react-blocks/src/data/plan-${espace}.json`, données: {} }), [espace])
-  const { data: planData, setData: setPlan } = useDonnéesSynchronisées(configPlan, compléterPlan)
+  const configDuPlan = useMemo(() => configPlan(espace), [espace])
+  const { data: planData, setData: setPlan } = useDonnéesSynchronisées(configDuPlan, compléterPlan)
   // « aujourd'hui » relu chaque minute (le plan bascule tout seul à minuit)
   const [maintenant, setMaintenant] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 60000); return () => clearInterval(t) }, [])

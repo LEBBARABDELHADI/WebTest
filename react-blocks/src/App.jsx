@@ -47,6 +47,7 @@ const PAGES = {
   LabJenkinsAnsible: () => import('./pages/LabJenkinsAnsible'),
   PreparationCertification: () => import('./pages/PreparationCertification'),
   Planification: () => import('./pages/Planification'),
+  Atelier: () => import('./pages/Atelier'),
   Jeux: () => import('./pages/Jeux'),
   SuperPlombier: () => import('./pages/SuperPlombier'),
   Tarzan: () => import('./pages/Tarzan'),
@@ -79,6 +80,7 @@ const PipelinesProjets = charger(PAGES.PipelinesProjets)
 const LabJenkinsAnsible = charger(PAGES.LabJenkinsAnsible)
 const PreparationCertification = charger(PAGES.PreparationCertification)
 const Planification = charger(PAGES.Planification)
+const Atelier = charger(PAGES.Atelier)
 const Jeux = charger(PAGES.Jeux)
 const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
@@ -173,6 +175,8 @@ function App() {
       <Route path="/timer" element={<Protégé foyers={['lebbar', 'idrissi']}><Timer /></Protégé>} />
       <Route path="/taches" element={<Navigate to="/taches/perso" replace />} />
       <Route path="/taches/:espace" element={<EspaceRoute Page={Taches} />} />
+      <Route path="/atelier" element={<Navigate to="/atelier/perso" replace />} />
+      <Route path="/atelier/:espace" element={<EspaceRoute Page={Atelier} />} />
       <Route path="/notes" element={<Navigate to="/notes/perso" replace />} />
       <Route path="/notes/:espace" element={<EspaceRoute Page={Notes} />} />
       <Route path="/memoriser" element={<Navigate to="/memoriser/perso" replace />} />
