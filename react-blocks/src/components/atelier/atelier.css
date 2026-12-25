@@ -2,6 +2,11 @@
 .at { min-height: 100dvh; background: var(--bg); color: var(--text); padding: max(18px, env(safe-area-inset-top)) 16px 110px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .at *, .at-voile * { box-sizing: border-box; }
 .at-page { max-width: 1120px; margin: 0 auto; }
+/* application installée sur iPhone : rien ne passe sous l'heure et la batterie */
+.at::before { content: ''; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 7; }
+/* iOS agrandit toute la page quand on touche un champ écrit en moins de 16 px */
+.at :is(input, select, textarea), .at-voile :is(input, select, textarea) { font-size: 16px !important; }
+.at-champ:is([type="date"], [type="time"]) { -webkit-appearance: none; appearance: none; text-align: left; }
 .at button, .at-voile button { font-family: var(--grotesk); color: inherit; cursor: pointer; }
 .at button:disabled, .at-voile button:disabled { cursor: default; opacity: .45; }
 .at :is(button, a, input, select, textarea, summary):focus-visible, .at-voile :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -20,14 +25,14 @@
 .at-btn.plein { background: var(--accent); border-color: var(--accent); color: var(--accent-texte) !important; }
 .at-btn.petit { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; }
 .at-btn.nu { border-color: transparent; background: none; }
-.at-puce { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 650; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.at-puce { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 650; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .at-puce[aria-pressed="true"], .at-puce[aria-checked="true"], .at-puce[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-texte) !important; }
 .at-defile { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; scrollbar-width: thin; }
 .at-point { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .at-info { display: inline-flex; gap: 5px; align-items: center; font: 650 12.5px/1 var(--grotesk); padding: 5px 9px; border-radius: 999px; background: var(--surface2); }
 
 /* étapes */
-.at-etapes { position: sticky; top: 0; z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--bg); padding: 8px 0 10px; margin-bottom: 8px; }
+.at-etapes { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--bg); padding: 8px 0 10px; margin-bottom: 8px; }
 .at-etapes button { min-height: 48px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 750; font-size: 14px; padding: 0 6px; }
 .at-etapes button[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 .at-etapes small { font-weight: 650; color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
@@ -37,7 +42,7 @@
 /* 1 — idées */
 .at-idees { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .at-idee { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px 4px 4px 14px; }
-.at-idee input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: 550 15.5px/1.4 var(--grotesk); min-height: 44px; }
+.at-idee input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: 550 16px/1.4 var(--grotesk); min-height: 44px; }
 .at-lance { display: grid; gap: 14px; }
 
 /* tempête */
@@ -69,7 +74,7 @@
 .at-axe { position: relative; height: 24px; font: 600 12px/1 var(--grotesk); color: var(--muted); font-variant-numeric: tabular-nums; }
 .at-axe span { position: absolute; top: 9px; white-space: nowrap; }
 .at-reserve { display: flex; flex-wrap: wrap; gap: 8px; }
-.at-reserve button { touch-action: none; user-select: none; -webkit-user-select: none; max-width: 100%; }
+.at-reserve button { touch-action: none; user-select: none; -webkit-user-select: none; max-width: 100%; min-width: 0; }
 .at-reserve button span { overflow: hidden; text-overflow: ellipsis; }
 .at-ordre { list-style: none; margin: 0; padding: 0; display: grid; }
 .at-ordre li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); padding: 4px 0; min-height: 52px; }
@@ -82,6 +87,14 @@
 .at-meteo > span { font-size: 40px; line-height: 1; grid-row: span 2; }
 .at-jauge { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
 .at-jauge span { height: 100%; }
+/* outils du calendrier, jours de la semaine côte à côte, réglages d'une séance */
+.at-outils { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.at-outils > :first-child { grid-column: 1 / -1; }
+.at-sept { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 420px; }
+.at-sept .at-puce { min-width: 0; min-height: 44px; padding: 0; justify-content: center; border-radius: 12px; line-height: 1.2; text-align: center; }
+.at-deux { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
+.at-reglage { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 4px; }
+.at-reglage p { margin-bottom: 5px; }
 .at-mois { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .at-entete { text-align: center; font: 750 12px/1.2 var(--grotesk); color: var(--muted); padding: 2px 0 4px; min-width: 0; overflow: hidden; }
 .at-bocal { position: relative; min-width: 0; height: 72px; padding: 0; border-radius: 9px 9px 14px 14px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; text-align: left; }
@@ -118,7 +131,7 @@
 .at-feuille { background: var(--surface); color: var(--text); width: 100%; max-width: 680px; max-height: 92dvh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px 16px max(24px, env(safe-area-inset-bottom)); display: grid; gap: 14px; font-size: 15px; line-height: 1.5; }
 .at-semaine { display: grid; grid-template-columns: 38px 1fr 104px; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding: 10px 0; }
 .at-reserve-a { grid-column: 2 / -1; }
-.at-semaine .at-champ { font-size: 14.5px; padding: 6px 8px; }
+.at-semaine .at-champ { padding: 6px 8px; }
 .at-message { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 8px 8px 16px; min-height: 48px; font: 700 14px/1.35 var(--grotesk); width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .at-message button { min-height: 40px; border: 0; border-radius: 10px; padding: 0 12px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg) !important; font-weight: 800; font-size: 13.5px; }
 
@@ -133,6 +146,7 @@
   .at-bocal .titres { position: absolute; left: 7px; right: 7px; top: 40px; display: grid; gap: 2px; font: 600 12px/1.3 var(--grotesk); }
   .at-bocal .titres span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .at-lance { grid-template-columns: 1fr auto; align-items: center; }
+  .at-outils { display: flex; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .at-nuage span { animation: at-pop .35s cubic-bezier(.2, 1.4, .4, 1); }

@@ -6,10 +6,12 @@ import { FOYERS, foyerDeLEspace } from '../../lib/foyers'
 import { lireLocal } from '../../lib/donneesFoyer'
 import { construireIndex } from '../../lib/agendaIndex'
 import { ajouter, capacité, dateCourte, heures, jour, lundi, nouvelleTâche, réalisés } from '../../lib/plan/moteur'
-import { répartir, décrire, poser, poserDevant, prix, météo, libre, occupé, fileDe, resteÀPoser, posableLe, réglerSéance, àVenir, RYTHMES } from '../../lib/atelier/calendrier'
+import { répartir, décrire, poser, poserDevant, prix, météo, libre, occupé, fileDe, resteÀPoser, posableLe, réglerSéance, RYTHMES } from '../../lib/atelier/calendrier'
 import { couleurDe, jourLong, majuscule, phrase, teinte } from './outils'
 import FicheJour from './FicheJour'
 import MonRythme from './MonRythme'
+import PoserSeance from './PoserSeance'
+import Reinitialiser from './Reinitialiser'
 
 const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
 
@@ -76,6 +78,9 @@ export default function VueCalendrier({ ctx }) {
   const [tâcheEnMain, setTâcheEnMain] = useState(null)
   const [aperçu, setAperçu] = useState(null)         // { rythme, devant }
   const [réglages, setRéglages] = useState(false)
+  const [pose, setPose] = useState(null)             // formulaire « Poser une séance » : { date, tâcheId }
+  const [remise, setRemise] = useState(false)
+  const [suivie, setSuivie] = useState(null)         // séance qu'on vient de déplacer : ses réglages restent ouverts
   const fiche = useRef(null)
   const semaine = atelier.rythme
   const sansObjectif = plan.tâches.some(t => !t.objectifId && t.statut !== 'terminée' && t.statut !== 'abandonnée')
@@ -106,7 +111,7 @@ export default function VueCalendrier({ ctx }) {
   const tâches = new Map(plan.tâches.map(t => [t.id, t]))
   const séancesDe = d => plan.placements.filter(p => p.date === d && p.état !== 'manqué' && tâches.has(p.tâcheId))
   const enMain = àPoser.find(x => x.t.id === tâcheEnMain)
-  const choisirJour = d => { setChoisi(d); if (window.innerWidth < 960) setTimeout(() => fiche.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 40) }
+  const choisirJour = d => { setSuivie(null); setChoisi(d); if (window.innerWidth < 960) setTimeout(() => fiche.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 40) }
 
   // « à 18h30 » écrit dans l'idée : sa séance garde cette heure
   const heureDe = tâcheId => toutes.find(i => i.tâcheId === tâcheId)?.heure || undefined
@@ -136,17 +141,15 @@ export default function VueCalendrier({ ctx }) {
     annoncer(`Déplacée au ${dateCourte(d)}`, () => majPlan(x => réglerSéance(x, p.id, { date: p.date })))
   }
   const [vol, poignée] = useGlisser(déposer)
+  const montrer = d => { setChoisi(d); if (d < dates[0] || d > dates.at(-1)) setRepère(d) }
+  const ouvrirPose = x => { ctx.taire(); setPose(x) }
+  const suivre = (d, id) => { setSuivie(id); montrer(d) }
 
   const valider = () => {
     const avant = plan.placements, n = proposé.séances.length, séances = proposé.séances.map(s => ({ ...s, heure: heureDe(s.tâcheId) }))
     majPlan(p => (aperçu.devant ? poserDevant(p, séances, auj) : poser(p, séances)))
     setAperçu(null); setTâcheEnMain(null); setChoisi(proposé.séances[0].date); setRepère(proposé.séances[0].date)
     annoncer(`${n} séance${n > 1 ? 's' : ''} sur ton calendrier`, () => majPlan(p => ({ ...p, placements: avant })))
-  }
-  const reprendreTout = () => {
-    const avant = plan.placements
-    majPlan(p => ({ ...p, placements: p.placements.filter(q => !(àVenir(q, auj) && p.tâches.find(t => t.id === q.tâcheId)?.objectifId === objectifId)) }))
-    annoncer('Séances à venir retirées', () => majPlan(p => ({ ...p, placements: avant })))
   }
   const changerObjectif = id => { choisirObjectif(id); setAperçu(null); setTâcheEnMain(null); const o = plan.objectifs.find(x => x.id === id); if (o?.échéance && o.échéance < repère) setRepère(auj) }
 
@@ -182,7 +185,7 @@ export default function VueCalendrier({ ctx }) {
       </button>
     )
     return (
-      <button key={d} {...props} className={`at-bocal${d < auj ? ' passe' : ''}${d === auj ? ' auj' : ''}${!cap && !pris ? ' repos' : ''}${pris > cap ? ' plein-a-bord' : ''}${vol?.jour === d ? ' dessus' : ''}`}
+      <button key={d} {...props} className={`at-bocal${d < auj ? ' passe' : ''}${d === auj ? ' auj' : ''}${!cap && !pris ? ' repos' : ''}${pris > cap && d >= auj ? ' plein-a-bord' : ''}${vol?.jour === d ? ' dessus' : ''}`}
         style={réservé && d !== choisi ? { boxShadow: `inset 0 3px 0 ${couleurDe(plan, réservé)}` } : undefined}>
         <span className="verre">{l.map(c => <span key={c.id} className={`couche${c.fantôme ? ' fantome' : ''}`} style={{ height: `${(c.minutes / échelle) * 100}%`, ...fond(c) }} />)}</span>
         <span className="num">{jour(d).getDate()}</span>
@@ -196,22 +199,21 @@ export default function VueCalendrier({ ctx }) {
   }
   const pourcent = m => `${(m / Math.max(1, temps.total)) * 100}%`
 
-  if (!plan.objectifs.length && !sansObjectif) return (
-    <div className="at-carte at-pile">
-      <h2>Ton calendrier attend un objectif</h2>
-      <p className="at-doux">Trie tes idées et fais-en un objectif : ses tâches arriveront ici, prêtes à poser sur les jours.</p>
-      <div className="at-ligne"><button className="at-btn plein" onClick={() => aller(ctx.idées.length ? 'tri' : 'idees')}>{ctx.idées.length ? 'Trier mes idées' : 'Noter mes idées'} →</button><button className="at-btn" onClick={() => setRéglages(true)}>Régler mon rythme</button></div>
-      {réglages && <MonRythme ctx={ctx} fermer={() => setRéglages(false)} />}
-    </div>
-  )
+  const vide = !plan.objectifs.length && !sansObjectif
 
   return (
     <div className="at-cal">
-      <div className="at-defile large" role="group" aria-label="Objectifs">
+      {vide ? (
+        <div className="at-carte at-pile large">
+          <h2>Ton calendrier attend un objectif</h2>
+          <p className="at-doux">Trie tes idées et fais-en un objectif : ses tâches arriveront ici. Tu peux aussi poser une séance tout de suite.</p>
+          <div><button className="at-btn" onClick={() => aller(ctx.idées.length ? 'tri' : 'idees')}>{ctx.idées.length ? 'Trier mes idées' : 'Noter mes idées'} →</button></div>
+        </div>
+      ) : <div className="at-defile large" role="group" aria-label="Objectifs">
         <button className="at-puce" aria-pressed={tout} onClick={() => changerObjectif('*')}>Tout</button>
         {plan.objectifs.map(o => <button key={o.id} className="at-puce" aria-pressed={o.id === objectifId} onClick={() => changerObjectif(o.id)}><span className="at-point" style={{ background: couleurDe(plan, o.id) }} />{o.titre}</button>)}
         {sansObjectif && <button className="at-puce" aria-pressed={objectifId === ''} onClick={() => changerObjectif('')}><span className="at-point" style={{ background: couleurDe(plan, '') }} />Tâches perso</button>}
-      </div>
+      </div>}
 
       <div className="at-pile" style={{ minWidth: 0 }}>
         {temps && (
@@ -263,10 +265,7 @@ export default function VueCalendrier({ ctx }) {
                     </div>
                   </div>
                 )}
-                <div className="at-ligne">
-                  <div style={{ flex: '1 1 260px' }}><AjoutTache ctx={ctx} objectifId={objectifId} /></div>
-                  {temps.posé > 0 && !proposé && <button className="at-btn nu" style={{ color: 'var(--muted)' }} onClick={reprendreTout}>Tout reposer autrement</button>}
-                </div>
+                <AjoutTache ctx={ctx} objectifId={objectifId} />
               </>
             )}
           </section>
@@ -281,9 +280,13 @@ export default function VueCalendrier({ ctx }) {
               <button className="at-btn petit" aria-label="Suivant" onClick={() => avancer(1)}>›</button>
             </div>
           </div>
-          <div className="at-ligne at-entre" style={{ marginBottom: 10 }}>
-            <div className="at-ligne" role="radiogroup" aria-label="Affichage" style={{ gap: 6 }}>{[['cinq', '5 semaines'], ['semaine', 'Semaine']].map(([id, nom]) => <button key={id} role="radio" aria-checked={vue === id} className="at-puce" onClick={() => setVue(id)}>{nom}</button>)}</div>
+          <div className="at-outils">
+            <button className="at-btn plein" onClick={() => ouvrirPose({ date: choisi, tâcheId: enMain?.t.id })}>＋ Poser une séance</button>
             <button className="at-btn" onClick={() => setRéglages(true)}>Mon rythme</button>
+            <button className="at-btn" onClick={() => { ctx.taire(); setRemise(true) }}>Réinitialiser</button>
+          </div>
+          <div className="at-ligne" style={{ marginBottom: 10 }}>
+            <div className="at-ligne" role="radiogroup" aria-label="Affichage" style={{ gap: 6 }}>{[['cinq', '5 semaines'], ['semaine', 'Semaine']].map(([id, nom]) => <button key={id} role="radio" aria-checked={vue === id} className="at-puce" onClick={() => setVue(id)}>{nom}</button>)}</div>
           </div>
           {cinq ? (
             <div className="at-mois">
@@ -296,10 +299,15 @@ export default function VueCalendrier({ ctx }) {
       </div>
 
       <div ref={fiche} style={{ scrollMarginBottom: 20, minWidth: 0 }}>
-        <FicheJour key={choisi} ctx={ctx} date={choisi} séances={séancesDe(choisi)} autres={ailleurs.get(choisi) || []} àPoser={àPoser} poserTâche={poserTâche} poignée={poignée} occupé={occupé(plan, choisi)} />
+        <FicheJour key={choisi} ctx={ctx} suivre={suivre} ouverteAuDépart={suivie} date={choisi} séances={séancesDe(choisi)} autres={ailleurs.get(choisi) || []} àPoser={àPoser} ouvrirPose={ouvrirPose} poignée={poignée} occupé={occupé(plan, choisi)} />
       </div>
       {vol && <div className="at-vole" style={{ left: vol.x, top: vol.y }}>{vol.quoi.titre}{vol.jour ? ` → ${dateCourte(vol.jour)}` : ''}</div>}
       {réglages && <MonRythme ctx={ctx} fermer={() => setRéglages(false)} />}
+      {remise && <Reinitialiser ctx={ctx} objectifId={objectifId} fermer={() => { setRemise(false); setAperçu(null) }} />}
+      {pose && (
+        <PoserSeance ctx={ctx} départ={{ objectifId, heure: heureDe(pose.tâcheId), ...pose }} fermer={() => setPose(null)}
+          après={(d, id) => { setPose(null); setTâcheEnMain(null); setAperçu(null); montrer(d); if (!tout && id !== objectifId) choisirObjectif('*') }} />
+      )}
     </div>
   )
 }

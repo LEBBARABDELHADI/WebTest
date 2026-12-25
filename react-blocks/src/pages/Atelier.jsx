@@ -64,7 +64,7 @@ export default function Atelier() {
     if (Object.keys(t).length) majPlan(d => ({ ...d, tâches: d.tâches.map(x => (x.id === tâcheId ? { ...x, ...t } : x)) }))
   }
   const ctx = {
-    T, espace, auj, atelier, plan, idées: siennes, toutes: idées, sujet, objectifId, majAtelier, majPlan, majIdée, annoncer, aller,
+    T, espace, auj, atelier, plan, idées: siennes, toutes: idées, sujet, objectifId, majAtelier, majPlan, majIdée, annoncer, taire: () => setMessage(null), aller,
     choisirSujet: id => { setSujetId(id); garder('react-blocs-atelier-sujet', id) },
     choisirObjectif: id => { setObjectifId(id); garder('react-blocs-atelier-objectif', id) },
   }

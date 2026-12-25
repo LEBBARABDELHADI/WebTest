@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import PanneauSync from '../components/PanneauSync'
-import { BoutonIcone } from '../components/UI'
+import { BoutonIcone, BandeBarreEtat } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { useDonnéesSynchronisées } from '../lib/synchro'
@@ -53,6 +53,7 @@ export default function Planification() {
   const àArbitrer = prop.alertes.filter(a => a.gravité === 'erreur').length
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 96px', overflowWrap: 'anywhere' }}>
+      <BandeBarreEtat T={T} />
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
           <Link to={foyer.accueil} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 44, textDecoration: 'none' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Accueil</Link>
@@ -68,7 +69,7 @@ export default function Planification() {
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(26px, 6vw, 36px)', margin: '0 0 4px', lineHeight: 1.1 }}>🧭 Mon plan</h1>
         <p style={{ color: T.textMuted, fontSize: 14, margin: '0 0 12px', lineHeight: 1.5 }}>Tâches, formations et certifications au même endroit : ce qui mérite ton temps, dans quel ordre et quand. Les prérequis sont respectés, le temps passé est suivi, et rien ne change sans ta validation.</p>
         <PanneauSync statut={statut} erreur={erreur} token={token} connecter={connecter} déconnecter={déconnecter} nomFichier={`plan-${espace}.json`} marginBottom="12px" />
-        <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 0, zIndex: 5, background: T.bg, paddingTop: 6 }}>
+        <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 5, background: T.bg, paddingTop: 6 }}>
           {ONGLETS.map(([id, nom]) => (
             <button key={id} role="tab" aria-selected={onglet === id} onClick={() => choisir(id)} style={S.puce(onglet === id)}>
               {nom}{id === 'aujourdhui' && (!prop.àJour || àArbitrer) ? ' •' : ''}

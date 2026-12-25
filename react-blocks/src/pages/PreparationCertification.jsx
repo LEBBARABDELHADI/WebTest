@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import PanneauSync from '../components/PanneauSync'
-import { BoutonIcone } from '../components/UI'
+import { BoutonIcone, BandeBarreEtat } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { useDonnéesSynchronisées } from '../lib/synchro'
@@ -83,6 +83,7 @@ export default function PreparationCertification() {
 
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 70px', overflowWrap: 'anywhere' }}>
+      <BandeBarreEtat T={T} />
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
           <Link to={foyer.accueil} style={{ display: 'flex', alignItems: 'center', gap: 6, color: T.textMuted, fontSize: 13, fontFamily: grotesk, minHeight: 36, textDecoration: 'none' }}><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /> Accueil</Link>
@@ -113,7 +114,7 @@ export default function PreparationCertification() {
         {planData.objectifs.some(o => o.id === idObjectif(data.actif)) && data.moteur?.[data.actif] !== 'ancien' ? null : !r ? <Démarrage key={data.actif} T={T} S={S} cert={data.actif} auj={auj} onValider={démarrer} /> : (
           <>
             <EnTête T={T} S={S} r={r} plan={plan} prép={prép} traj={traj} auj={auj} />
-            <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 0, zIndex: 5, background: T.bg, paddingTop: 6 }}>
+            <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 5, background: T.bg, paddingTop: 6 }}>
               {[['plan', '📅 Plan'], ['domaines', '🎯 Domaines'], ['blancs', '📝 Examens blancs'], ['réglages', '⚙️ Réglages']].map(([id, nom]) => (
                 <button key={id} role="tab" aria-selected={onglet === id} onClick={() => setOnglet(id)} style={S.puce(onglet === id)}>{nom}</button>
               ))}

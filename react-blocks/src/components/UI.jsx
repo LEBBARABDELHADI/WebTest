@@ -50,3 +50,8 @@ export function Repli({ icon, texte, ouvert, onToggle, marginBottom, onMasquer }
     </div>
   )
 }
+
+// Application installée sur iPhone : une bande opaque sous l'heure et la batterie, quand un bandeau reste collé en haut.
+export function BandeBarreEtat({ T }) {
+  return <div aria-hidden="true" style={{ position: 'fixed', inset: '0 0 auto 0', height: 'env(safe-area-inset-top, 0px)', background: T.bg, zIndex: 6 }} />
+}

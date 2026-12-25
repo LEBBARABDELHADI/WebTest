@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import Dictée from '../Dictee'
 import { nouveauSujet, nouvelleIdée, lireIdée, découper } from '../../lib/atelier/idees'
 import { heures, dateCourte } from '../../lib/plan/moteur'
+import { heureFr } from '../../lib/atelier/seances'
 import Tempete from './Tempete'
 
 // Ce que l'Atelier a compris dans la phrase tapée.
@@ -12,7 +13,7 @@ export function Compris({ i }) {
     <span className="at-ligne" style={{ gap: 5 }}>
       {i.minutes ? <span className="at-info">⏱ {heures(i.minutes)}</span> : null}
       {i.date ? <span className="at-info">📅 {dateCourte(i.date)}</span> : null}
-      {i.heure ? <span className="at-info">🕒 {i.heure.replace(':', ' h ')}</span> : null}
+      {i.heure ? <span className="at-info">🕒 {heureFr(i.heure)}</span> : null}
       {i.impact ? <span className="at-info">⚡ impact {i.impact}/5</span> : null}
     </span>
   )
