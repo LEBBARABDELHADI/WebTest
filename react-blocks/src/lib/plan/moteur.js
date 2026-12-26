@@ -537,7 +537,7 @@ export function versIcs(data, auj = aujourdhui()) {
   for (const p of data.placements.filter(p => p.date >= auj && !p.fait && p.état !== 'manqué').sort((a, b) => a.date.localeCompare(b.date))) {
     const t = idx.get(p.tâcheId); if (!t) continue
     const déc = p.heure ? 0 : décalages.get(p.date) || 0
-    L.push('BEGIN:VEVENT', `UID:${p.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART:${horo(p.date, déc, p.heure)}`, `DTEND:${horo(p.date, déc + p.minutes, p.heure)}`, `SUMMARY:${échap(t.titre)}`, 'END:VEVENT')
+    L.push('BEGIN:VEVENT', `UID:${p.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART:${horo(p.date, déc, p.heure)}`, `DTEND:${horo(p.date, déc + p.minutes, p.heure)}`, `SUMMARY:${échap(t.titre)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${échap(t.titre)}`, 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT')
     if (!p.heure) décalages.set(p.date, déc + p.minutes + 5)
   }
   for (const o of data.objectifs.filter(o => o.échéance && o.échéance >= auj)) L.push('BEGIN:VEVENT', `UID:obj-${o.id}@react-blocs-plan`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${o.échéance.replace(/-/g, '')}`, `SUMMARY:${échap(`🎯 ${o.titre}`)}`, 'END:VEVENT')

@@ -279,17 +279,8 @@ function EditeurObjectif({ T, S, o, lire, espaces, onModifier, onSupprimer, onFe
 }
 
 function DatesImportantes({ T, S, pilotage, setPilotage, lire, foyer, auj }) {
-  const [titre, setTitre] = useState('')
-  const [date, setDate] = useState('')
-  const [type, setType] = useState('document')
   const toutes = prochainesÉchéances(pilotage, lire, foyer, auj)
   const passées = pilotage.échéances.filter(e => e.date < auj).sort((a, b) => b.date.localeCompare(a.date))
-  const ajouter = e => {
-    e.preventDefault()
-    if (!titre.trim() || !date) return
-    setPilotage(d => ({ ...d, échéances: [...d.échéances, { id: uid(), titre: titre.trim(), date, type }] }))
-    setTitre(''); setDate('')
-  }
   const retirer = id => setPilotage(d => ({ ...d, échéances: d.échéances.filter(x => x.id !== id) }))
   return (
     <section id="dates" style={{ ...S.carte, marginTop: 20, scrollMarginTop: 16 }} aria-labelledby="t-dates">
@@ -308,14 +299,7 @@ function DatesImportantes({ T, S, pilotage, setPilotage, lire, foyer, auj }) {
         )
       })}
       {toutes.length === 0 && <p style={S.discret}>Aucune date à venir.</p>}
-      <form onSubmit={ajouter} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 6, marginTop: 12 }}>
-        <input value={titre} onChange={e => setTitre(e.target.value)} placeholder="Ex. Fin du titre de séjour" aria-label="Intitulé de la date" style={{ ...S.champ, gridColumn: '1 / -1' }} />
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="Date" style={S.champ} />
-        <select value={type} onChange={e => setType(e.target.value)} aria-label="Type de date" style={S.champ}>
-          {Object.entries(TYPES_ÉCHÉANCE).map(([id, t]) => <option key={id} value={id}>{t.emoji} {t.nom}</option>)}
-        </select>
-        <button type="submit" disabled={!titre.trim() || !date} style={{ ...S.bouton(true), opacity: titre.trim() && date ? 1 : 0.5 }}>＋ Ajouter la date</button>
-      </form>
+      <Link to={`/papiers/${foyer.préfixe}perso`} style={{ ...S.bouton(true), display: 'inline-flex', alignItems: 'center', textDecoration: 'none', minHeight: 46, marginTop: 12 }}>🪪 Ajouter et préparer mes papiers</Link>
       {passées.length > 0 && (
         <details style={{ marginTop: 10 }}>
           <summary style={{ cursor: 'pointer', fontSize: 13, color: T.textMuted }}>{passées.length} date{passées.length > 1 ? 's' : ''} passée{passées.length > 1 ? 's' : ''}</summary>

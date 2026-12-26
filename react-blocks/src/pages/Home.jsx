@@ -10,6 +10,8 @@ import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { lireRécents, depuis } from '../lib/recents'
 import { verrouiller } from '../components/Verrou'
 import RechercheGlobale from '../components/RechercheGlobale'
+import Dire from '../components/Dire'
+import { compléterCourses } from '../lib/quotidien/courses'
 import { joursAvant, compteÀRebours } from '../lib/certifications'
 import { résumé as résuméPlan } from '../lib/plan/moteur'
 import Sauvegarde from '../components/Sauvegarde'
@@ -89,6 +91,8 @@ function libelléRécent(lire, chemin) {
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
   if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
   if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
+  if (outil === 'courses') return { titre: 'Courses', icône: 'checklist' }
+  if (outil === 'papiers') return { titre: 'Papiers et échéances', icône: 'calendrier' }
   if (outil === 'plan') return { titre: 'Planification', icône: 'cible' }
   if (outil === 'atelier') return { titre: `Atelier ${type.toLowerCase()}`, icône: 'calendrier' }
   if (outil === 'jeux') return { titre: sous === 'plombier' ? 'Super Plombier' : sous === 'mots' ? 'Mots secrets' : sous === 'course' ? 'Course' : sous === 'kart' ? 'Kart' : 'Jeux', icône: 'manette' }
@@ -113,6 +117,7 @@ export default function Home({ foyerId = 'lebbar' }) {
   const [retournée, setRetournée] = useState(false)
   const [coursOuverts, setCoursOuverts] = useState(false)
   const [rechercheOuverte, setRechercheOuverte] = useState(false)
+  const [direOuvert, setDireOuvert] = useState(false)
   const [sauvegardeOuverte, setSauvegardeOuverte] = useState(false)
   const [rappels, setRappels] = useState(rappelsActifs)
   const [message, setMessage] = useState(null) // { texte, erreur }
@@ -173,7 +178,7 @@ export default function Home({ foyerId = 'lebbar' }) {
   const récents = lireRécents()
     .filter(r => {
       const e = r.chemin.split('/')[2]
-      return !['taches', 'notes', 'memoriser', 'graph', 'habitudes', 'agenda', 'journee', 'semaine', 'annee', 'lire'].includes(r.chemin.split('/')[1]) || foyerDeLEspace(e) === foyer.id
+      return !['taches', 'notes', 'memoriser', 'graph', 'habitudes', 'agenda', 'journee', 'semaine', 'annee', 'lire', 'courses', 'papiers'].includes(r.chemin.split('/')[1]) || foyerDeLEspace(e) === foyer.id
     })
     .map(r => ({ ...r, ...libelléRécent(lire, r.chemin) }))
     .filter(r => r.titre)
@@ -233,6 +238,14 @@ export default function Home({ foyerId = 'lebbar' }) {
   const séancesJour = ['perso', 'pro'].reduce((n, t) => { try { return n + (résuméPlan(JSON.parse(localStorage.getItem(`react-blocs-plan-${foyer.préfixe}${t}`) || '{}')).restantes || 0) } catch { return n } }, 0)
   const attend = [[séancesJour, 'séance'], [total.duJour + total.enRetard, 'tâche'], [habAujourdhui, 'habitude'], [total.àRéviser, 'carte']].filter(([n]) => n).map(([n, mot]) => `${n} ${mot}${n > 1 ? 's' : ''}`)
   if (séancesJour) résumé.unshift(`${séancesJour} séance${séancesJour > 1 ? 's' : ''} posée${séancesJour > 1 ? 's' : ''}`)
+  // Au quotidien : dire, courses, papiers
+  const nbCourses = compléterCourses(lireLocal('courses', `${foyer.préfixe}perso`)).articles.filter(a => !a.coché).length
+  const papier = pilotage.échéances.filter(e => e.date >= aujLocal).sort((a, b) => a.date.localeCompare(b.date))[0]
+  const quotidien = [
+    { emoji: '🎤', titre: 'Dire', détail: 'Parle, je range', agir: () => setDireOuvert(true) },
+    { emoji: '🛒', titre: 'Courses', détail: nbCourses ? `${nbCourses} à prendre` : 'Liste et menus', to: `/courses/${foyer.préfixe}perso` },
+    { emoji: '🪪', titre: 'Papiers', détail: papier ? `${papier.titre.slice(0, 22)} · ${compteÀRebours(papier.date)}` : 'Dates et pièces', to: `/papiers/${foyer.préfixe}perso` },
+  ]
   const pilotes = [
     { to: `/semaine/${foyer.préfixe}perso`, emoji: '📝', titre: 'Ma semaine', chiffre: revueFaite ? '✓' : estDimanche ? '!' : '', unité: revueFaite ? 'revue faite' : estDimanche ? "c'est le jour" : '', détail: revueFaite ? 'Priorités de la semaine prochaine prêtes' : 'Bilan et priorités, le dimanche', alerte: estDimanche && !revueFaite },
     { to: `/annee/${foyer.préfixe}perso`, emoji: '🎯', titre: 'Mon année', chiffre: moyenneAnnée == null ? '' : `${Math.round(moyenneAnnée * 100)} %`, unité: moyenneAnnée == null ? '' : 'en moyenne', détail: objectifsAnnée.length ? `${objectifsAnnée.length} objectif${objectifsAnnée.length > 1 ? 's' : ''} ${maintenant.getFullYear()}` : 'Fixe 3 à 5 objectifs' },
@@ -397,6 +410,13 @@ export default function Home({ foyerId = 'lebbar' }) {
           </span>
           <Icon nom="fleche" taille={16} style={{ color: T.accent }} />
         </Link>
+        <nav aria-label="Au quotidien" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px', marginBottom: '10px' }}>
+          {quotidien.map(q => {
+            const style = { ...carteStyle, minHeight: '92px', padding: '12px 8px', display: 'grid', justifyItems: 'center', alignContent: 'center', gap: '3px', textAlign: 'center', textDecoration: 'none', color: T.text, cursor: 'pointer', fontFamily: 'inherit', minWidth: 0 }
+            const dedans = <><span style={{ fontSize: '26px', lineHeight: 1.1 }} aria-hidden="true">{q.emoji}</span><strong style={{ fontFamily: grotesk, fontSize: '15px' }}>{q.titre}</strong><span style={{ fontSize: '12px', color: T.textMuted, lineHeight: 1.3, maxWidth: '100%', overflowWrap: 'anywhere' }}>{q.détail}</span></>
+            return q.to ? <Link key={q.titre} to={q.to} className="tuile" style={style}>{dedans}</Link> : <button key={q.titre} onClick={q.agir} className="tuile" style={style}>{dedans}</button>
+          })}
+        </nav>
         <nav aria-label="Mon pilotage" className="grille-pilotage" style={{ display: 'grid', gap: '10px', marginBottom: '22px' }}>
           {pilotes.map(t => (
             <Link key={t.titre} to={t.to} className="tuile" style={{ ...carteStyle, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px', textDecoration: 'none', color: T.text, minWidth: 0, ...(t.alerte ? { borderColor: T.accent } : {}) }}>
@@ -515,7 +535,8 @@ export default function Home({ foyerId = 'lebbar' }) {
         }}>{message.texte}</div>
       )}
       {sauvegardeOuverte && <Sauvegarde T={T} foyer={foyer} onFermer={() => setSauvegardeOuverte(false)} onRestauré={() => rafraîchir(true)} />}
-      {rechercheOuverte && <RechercheGlobale T={T} lire={lire} foyer={foyer} onFermer={() => setRechercheOuverte(false)} />}
+      {direOuvert && <Dire T={T} espace={espace} espaceCourses={`${foyer.préfixe}perso`} fermer={() => setDireOuvert(false)} changé={() => rafraîchir(true)} />}
+        {rechercheOuverte && <RechercheGlobale T={T} lire={lire} foyer={foyer} onFermer={() => setRechercheOuverte(false)} />}
     </div>
   )
 }

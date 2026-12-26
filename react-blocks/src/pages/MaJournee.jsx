@@ -160,7 +160,7 @@ export default function MaJournee() {
                 </>
               )
               const style = { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 12, border: `1px solid ${u === 'faible' ? T.border : couleur}`, background: T.surface, flexShrink: 0, textDecoration: 'none', color: T.text }
-              return e.lien ? <Link key={e.id} to={e.lien} style={style}>{contenu}</Link> : <Link key={e.id} to={`/annee/${foyer.préfixe}perso#dates`} style={style}>{contenu}</Link>
+              return e.lien ? <Link key={e.id} to={e.lien} style={style}>{contenu}</Link> : <Link key={e.id} to={`/papiers/${foyer.préfixe}perso`} style={style}>{contenu}</Link>
             })}
           </div>
         )}
@@ -289,7 +289,7 @@ export default function MaJournee() {
       <nav aria-label="Organiser" style={{ maxWidth: 980, margin: '6px auto 0' }}>
         <h2 style={S.titre}>🧰 Organiser</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-          {[['atelier', '🗓️', 'Calendrier'], ['taches', '✅', 'Programme'], ['agenda', '📅', 'Agenda'], ['plan', '🧭', 'Mon plan'], ['habitudes', '🔁', 'Habitudes'], ['certification', '🎓', 'Certification']].map(([id, emoji, nom]) => (
+          {[['atelier', '🗓️', 'Calendrier'], ['taches', '✅', 'Programme'], ['agenda', '📅', 'Agenda'], ['plan', '🧭', 'Mon plan'], ['habitudes', '🔁', 'Habitudes'], ['certification', '🎓', 'Certification'], ['courses', '🛒', 'Courses'], ['papiers', '🪪', 'Papiers']].map(([id, emoji, nom]) => (
             <Link key={id} to={`/${id}/${foyer.préfixe}perso`} style={{ ...S.bouton(false), minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}><span aria-hidden="true">{emoji}</span>{nom}</Link>
           ))}
         </div>

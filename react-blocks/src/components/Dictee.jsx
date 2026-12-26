@@ -15,7 +15,7 @@ const lireLangue = () => {
 // Bouton 🎤 : dicte du texte (français ou anglais) et l'insère à l'endroit du
 // curseur dans le champ. On relit la valeur du champ dans le DOM à chaque
 // phrase, pour ne jamais écraser ce qui a été tapé entre-temps.
-export default function Dictée({ T, obtenirInput, setValeur, grand = false }) {
+export default function Dictée({ T, obtenirInput, setValeur, grand = false, taille = 0 }) {
   const [langue, setLangue] = useState(lireLangue)
   const [actif, setActif] = useState(false)
   const [provisoire, setProvisoire] = useState('')
@@ -100,11 +100,11 @@ export default function Dictée({ T, obtenirInput, setValeur, grand = false }) {
     if (actif) démarrer(l)
   }
 
-  const côté = grand ? 30 : 24
+  const côté = taille || (grand ? 30 : 24)
   const base = {
     height: `${côté}px`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px',
     borderRadius: '7px', cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, flexShrink: 0,
-    fontSize: grand ? '13px' : '11px', border: `1px solid ${T.border}`,
+    fontSize: taille ? '16px' : grand ? '13px' : '11px', minWidth: taille ? `${taille}px` : undefined, border: `1px solid ${T.border}`,
   }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', minWidth: 0 }}>

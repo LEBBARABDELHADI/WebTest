@@ -48,6 +48,8 @@ const PAGES = {
   PreparationCertification: () => import('./pages/PreparationCertification'),
   Planification: () => import('./pages/Planification'),
   Atelier: () => import('./pages/Atelier'),
+  Courses: () => import('./pages/Courses'),
+  Papiers: () => import('./pages/Papiers'),
   Jeux: () => import('./pages/Jeux'),
   SuperPlombier: () => import('./pages/SuperPlombier'),
   Tarzan: () => import('./pages/Tarzan'),
@@ -81,6 +83,8 @@ const LabJenkinsAnsible = charger(PAGES.LabJenkinsAnsible)
 const PreparationCertification = charger(PAGES.PreparationCertification)
 const Planification = charger(PAGES.Planification)
 const Atelier = charger(PAGES.Atelier)
+const Courses = charger(PAGES.Courses)
+const Papiers = charger(PAGES.Papiers)
 const Jeux = charger(PAGES.Jeux)
 const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
@@ -219,6 +223,10 @@ function App() {
       <Route path="/lab-jenkins-ansible/:espace" element={<EspaceRoute Page={LabJenkinsAnsible} />} />
       <Route path="/certification" element={<Navigate to="/certification/perso" replace />} />
       <Route path="/certification/:espace" element={<EspaceRoute Page={PreparationCertification} />} />
+      <Route path="/courses" element={<Navigate to="/courses/perso" replace />} />
+      <Route path="/courses/:espace" element={<EspaceRoute Page={Courses} />} />
+      <Route path="/papiers" element={<Navigate to="/papiers/perso" replace />} />
+      <Route path="/papiers/:espace" element={<EspaceRoute Page={Papiers} />} />
       <Route path="/plan" element={<Navigate to="/plan/perso" replace />} />
       <Route path="/plan/:espace" element={<EspaceRoute Page={Planification} />} />
       <Route path="/jeux" element={<Navigate to="/jeux/perso" replace />} />

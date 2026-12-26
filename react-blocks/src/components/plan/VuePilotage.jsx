@@ -1,17 +1,14 @@
 // Vue « Suivi et réglages » : prochaines tâches conseillées, répartition du temps, tâches bloquées, échéances et réglages.
 import { grotesk } from '../../lib/theme'
 import { HORIZONS, JOURS, parId, réalisés, statutEffectif, bloquantes, raisons, répartition, ajouter, heures, dateCourte, versIcs } from '../../lib/plan/moteur'
+import { donnerCalendrier } from '../../lib/quotidien/partager'
 import { Barre, Pastille } from './commun'
 
 function Réglages({ ctx }) {
   const { T, S, data, maj, annoncer, auj } = ctx
   const setDispo = champs => maj(d => ({ ...d, dispo: { ...d.dispo, ...champs } }))
   const q = data.réglages.quotas
-  const exporter = () => {
-    const blob = new Blob([versIcs(data, auj)], { type: 'text/calendar;charset=utf-8' })
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mon-plan.ics'; document.body.appendChild(a); a.click(); a.remove()
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000); annoncer('📆 mon-plan.ics téléchargé')
-  }
+  const exporter = async () => { const r = await donnerCalendrier('mon-plan.ics', versIcs(data, auj)); if (r !== 'annulé') annoncer(r === 'partagé' ? '📆 Choisis « Calendrier », puis « Tout ajouter »' : '📆 mon-plan.ics téléchargé') }
   return (
     <section aria-label="Réglages" style={S.carte}>
       <p style={S.étiquette}>⚙️ Disponibilités et réglages</p>
@@ -37,7 +34,7 @@ function Réglages({ ctx }) {
           <b style={{ fontFamily: grotesk, textAlign: 'right' }}>{Math.round((q[h.id] / (q.court + q.moyen + q.long || 1)) * 100)} %</b>
         </label>
       ))}
-      <button onClick={exporter} style={{ ...S.bouton(), marginTop: 10 }}>📆 Exporter mon planning (.ics)</button>
+      <button onClick={exporter} style={{ ...S.bouton(), marginTop: 10 }}>🔔 Mettre mes séances dans mon calendrier (alerte 10 min avant)</button>
     </section>
   )
 }

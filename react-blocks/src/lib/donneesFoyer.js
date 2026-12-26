@@ -279,7 +279,8 @@ export async function modifierOutil(outil, espace, fn, actuel) {
     if (!local) { local = fn(actuel || lireLocal(outil, espace)); garder(local) }
     return { données: local, enLigne: false }
   }
-  const { data, sha } = await lireDepuisGitHub(token, chemin(outil, espace))
+  // fichier pas encore créé (première utilisation de l'outil) : on part de vide
+  const { data, sha } = await lireDepuisGitHub(token, chemin(outil, espace)).catch(e => { if (e.statut === 404) return { data: {}, sha: undefined }; throw e })
   const écrit = await écrireVersGitHub(fn(data), token, sha, chemin(outil, espace), data)
   if (!local) { local = écrit?.données || fn(data); garder(local) }
   return { données: local, enLigne: true }
@@ -333,7 +334,7 @@ export async function ajouterCartes({ espace, paquetId, nouveauPaquet, cartes })
 // Toutes les données d'un foyer (perso + pro, tous les outils) en un objet,
 // relues sur GitHub (ou, à défaut, la copie de l'appareil).
 // Fichiers des autres pages : absents tant que la page n'a pas servi, ils sont alors simplement ignorés.
-const OUTILS_EN_PLUS = ['plan', 'atelier', 'certification', 'tableau', 'livret', 'commandes']
+const OUTILS_EN_PLUS = ['plan', 'atelier', 'certification', 'tableau', 'livret', 'commandes', 'courses']
 const SET = { nom: 'set-soa-c03-progres.json', clé: 'react-blocs-set-soa-progres' }
 const cheminDe = nom => `react-blocks/src/data/${nom}`
 const cléDe = nom => (nom === SET.nom ? SET.clé : `react-blocs-${nom.replace(/\.json$/, '')}`)
@@ -372,7 +373,7 @@ export function résumerSauvegarde(s) {
     if (nom.startsWith('pilotage')) return { nom, texte: `${(d?.objectifs || []).length} objectifs · ${Object.keys(d?.semaines || {}).length} semaines` }
     if (nom.startsWith('plan-')) return { nom, texte: `${(d?.tâches || []).length} tâches · ${(d?.placements || []).length} séances` }
     if (nom === SET.nom) return { nom, texte: `${Object.keys(d?.progrès || {}).length} réponses` }
-    if (/^(atelier|certification|tableau|livret|commandes)-/.test(nom)) return { nom, texte: 'inclus' }
+    if (/^(atelier|certification|tableau|livret|commandes|courses)-/.test(nom)) return { nom, texte: 'inclus' }
     const n = d?.cartes?.length ?? d?.notes?.length ?? d?.graphes?.length ?? d?.habitudes?.length ?? d?.éléments?.length ?? 0
     const unité = nom.startsWith('taches') ? 'tâches' : nom.startsWith('notes') ? 'notes' : nom.startsWith('memoriser') ? 'cartes' : nom.startsWith('graph') ? 'graphes' : nom.startsWith('lectures') ? 'lectures' : 'habitudes'
     return { nom, texte: `${n} ${unité}` }
