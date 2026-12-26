@@ -1,4 +1,5 @@
 import { analyserTexte, texteBrut } from './texteFormate'
+import { normaliser } from './normaliser.js'
 
 // Vérification d'une réponse libre (tapée ou dictée) par mots-clés :
 // utilisée en révision (« Vérifier ») et dans l'entretien simulé.
@@ -12,10 +13,7 @@ const MOTS_VIDES = new Set([
   'the', 'and', 'with', 'that', 'this', 'from', 'for',
 ])
 
-export function normaliser(texte) {
-  return texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
-}
+export { normaliser }
 
 // Mots-clés attendus : les passages en gras du verso s'il y en a (on
 // choisit soi-même l'essentiel), sinon les mots significatifs.

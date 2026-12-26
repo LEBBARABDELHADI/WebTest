@@ -2,6 +2,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom'
 import Home from './pages/Home'
 import Verrou from './components/Verrou'
+import Pastille from './components/timer/Pastille'
 import { foyerDeLEspace } from './lib/foyers'
 import { enregistrerVisite } from './lib/recents'
 import './App.css'
@@ -153,7 +154,7 @@ function Annonces() {
   if (!texte) return null
   return (
     <div role="status" style={{
-      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 2000,
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', zIndex: 2000,
       maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: '12px', fontSize: '14px', fontFamily: 'system-ui, sans-serif',
       background: '#2f7d4f', color: '#fff', boxShadow: '0 8px 24px rgba(0,0,0,.35)',
     }}>🔄 {texte}</div>
@@ -172,6 +173,7 @@ function App() {
     <>
     <SuiviRécents />
     <Annonces />
+    <Pastille />
     <Préchargement />
     <Suspense fallback={<Chargement />}>
     <Routes>

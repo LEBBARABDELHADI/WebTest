@@ -189,6 +189,11 @@ export function lireTexte(texte, options = {}) {
   window.speechSynthesis.speak(créerÉnonciation(texte, options))
 }
 
+// Une annonce courte (minuteur) : elle se dit après la lecture en cours, sans la couper.
+export function annoncerTexte(texte) {
+  try { window.speechSynthesis?.speak(créerÉnonciation(texte)) } catch { /* pas de voix sur cet appareil */ }
+}
+
 // Comme lireTexte, mais renvoie une promesse résolue quand la lecture est
 // finie, pour enchaîner (podcast, entretien). Filet de sécurité : certains
 // navigateurs oublient parfois de signaler la fin, on n'attend donc jamais

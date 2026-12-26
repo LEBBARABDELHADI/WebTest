@@ -232,7 +232,7 @@
 .at-semaine { display: grid; grid-template-columns: 38px 1fr 104px; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding: 10px 0; }
 .at-reserve-a { grid-column: 2 / -1; }
 .at-semaine .at-champ { padding: 6px 8px; }
-.at-message { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 8px 8px 16px; min-height: 48px; font: 700 14px/1.35 var(--grotesk); width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.at-message { position: fixed; left: 50%; bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--pastille, 0px)); transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 8px 8px 16px; min-height: 48px; font: 700 14px/1.35 var(--grotesk); width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .at-message button { flex: none; white-space: nowrap; min-height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg) !important; font-weight: 800; font-size: 13.5px; }
 
 @media (min-width: 700px) { .at-voile { align-items: center; } .at-feuille { border-radius: 22px; } .at-semaine { grid-template-columns: 56px 1.4fr 1fr 1.4fr; } .at-reserve-a { grid-column: auto; } }

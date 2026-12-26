@@ -49,6 +49,9 @@ export function ThemeProvider({ children }) {
     try { localStorage.setItem(MODE_KEY, mode) } catch { /* ignore */ }
   }, [mode])
 
+  // Le fond derrière la page (bas de page, rebond du défilement) suit le thème : plus de bande noire en thème clair.
+  useEffect(() => { document.documentElement.style.setProperty('--fond-page', PALETTES[mode].bg) }, [mode])
+
   const basculer = () => setMode(m => (m === 'sombre' ? 'clair' : 'sombre'))
 
   return (

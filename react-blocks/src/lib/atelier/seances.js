@@ -64,7 +64,7 @@ export function clore(plan, tâcheIds, auj) {
 
 // Temps déjà chronométré ce jour-là pour cette tâche et pas encore attribué à une séance de ce jour : cocher ne le compte pas
 // deux fois. (Une séance cochée en avance s'ajoute, elle.)
-function déjàChronométré(plan, tâcheId, date) {
+export function déjàChronométré(plan, tâcheId, date) {
   const duJour = plan.sessions.filter(s => s.tâcheId === tâcheId && s.date === date), libre = duJour.filter(s => !s.placementId).reduce((n, s) => n + Number(s.minutes), 0)
   const attribué = plan.placements.filter(p => p.tâcheId === tâcheId && p.date === date && p.fait).reduce((n, p) => n + Math.max(0, Number(p.minutes) - duJour.filter(s => s.placementId === p.id).reduce((m, s) => m + Number(s.minutes), 0)), 0)
   return Math.max(0, libre - attribué)

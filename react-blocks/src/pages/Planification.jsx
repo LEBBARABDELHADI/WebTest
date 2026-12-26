@@ -92,10 +92,10 @@ export default function Planification() {
         </nav>
       </div>
       {!formulaire && (
-        <button onClick={() => setFormulaire({ objectifId: '' })} aria-label="Ajouter une tâche" style={{ position: 'fixed', right: 16, bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 30, minHeight: 54, padding: '0 20px', borderRadius: 27, border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 800, fontSize: 15, cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,.35)' }}>＋ Tâche</button>
+        <button onClick={() => setFormulaire({ objectifId: '' })} aria-label="Ajouter une tâche" style={{ position: 'fixed', right: 16, bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', zIndex: 30, minHeight: 54, padding: '0 20px', borderRadius: 27, border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 800, fontSize: 15, cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,.35)' }}>＋ Tâche</button>
       )}
       {formulaire && <FormTache ctx={ctx} objectifDéfaut={formulaire.objectifId} fermer={() => setFormulaire(null)} />}
-      {message && <div role="status" style={{ position: 'fixed', left: '50%', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + 66px)', transform: 'translateX(-50%)', background: T.text, color: T.bg, padding: '10px 16px', borderRadius: 12, fontFamily: grotesk, fontWeight: 700, fontSize: 14, zIndex: 50, maxWidth: 'calc(100vw - 32px)' }}>{message}</div>}
+      {message && <div role="status" style={{ position: 'fixed', left: '50%', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + 66px + var(--pastille, 0px))', transform: 'translateX(-50%)', background: T.text, color: T.bg, padding: '10px 16px', borderRadius: 12, fontFamily: grotesk, fontWeight: 700, fontSize: 14, zIndex: 50, maxWidth: 'calc(100vw - 32px)' }}>{message}</div>}
     </div>
   )
 }

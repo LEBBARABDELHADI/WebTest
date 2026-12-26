@@ -5,15 +5,18 @@ import { Link } from 'react-router-dom'
 import { useDonnéesSynchronisées } from '../lib/synchro'
 import { fusionner } from '../lib/fusion'
 import { configPlan } from '../lib/plan/stockage'
-import { ajouterSession, compléterPlan, dateCourte, démarrer, heures, parId, priorité, priorités, proposition, raisons, réalisés, réaliséDe, statutEffectif } from '../lib/plan/moteur'
+import { ajouterSession, compléterPlan, dateCourte, heures, parId, priorité, priorités, proposition, raisons, réalisés, réaliséDe, statutEffectif } from '../lib/plan/moteur'
 import { enRetard, séancesLe } from '../lib/atelier/calendrier'
 import { cocher, heureFr } from '../lib/atelier/seances'
 import { ramener } from '../lib/atelier/series'
+import { séancesDuJour } from '../lib/timer/lien'
+import { useLancer } from '../lib/timer/lancer'
 import { AjoutTemps, Minuteur } from './plan/commun'
 import { styles } from './plan/outils'
 import { ATerminer, Replanification } from './plan/VueAujourdhui'
 
 function useSéances({ T, S, espace, nom, auj, dire }) {
+  const { occupé, lancer } = useLancer()
   const [config] = useState(() => configPlan(espace)), { data: plan, setData } = useDonnéesSynchronisées(config, compléterPlan)
   const prop = useMemo(() => proposition(plan, auj), [plan, auj]), prios = useMemo(() => priorités(plan, auj), [plan, auj])
   const titres = new Map(plan.tâches.map(t => [t.id, `${t.priorité !== 'auto' ? `${priorité(t.priorité).emoji} ` : ''}${t.titre}`])), retards = enRetard(plan, auj)
@@ -37,20 +40,20 @@ function useSéances({ T, S, espace, nom, auj, dire }) {
         <span style={{ fontSize: 12.5, color: tard ? T.danger : T.textMuted }}>{[tard && dateCourte(p.date), !tard && p.heure && heureFr(p.heure), heures(p.minutes), nom].filter(Boolean).join(' · ')}</span>
       </span>
       {tard ? <button onClick={() => agir(d => ramener(d, p.id, auj).plan, 'Ramenée à aujourd\'hui.')} aria-label={`Ramener ${titres.get(p.tâcheId)} à aujourd'hui`} style={bouton}>Aujourd'hui</button>
-        : !p.fait && !plan.enCours && <button onClick={() => ctx.maj(d => démarrer(d, p.tâcheId, new Date().toISOString()))} aria-label={`Démarrer le minuteur : ${titres.get(p.tâcheId)}`} style={bouton}>▶</button>}
+        : !p.fait && !plan.enCours && !occupé && <button onClick={() => lancer(séancesDuJour(plan, espace, auj).find(l => l.placementId === p.id))} aria-label={`Démarrer le minuteur : ${titres.get(p.tâcheId)}`} style={bouton}>▶</button>}
     </li>
   )
   // la tâche la plus utile s'il reste du temps, en dehors des séances du jour
   const idx = parId(plan.tâches), réal = réalisés(plan.sessions), prévues = new Set(jour.map(p => p.tâcheId))
   const enPlus = prios.find(p => ['à faire', 'en cours'].includes(statutEffectif(p.t, idx, réal)) && p.restant > 0 && !prévues.has(p.t.id))
-  return { ctx, nom, jour: jour.map(p => ligne(p, false)), retards: retards.map(p => ligne(p, true)), faites: jour.filter(p => p.fait).length, enPlus, àArbitrer: prop.alertes.filter(a => a.gravité === 'erreur').length }
+  return { ctx, nom, occupé, lancer, jour: jour.map(p => ligne(p, false)), retards: retards.map(p => ligne(p, true)), faites: jour.filter(p => p.fait).length, enPlus, àArbitrer: prop.alertes.filter(a => a.gravité === 'erreur').length }
 }
 
 export default function SeancesDuJour({ T, S, foyer, auj }) {
   const [message, setMessage] = useState(null)
   const perso = useSéances({ T, S, espace: `${foyer.préfixe}perso`, nom: 'Perso', auj, dire: setMessage }), pro = useSéances({ T, S, espace: `${foyer.préfixe}pro`, nom: 'Pro', auj, dire: setMessage }), deux = [perso, pro]
   const jour = [...perso.jour, ...pro.jour], retards = [...perso.retards, ...pro.retards], liste = { listStyle: 'none', margin: 0, padding: 0 }, reste = jour.length > perso.faites + pro.faites
-  const plus = !reste && deux.find(e => e.enPlus && !e.ctx.data.enCours)
+  const plus = !reste && deux.find(e => e.enPlus && !e.ctx.data.enCours && !e.occupé)
   return (
     <>
       {deux.map(e => <Minuteur key={e.nom} ctx={e.ctx} />)}
@@ -67,7 +70,7 @@ export default function SeancesDuJour({ T, S, foyer, auj }) {
         {plus && (
           <div style={{ marginTop: 10, padding: 10, borderRadius: 12, background: T.surface2, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ flex: '1 1 200px', fontSize: 13.5, lineHeight: 1.4 }}>⚡ Du temps en plus ? <b>{plus.enPlus.t.titre}</b> <span style={{ color: T.textMuted }}>· {raisons(plus.enPlus)[0]}</span></span>
-            <button onClick={() => plus.ctx.maj(d => démarrer(d, plus.enPlus.t.id, new Date().toISOString()))} style={{ ...S.bouton(false), minHeight: 44 }}>▶ Commencer</button>
+            <button onClick={() => plus.lancer({ type: 'plan', espace: plus.ctx.espace, tâcheId: plus.enPlus.t.id, titre: plus.enPlus.t.titre, minutes: Math.min(plus.enPlus.restant, plus.ctx.data.dispo.séanceMax) })} style={{ ...S.bouton(false), minHeight: 44 }}>▶ Commencer</button>
             <AjoutTemps ctx={plus.ctx} onAjouter={m => { plus.ctx.maj(d => ajouterSession(d, plus.enPlus.t.id, m, { date: auj })); setMessage({ texte: `${heures(m)} ajoutées.` }) }} />
           </div>
         )}

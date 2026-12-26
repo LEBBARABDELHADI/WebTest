@@ -1,7 +1,8 @@
 // Planning à valider, séance du jour et tâches à terminer : partagés par « Aujourd'hui », la page Certification et Mon plan.
 import { useState } from 'react'
-import { réalisés, restantDe, démarrer, valider, heures, raisons, terminer, peutTerminer, priorité } from '../../lib/plan/moteur'
+import { réalisés, restantDe, valider, heures, raisons, terminer, peutTerminer, priorité } from '../../lib/plan/moteur'
 import { cocher } from '../../lib/atelier/seances'
+import { useLancer } from '../../lib/timer/lancer'
 import { horizon } from './outils'
 
 export function Replanification({ ctx }) {
@@ -34,7 +35,7 @@ export function CarteSeance({ ctx, p, t, aujourdhui = false }) {
   const pr = prios.find(x => x.t.id === t.id)
   const h = horizon(t.horizon)
   const obj = data.objectifs.find(o => o.id === t.objectifId)
-  const enCours = data.enCours?.tâcheId === t.id
+  const { occupé, lancer } = useLancer()
   const fait = p.fait
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${T.border}`, opacity: fait ? 0.6 : 1 }}>
@@ -45,7 +46,7 @@ export function CarteSeance({ ctx, p, t, aujourdhui = false }) {
       </button>
       {aujourdhui && !fait && (
         <div style={{ display: 'flex', gap: 6, flex: 'none', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {!enCours && <button onClick={() => maj(d => démarrer(d, t.id, new Date().toISOString()))} aria-label={`Démarrer ${t.titre}`} title="Démarrer le minuteur" style={S.petit}>▶</button>}
+          {!occupé && !data.enCours && <button onClick={() => lancer({ type: 'plan', espace: ctx.espace, tâcheId: t.id, placementId: p.id, titre: t.titre, minutes: p.minutes })} aria-label={`Démarrer ${t.titre}`} title="Démarrer le minuteur" style={S.petit}>▶</button>}
           <button onClick={() => {
             maj(d => cocher(d, p.id, auj))
             annoncer('✓ Séance faite')

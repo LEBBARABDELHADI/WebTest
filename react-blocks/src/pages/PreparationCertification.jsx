@@ -134,7 +134,7 @@ export default function PreparationCertification() {
           </>
         )}
       </div>
-      {message && <div role="status" style={{ position: 'fixed', left: '50%', bottom: 'max(18px, env(safe-area-inset-bottom))', transform: 'translateX(-50%)', background: T.text, color: T.bg, padding: '10px 16px', borderRadius: 12, fontFamily: grotesk, fontWeight: 700, fontSize: 14, zIndex: 50, maxWidth: 'calc(100vw - 32px)' }}>{message}</div>}
+      {message && <div role="status" style={{ position: 'fixed', left: '50%', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', transform: 'translateX(-50%)', background: T.text, color: T.bg, padding: '10px 16px', borderRadius: 12, fontFamily: grotesk, fontWeight: 700, fontSize: 14, zIndex: 50, maxWidth: 'calc(100vw - 32px)' }}>{message}</div>}
     </div>
   )
 }

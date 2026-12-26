@@ -1,554 +1,149 @@
-import { useState, useEffect, useRef } from 'react'
+// Le Timer : une bougie graduée qui fond. Le minuteur lui-même vit dans lib/timer/timer.js : il continue, sonne et compte le
+// temps quelle que soit la page ouverte. Ici, on le règle et on le regarde.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { grotesk } from '../lib/theme'
-import { déverrouillerAudio, bip } from '../lib/texteFormate'
+import Bougie from '../components/timer/Bougie'
+import FeuilleDuree from '../components/timer/FeuilleDuree'
+import FeuilleSons from '../components/timer/FeuilleSons'
+import FeuilleTravail from '../components/timer/FeuilleTravail'
 import { useÉcranAllumé } from '../lib/ecoute'
-import { lireLocal, ajouterTempsHabitude } from '../lib/donneesFoyer'
-import { FOYERS } from '../lib/foyers'
-import { aujourdhuiLocal } from '../lib/habitudes'
+import { heures } from '../lib/plan/moteur'
+import * as M from '../lib/timer/moteur'
+import { NOMS } from '../lib/timer/sons'
+import { allumer, annuler, changerMode, cocher, effacer, finirIci, lireVue, retenirVue, régler, souffler, taire, tour, useTimer } from '../lib/timer/timer'
+import '../components/timer/timer.css'
 
-// Page minuteur, toujours en noir avec des chiffres blancs « à palettes ».
-// Les temps sont calculés à partir d'horodatages (heure de fin, heure de
-// départ) et non d'un décompte seconde par seconde : le minuteur reste
-// juste même si le téléphone ralentit la page ou si on change de page.
-
-const CLÉ = 'react-blocs-timer'
-const CLÉ_VUE = 'react-blocs-timer-vue' // minuteur | heure
-const NOIR = '#000000'
-const CARTE = '#1c1c1e'
-const BLANC = '#ffffff'
-const GRIS = '#8e8e93'
-const ROUGE = '#ff453a'
-
-const PRÉRÉGLAGES = [
-  { libellé: '1 min', ms: 60e3 },
-  { libellé: '5 min', ms: 5 * 60e3 },
-  { libellé: '10 min', ms: 10 * 60e3 },
-  { libellé: '15 min', ms: 15 * 60e3 },
-  { libellé: '25 min', ms: 25 * 60e3 },
-  { libellé: '30 min', ms: 30 * 60e3 },
-  { libellé: '1 h', ms: 3600e3 },
-  { libellé: '1 h 30', ms: 5400e3 },
-  { libellé: '2 h', ms: 7200e3 },
-  { libellé: '24 h', ms: 24 * 3600e3 },
-]
-const DURÉE_MAX = 99 * 3600e3 + 59 * 60e3 + 59e3
-
-const ÉTAT_INITIAL = {
-  mode: 'rebours', // rebours | chrono
-  durée: 5 * 60e3,
-  état: 'arrêté', // arrêté | en cours | pause | fini
-  fin: null, // rebours en cours : heure de fin
-  restant: null, // rebours en pause
-  début: null, // chrono en cours : heure de (re)départ
-  accumulé: 0, // chrono : temps déjà écoulé avant la pause
-  tours: [],
+function useFenêtre() {
+  const s = useSyncExternalStore(f => { window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, () => `${window.innerWidth}x${window.innerHeight}`)
+  return s.split('x').map(Number)
 }
-
-// Fin d'une séance : ajouter ce temps à une habitude (« 1 lab par jour »…),
-// qui est aussi cochée pour aujourd'hui.
-function TempsVersHabitude({ minutes }) {
-  const [message, setMessage] = useState('')
-  const [envoi, setEnvoi] = useState(false)
-  const plusieursFoyers = Object.values(FOYERS).filter(f => ['perso', 'pro'].some(t => (lireLocal('habitudes', `${f.préfixe}${t}`).habitudes || []).length)).length > 1
-  const liste = Object.values(FOYERS).flatMap(f => ['perso', 'pro'].flatMap(type => {
-    const espace = `${f.préfixe}${type}`
-    return (lireLocal('habitudes', espace).habitudes || []).filter(h => !h.archivée)
-      .map(h => ({ espace, h, où: `${plusieursFoyers ? `${f.nom} · ` : ''}${type === 'pro' ? 'Pro' : 'Perso'}` }))
-  }))
-  const ajouter = async ({ espace, h }) => {
-    setEnvoi(true)
-    try {
-      const { enLigne } = await ajouterTempsHabitude({ espace, habitudeId: h.id, minutes, jour: aujourdhuiLocal() })
-      setMessage(`✓ ${minutes} min ajoutées à ${h.emoji} ${h.nom}${enLigne ? '' : ' (sur cet appareil)'}`)
-    } catch (err) { setMessage(`Impossible d'enregistrer : ${err.message}`) }
-    setEnvoi(false)
-  }
-  return (
-    <div style={{ width: '100%', maxWidth: '460px', background: CARTE, borderRadius: '16px', padding: '14px', boxSizing: 'border-box' }}>
-      {message ? <p style={{ margin: 0, fontFamily: grotesk, fontSize: '15px', color: message.startsWith('✓') ? '#30d158' : ROUGE, textAlign: 'center' }}>{message}</p> : (
-        <>
-          <p style={{ margin: '0 0 10px', fontFamily: grotesk, fontSize: '14px', color: BLANC, textAlign: 'center' }}>Compter ces <strong>{minutes} min</strong> pour une habitude ?</p>
-          {liste.length === 0 ? (
-            <p style={{ margin: 0, fontSize: '13px', color: GRIS, textAlign: 'center', lineHeight: 1.5 }}>Crée une habitude (par exemple 🧪 1 lab par jour) dans Habitudes : tu pourras y ajouter ce temps.</p>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
-              {liste.map(x => (
-                <button key={`${x.espace}-${x.h.id}`} disabled={envoi} onClick={() => ajouter(x)} style={{ minHeight: 40, padding: '0 14px', borderRadius: '20px', border: `1px solid ${x.h.couleur || GRIS}`, background: 'transparent', color: BLANC, fontFamily: grotesk, fontSize: '14px', cursor: 'pointer' }}>
-                  {x.h.emoji} {x.h.nom} <span style={{ color: GRIS, fontSize: '11px' }}>{x.où}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
+function useTaille() {
+  const [taille, setTaille] = useState(null), obs = useRef(null)
+  const ref = useCallback(e => { obs.current?.disconnect(); if (!e) return; obs.current = new ResizeObserver(([x]) => { const { width, height } = x.contentRect; if (width && height) setTaille([Math.round(width), Math.round(height)]) }); obs.current.observe(e) }, [])
+  return [ref, taille]
 }
-
-function charger() {
-  try {
-    const s = { ...ÉTAT_INITIAL, ...JSON.parse(localStorage.getItem(CLÉ) || '{}') }
-    // Compte à rebours arrivé à zéro pendant qu'on était ailleurs.
-    if (s.mode === 'rebours' && s.état === 'en cours' && s.fin <= Date.now()) return { ...s, état: 'fini' }
-    return s
-  } catch {
-    return { ...ÉTAT_INITIAL }
-  }
-}
-
-function découper(ms, arrondiHaut) {
-  const total = Math.max(0, arrondiHaut ? Math.ceil(ms / 1000) : Math.floor(ms / 1000))
-  return { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 }
-}
-
-const deux = n => String(n).padStart(2, '0')
-
-const ANIMATIONS = `
-@keyframes flipChiffre { from { transform: rotateX(-90deg); opacity: .2 } to { transform: rotateX(0); opacity: 1 } }
-@keyframes clignote { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
-@media (prefers-reduced-motion: reduce) { .flip-anim, .clignote-anim { animation: none !important } }
-`
-
-// Un chiffre dans sa carte, façon horloge à palettes.
-function Chiffre({ valeur, taille, couleur }) {
-  return (
-    <div style={{
-      position: 'relative', width: `calc(${taille} * 0.74)`, height: `calc(${taille} * 1.22)`,
-      borderRadius: `calc(${taille} * 0.12)`, background: `linear-gradient(${CARTE} 50%, #161618 50%)`,
-      boxShadow: '0 6px 18px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', perspective: '400px', overflow: 'hidden',
-    }}>
-      <span key={valeur} className="flip-anim" style={{
-        fontFamily: grotesk, fontWeight: 700, fontSize: taille, lineHeight: 1, color: couleur,
-        fontVariantNumeric: 'tabular-nums', animation: 'flipChiffre .32s ease-out', transformOrigin: '50% 50%',
-      }}>{valeur}</span>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: '2px', marginTop: '-1px', background: NOIR }} />
-    </div>
-  )
-}
-
-function Groupe({ valeur, libellé, taille, couleur, onPlus, onMoins, sansLibellé = false }) {
-  const flèche = {
-    width: '100%', height: '34px', background: 'transparent', border: 'none', color: GRIS,
-    fontSize: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-      {onPlus && <button onClick={onPlus} aria-label={`Ajouter ${libellé}`} style={flèche}>▲</button>}
-      <div style={{ display: 'flex', gap: `calc(${taille} * 0.08)` }}>
-        {deux(valeur).split('').map((c, i) => <Chiffre key={i} valeur={c} taille={taille} couleur={couleur} />)}
-      </div>
-      {onMoins && <button onClick={onMoins} aria-label={`Retirer ${libellé}`} style={flèche}>▼</button>}
-      {!sansLibellé && (
-        <span style={{ fontFamily: grotesk, fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', color: GRIS, textTransform: 'uppercase', marginTop: '6px' }}>
-          {libellé}
-        </span>
-      )}
-    </div>
-  )
-}
-
-// `décalé` : les flèches ▲ (mode réglage) poussent les cartes vers le bas.
-function Séparateur({ taille, couleur, décalé }) {
-  return (
-    <span style={{
-      fontFamily: grotesk, fontWeight: 700, fontSize: `calc(${taille} * 0.8)`, color: couleur,
-      lineHeight: `calc(${taille} * 1.22)`, alignSelf: 'flex-start', padding: '0 2px',
-      marginTop: décalé ? '38px' : 0,
-    }}>:</span>
-  )
-}
-
-// Heure actuelle (HH:MM) avec les mêmes cartes à palettes, en petit.
-function heureDuMoment() {
-  const d = new Date()
-  return `${deux(d.getHours())}${deux(d.getMinutes())}`
-}
-
-// Mode heure : grande horloge HH:MM:SS et la date du jour.
-function Horloge({ maintenant, taille, géante = false }) {
-  const d = new Date(maintenant)
-  const date = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: géante ? '3vh' : '18px' }}>
-      <div role="timer" aria-label={`Il est ${d.getHours()} heures ${d.getMinutes()}`} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: géante ? '1vw' : '4px' }}>
-        <Groupe valeur={d.getHours()} libellé="Heures" taille={taille} couleur={BLANC} sansLibellé={géante} />
-        <Séparateur taille={taille} couleur={BLANC} />
-        <Groupe valeur={d.getMinutes()} libellé="Minutes" taille={taille} couleur={BLANC} sansLibellé={géante} />
-        <Séparateur taille={taille} couleur={BLANC} />
-        <Groupe valeur={d.getSeconds()} libellé="Secondes" taille={taille} couleur={BLANC} sansLibellé={géante} />
-      </div>
-      <p style={{ margin: 0, fontFamily: grotesk, fontWeight: 600, color: GRIS, fontSize: géante ? 'min(4vw, 26px)' : '16px', textAlign: 'center' }}>
-        {date[0].toUpperCase() + date.slice(1)}
-      </p>
-    </div>
-  )
-}
-
-function HeureActuelle({ taille }) {
-  const [heure, setHeure] = useState(heureDuMoment)
-  useEffect(() => {
-    const id = setInterval(() => setHeure(heureDuMoment()), 1000)
-    return () => clearInterval(id)
-  }, [])
-  return (
-    <div role="timer" aria-label={`Il est ${heure.slice(0, 2)} heures ${heure.slice(2)}`} style={{ display: 'flex', alignItems: 'flex-start', gap: `calc(${taille} * 0.08)` }}>
-      <Chiffre valeur={heure[0]} taille={taille} couleur={BLANC} />
-      <Chiffre valeur={heure[1]} taille={taille} couleur={BLANC} />
-      <Séparateur taille={taille} couleur={BLANC} />
-      <Chiffre valeur={heure[2]} taille={taille} couleur={BLANC} />
-      <Chiffre valeur={heure[3]} taille={taille} couleur={BLANC} />
-    </div>
-  )
+// Des chiffres qui ne sautent pas : chacun garde sa place, même si le 1 est plus fin que le 8.
+const Chiffres = ({ texte, dit, classe = '' }) => <div role="timer" aria-label={dit} className={`bo-chiffres ${classe}`}>{[...texte].map((c, i) => <span key={i} aria-hidden="true" className={c === ':' ? 'dp' : c === '0' ? 'z' : ''}>{c}</span>)}</div>
+const Icone = ({ d, plein }) => <svg viewBox="0 0 24 24" aria-hidden="true" className="bo-icone" fill={plein ? 'currentColor' : 'none'}><path d={d} /></svg>
+const D = {
+  retour: 'M15 18l-6-6 6-6', plein: 'M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3', flamme: 'M8.500 14.500A2.500 2.500 0 0 0 11 12c0-1.380-.5-2-1-3-1.070-2.140-.220-4.050 2-6 .5 2.500 2 4.900 4 6.500 2 1.600 3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.150.430-2.290 1-3a2.500 2.500 0 0 0 2.500 2.500z',
+  vent: 'M12.800 19.600A2 2 0 1 0 14 16H2M17.500 8a2.500 2.500 0 1 1 2 4H2M9.800 4.400A2 2 0 1 1 11 8H2', zero: 'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5', cible: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 11.500v1',
+  son: 'M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', muet: 'M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6', drapeau: 'M4 22V4s1-1 4-1 5 2 8 2 4-1 4-1v11s-1 1-4 1-5-2-8-2-4 1-4 1', tourner: 'M4 4h9a2 2 0 0 1 2 2v3M4 4v14a2 2 0 0 0 2 2h1M20 20v-9a2 2 0 0 0-2-2h-8M11 20h9M7 1l3 3-3 3', ok: 'M20 6 9 17l-5-5', cloche: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
 }
 
 export default function Timer() {
-  const navigate = useNavigate()
-  const [t, setT] = useState(charger)
-  const [maintenant, setMaintenant] = useState(Date.now())
-  const alarmeRef = useRef(null)
-  const [pleinÉcran, setPleinÉcran] = useState(false)
-  const [contrôlesVisibles, setContrôlesVisibles] = useState(true)
-  const masquageRef = useRef(null)
-
-  const [vue, setVue] = useState(() => { try { return localStorage.getItem(CLÉ_VUE) === 'heure' ? 'heure' : 'minuteur' } catch { return 'minuteur' } })
-  const modeHeure = vue === 'heure'
-  const choisirVue = v => {
-    setVue(v)
-    try { localStorage.setItem(CLÉ_VUE, v) } catch { /* ignore */ }
+  const navigate = useNavigate(), [paramètres, setParamètres] = useSearchParams()
+  const { t, sons, maintenant, sonManquant, sonne } = useTimer()
+  const [vue, setVue] = useState(lireVue), [feuille, setFeuille] = useState(null), [plein, setPlein] = useState(false), [tourné, setTourné] = useState(false), [visibles, setVisibles] = useState(true), [avis, setAvis] = useState('')
+  const [zone, taille] = useTaille(), [large, haut] = useFenêtre(), masquage = useRef(null), [ici, setIci] = useState(() => Date.now())
+  // une séance qui se termine passe devant l'horloge : il faut pouvoir arrêter la sonnerie
+  const heure = vue === 'heure' && t.état !== 'fini', chrono = t.mode === 'chrono', enCours = t.état === 'en cours', enPause = t.état === 'pause', fini = t.état === 'fini', repos = t.état === 'arrêté'
+  const choisirVue = v => { setVue(v); retenirVue(v) }
+  // Changer de mode efface la bougie : on ne le fait pas dans le dos d'une séance commencée. (Revenir de l'heure au même mode n'efface rien.)
+  const mode = m => {
+    setFeuille(null); choisirVue('minuteur')
+    if (t.mode === m) return
+    if ((enCours || enPause) && M.minutesFaites(t, ici) > 0) { setAvis('Arrête d\'abord cette bougie pour changer'); setTimeout(() => setAvis(''), 3500) } else changerMode(m)
   }
+  useÉcranAllumé(heure || plein)
 
-  const enCours = t.état === 'en cours'
-  useÉcranAllumé(enCours || modeHeure)
-
-  useEffect(() => {
-    try { localStorage.setItem(CLÉ, JSON.stringify(t)) } catch { /* ignore */ }
-  }, [t])
-  // Lien « Session de N min » (pages Prépa) : minuteur réglé, prêt à démarrer.
-  const [paramètres, setParamètres] = useSearchParams()
+  // derrière la page aussi, il fait sombre
+  useEffect(() => { const s = document.documentElement.style, avant = s.getPropertyValue('--fond-page'); s.setProperty('--fond-page', '#140a04'); return () => s.setProperty('--fond-page', avant) }, [])
+  // l'heure qu'il est : pour l'horloge, et pour « jusqu'à 22:09 » tant que rien ne tourne
+  useEffect(() => { const i = setInterval(() => setIci(Date.now()), heure ? 250 : 1000); return () => clearInterval(i) }, [heure])
+  // Lien « Session de 25 min » (pages Prépa) : minuteur réglé, prêt à allumer.
   useEffect(() => {
     const n = Number(paramètres.get('minutes'))
     if (!n) return
     setParamètres({}, { replace: true })
-    if (t.état === 'en cours' || t.état === 'pause') return
-    setT({ ...ÉTAT_INITIAL, mode: 'rebours', durée: Math.min(DURÉE_MAX, n * 60e3) })
-    choisirVue('minuteur')
-  }, [paramètres]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (enCours || enPause) return
+    if (fini) effacer()
+    changerMode('rebours'); régler(n * 60e3); retenirVue('minuteur'); requestAnimationFrame(() => setVue('minuteur'))
+  }, [paramètres, setParamètres, enCours, enPause, fini])
 
+  // Plein écran dans la page (seule possibilité sur iPhone), doublé de celui du navigateur là où il existe. Les commandes
+  // s'effacent après 3 secondes, un toucher les ramène.
+  const montrer = useCallback(() => { setVisibles(true); clearTimeout(masquage.current); masquage.current = setTimeout(() => setVisibles(false), 3000) }, [])
+  const entrer = () => { setFeuille(null); setPlein(true); montrer(); document.documentElement.requestFullscreen?.().catch(() => {}) }
+  const sortir = () => { setPlein(false); setTourné(false); setVisibles(true); clearTimeout(masquage.current); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}) }
   useEffect(() => {
-    if (!enCours && !modeHeure) return
-    const id = setInterval(() => setMaintenant(Date.now()), 200)
-    return () => clearInterval(id)
-  }, [enCours, modeHeure])
-
-  // Fin du compte à rebours : alarme (bips + vibration) pendant une minute.
-  const arrêterAlarme = () => {
-    clearInterval(alarmeRef.current)
-    alarmeRef.current = null
-    navigator.vibrate?.(0)
-  }
-  useEffect(() => {
-    if (t.mode === 'rebours' && enCours && t.fin <= maintenant) {
-      setT(s => ({ ...s, état: 'fini' }))
-      choisirVue('minuteur') // le minuteur tournait pendant qu'on regardait l'heure
-      let n = 0
-      const sonner = () => {
-        bip(988, 0.18)
-        setTimeout(() => bip(988, 0.18), 260)
-        navigator.vibrate?.([300, 150, 300])
-        if (++n >= 60) arrêterAlarme()
-      }
-      sonner()
-      alarmeRef.current = setInterval(sonner, 1000)
-    }
-  }, [maintenant, enCours, t.mode, t.fin])
-  useEffect(() => () => arrêterAlarme(), [])
-
-  const temps = t.mode === 'rebours'
-    ? (t.état === 'arrêté' ? t.durée : t.état === 'pause' ? t.restant : t.état === 'fini' ? 0 : t.fin - maintenant)
-    : t.accumulé + (enCours ? maintenant - t.début : 0)
-  const { h, m, s } = découper(temps, t.mode === 'rebours')
-  const avecHeures = t.mode === 'rebours' ? (t.état === 'arrêté' || t.durée >= 3600e3 || h > 0) : h > 0
-  const taille = avecHeures ? 'min(11.5vw, 92px)' : 'min(17vw, 128px)'
-  const couleur = t.état === 'fini' ? ROUGE : BLANC
-  const réglable = t.mode === 'rebours' && t.état === 'arrêté'
-
-  const changerDurée = delta => setT(s => ({ ...s, durée: Math.min(DURÉE_MAX, Math.max(0, s.durée + delta)) }))
-
-  const démarrer = () => {
-    déverrouillerAudio()
-    const now = Date.now()
-    setMaintenant(now)
-    setT(s => {
-      if (s.mode === 'chrono') return { ...s, état: 'en cours', début: now }
-      const reste = s.état === 'pause' ? s.restant : s.durée
-      return reste > 0 ? { ...s, état: 'en cours', fin: now + reste, restant: null } : s
-    })
-  }
-  const pause = () => {
-    const now = Date.now()
-    setT(s => (s.mode === 'chrono'
-      ? { ...s, état: 'pause', accumulé: s.accumulé + now - s.début, début: null }
-      : { ...s, état: 'pause', restant: Math.max(0, s.fin - now), fin: null }))
-  }
-  const réinitialiser = () => {
-    arrêterAlarme()
-    setT(s => ({ ...ÉTAT_INITIAL, mode: s.mode, durée: s.durée }))
-  }
-  const changerMode = mode => {
-    choisirVue('minuteur')
-    // Revenir de l'heure au même mode ne remet pas le minuteur à zéro.
-    if (modeHeure && t.mode === mode) return
-    arrêterAlarme()
-    setT(s => ({ ...ÉTAT_INITIAL, mode, durée: s.durée }))
-  }
-  const tour = () => setT(s => ({ ...s, tours: [temps, ...s.tours].slice(0, 50) }))
-
-  // Plein écran intégré à la page (seule possibilité sur iPhone), doublé du
-  // plein écran du navigateur là où il existe (Android, ordinateur).
-  // Les commandes s'effacent après 3 s ; toucher l'écran les fait revenir.
-  const montrerContrôles = () => {
-    setContrôlesVisibles(true)
-    clearTimeout(masquageRef.current)
-    masquageRef.current = setTimeout(() => setContrôlesVisibles(false), 3000)
-  }
-  const entrerPleinÉcran = () => {
-    setPleinÉcran(true)
-    montrerContrôles()
-    document.documentElement.requestFullscreen?.().catch(() => {})
-  }
-  const sortirPleinÉcran = () => {
-    setPleinÉcran(false)
-    clearTimeout(masquageRef.current)
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
-  }
-  useEffect(() => {
-    const surChangement = () => { if (!document.fullscreenElement) setPleinÉcran(false) }
-    document.addEventListener('fullscreenchange', surChangement)
-    return () => {
-      document.removeEventListener('fullscreenchange', surChangement)
-      clearTimeout(masquageRef.current)
-    }
+    const changer = () => { if (!document.fullscreenElement) { setPlein(false); setTourné(false); setVisibles(true) } }, clavier = e => { if (e.key === 'Escape') changer() }
+    document.addEventListener('fullscreenchange', changer); document.addEventListener('keydown', clavier)
+    return () => { document.removeEventListener('fullscreenchange', changer); document.removeEventListener('keydown', clavier); clearTimeout(masquage.current) }
   }, [])
 
-  const bouton = (principal = false, couleurFond) => ({
-    minWidth: '84px', height: '84px', borderRadius: '50%', border: 'none', cursor: 'pointer',
-    fontFamily: grotesk, fontSize: '15px', fontWeight: 700,
-    background: couleurFond || (principal ? BLANC : CARTE), color: couleurFond ? BLANC : principal ? NOIR : BLANC,
-  })
-  const pastille = actif => ({
-    padding: '8px 14px', borderRadius: '20px', cursor: 'pointer', fontFamily: grotesk, fontSize: '13px', fontWeight: 600,
-    background: actif ? BLANC : CARTE, color: actif ? NOIR : BLANC, border: 'none',
-  })
-
-  if (pleinÉcran && modeHeure) {
-    return (
-      <div onClick={montrerContrôles} role="dialog" aria-label="Heure en plein écran" style={{
-        position: 'fixed', inset: 0, zIndex: 2000, background: NOIR, color: BLANC, overflow: 'hidden',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: contrôlesVisibles ? 'default' : 'none',
-      }}>
-        <style>{ANIMATIONS}</style>
-        <Horloge maintenant={maintenant} taille="min(14.5vw, 52vh)" géante />
-        <button
-          onClick={e => { e.stopPropagation(); sortirPleinÉcran() }}
-          aria-label="Quitter le plein écran"
-          style={{
-            position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', left: 'max(16px, env(safe-area-inset-left))',
-            width: '44px', height: '44px', borderRadius: '50%', background: CARTE, border: 'none', color: BLANC,
-            fontSize: '18px', cursor: 'pointer', opacity: contrôlesVisibles ? 1 : 0, transition: 'opacity .4s',
-            pointerEvents: contrôlesVisibles ? 'auto' : 'none',
-          }}
-        >✕</button>
-      </div>
-    )
-  }
-
-  if (pleinÉcran) {
-    const géante = avecHeures ? 'min(14.5vw, 52vh)' : 'min(22vw, 52vh)'
-    const visibles = contrôlesVisibles || t.état === 'fini'
-    const rond = {
-      width: '64px', height: '64px', borderRadius: '50%', border: 'none', cursor: 'pointer',
-      fontFamily: grotesk, fontSize: '13px', fontWeight: 700, color: BLANC,
-    }
-    return (
-      <div
-        onClick={montrerContrôles}
-        role="dialog"
-        aria-label="Timer en plein écran"
-        style={{
-          position: 'fixed', inset: 0, zIndex: 2000, background: NOIR, color: BLANC, overflow: 'hidden',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '3vh',
-          cursor: visibles ? 'default' : 'none',
-        }}
-      >
-        <style>{ANIMATIONS}</style>
-        <div
-          className={t.état === 'fini' ? 'clignote-anim' : undefined}
-          aria-label={`${h} heures ${m} minutes ${s} secondes`}
-          style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: '1vw', animation: t.état === 'fini' ? 'clignote 1s ease-in-out infinite' : 'none' }}
-        >
-          {avecHeures && (
-            <>
-              <Groupe valeur={h} libellé="Heures" taille={géante} couleur={couleur} sansLibellé />
-              <Séparateur taille={géante} couleur={couleur} />
-            </>
-          )}
-          <Groupe valeur={m} libellé="Minutes" taille={géante} couleur={couleur} sansLibellé />
-          <Séparateur taille={géante} couleur={couleur} />
-          <Groupe valeur={s} libellé="Secondes" taille={géante} couleur={couleur} sansLibellé />
-        </div>
-        {t.état === 'fini' && (
-          <p style={{ margin: 0, fontFamily: grotesk, fontSize: 'min(5vw, 28px)', fontWeight: 700, color: ROUGE }}>⏰ Temps écoulé</p>
-        )}
-
-        <button
-          onClick={e => { e.stopPropagation(); sortirPleinÉcran() }}
-          aria-label="Quitter le plein écran"
-          style={{
-            position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', left: 'max(16px, env(safe-area-inset-left))',
-            width: '44px', height: '44px', borderRadius: '50%', background: CARTE, border: 'none', color: BLANC,
-            fontSize: '18px', cursor: 'pointer', opacity: visibles ? 1 : 0, transition: 'opacity .4s',
-            pointerEvents: visibles ? 'auto' : 'none',
-          }}
-        >✕</button>
-        <div style={{ position: 'absolute', top: 'max(16px, env(safe-area-inset-top))', right: 'max(16px, env(safe-area-inset-right))' }}>
-          <HeureActuelle taille="min(4.5vw, 30px)" />
-        </div>
-        <div
-          onClick={e => e.stopPropagation()}
-          style={{
-            position: 'absolute', bottom: 'max(20px, env(safe-area-inset-bottom))', left: 0, right: 0,
-            display: 'flex', justifyContent: 'center', gap: '22px',
-            opacity: visibles ? 1 : 0, transition: 'opacity .4s', pointerEvents: visibles ? 'auto' : 'none',
-          }}
-        >
-          {t.état === 'fini' ? (
-            <button onClick={réinitialiser} style={{ ...rond, width: '120px', borderRadius: '32px', background: ROUGE }}>Arrêter</button>
-          ) : (
-            <>
-              <button onClick={() => { réinitialiser(); montrerContrôles() }} disabled={t.état === 'arrêté'}
-                style={{ ...rond, background: CARTE, opacity: t.état === 'arrêté' ? 0.4 : 1 }}>Remise à 0</button>
-              {enCours
-                ? <button onClick={() => { pause(); montrerContrôles() }} style={{ ...rond, background: '#ff9f0a' }}>Pause</button>
-                : <button onClick={() => { démarrer(); montrerContrôles() }} style={{ ...rond, background: '#30d158' }}>{t.état === 'pause' ? 'Reprendre' : 'Démarrer'}</button>}
-            </>
-          )}
-        </div>
-      </div>
-    )
-  }
+  const instant = enCours ? Math.max(maintenant, ici - 1000) : ici, reste = M.restant(t, instant), passé = M.écoulé(t, instant), faites = M.minutesFaites(t, instant), n = new Date(ici)
+  const pivoté = plein && tourné && haut > large // couché sur le côté, sans que le téléphone ait besoin de tourner l'app
+  const couché = pivoté || (large > haut && (haut < 620 || large >= 1000)), cachées = plein && !visibles && !fini
+  const minutesHeure = n.getMinutes() + n.getSeconds() / 60, tours = Math.floor(passé / 3600e3)
+  const bougie = heure ? { minutes: 60 - minutesHeure, total: 60, inverse: true, flamme: 'allumee' }
+    : chrono ? { minutes: repos ? 60 : 60 - (passé / 60e3) % 60, total: 60, inverse: true, flamme: repos ? 'neuve' : enCours ? 'allumee' : 'soufflee' }
+      : { minutes: reste / 60e3, total: t.durée / 60e3, flamme: repos ? 'neuve' : enCours ? 'allumee' : 'soufflee', onRégler: repos && !pivoté ? min => régler(min * 60e3) : null }
+  const bilan = t.bilan, retard = fini && t.fin ? Math.floor((ici - t.fin) / 60e3) : 0
+  const grandBouton = (texte, icône, action, autre) => <button className={`bo-grand ${autre || ''}`} onClick={action}><Icone d={D[icône]} />{texte}</button>
+  const rond = (nom, icône, action, off) => <button className="bo-rondbt" onClick={action} disabled={off} aria-label={nom} title={nom}><Icone d={D[icône]} /></button>
 
   return (
-    <div style={{ minHeight: '100dvh', background: NOIR, color: BLANC, padding: '18px 16px 40px', display: 'flex', flexDirection: 'column' }}>
-      <style>{ANIMATIONS}</style>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-        <button
-          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-          aria-label="Retour"
-          style={{ width: '42px', height: '42px', borderRadius: '50%', background: CARTE, border: 'none', color: BLANC, fontSize: '20px', cursor: 'pointer' }}
-        >‹</button>
-        <div style={{ display: 'flex', background: CARTE, borderRadius: '22px', padding: '3px' }}>
-          {[['rebours', 'Minuteur'], ['chrono', 'Chrono']].map(([id, libellé]) => (
-            <button key={id} onClick={() => changerMode(id)} aria-pressed={!modeHeure && t.mode === id} style={{ ...pastille(!modeHeure && t.mode === id), padding: '8px 12px' }}>{libellé}</button>
-          ))}
-          <button onClick={() => choisirVue('heure')} aria-pressed={modeHeure} style={{ ...pastille(modeHeure), padding: '8px 12px' }}>Heure</button>
-        </div>
-        <button onClick={entrerPleinÉcran} aria-label="Plein écran" title="Plein écran" style={{ width: '42px', height: '42px', borderRadius: '50%', background: CARTE, border: 'none', color: BLANC, fontSize: '16px', cursor: 'pointer' }}>⛶</button>
+    <div className={`bo-page ${heure || enCours ? 'allumee' : ''} ${couché ? 'couche' : ''} ${plein ? 'plein' : ''} ${pivoté ? 'tourne' : ''} ${cachées ? 'cachees' : ''}`} onClick={plein ? montrer : undefined} {...(plein ? { role: 'dialog', 'aria-label': heure ? 'Heure en plein écran' : 'Timer en plein écran' } : {})}>
+      <header className="bo-nav">
+        {plein ? <button className="bo-rondnav" onClick={e => { e.stopPropagation(); sortir() }} aria-label="Quitter le plein écran">✕</button>
+          : <button className="bo-rondnav" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} aria-label="Retour"><Icone d={D.retour} /></button>}
+        {!plein && <div className="bo-modes" role="group" aria-label="Mode">{[['rebours', 'Minuteur'], ['chrono', 'Chrono']].map(([id, nom]) => <button key={id} aria-pressed={!heure && t.mode === id} onClick={() => mode(id)}>{nom}</button>)}<button aria-pressed={heure} onClick={() => { setFeuille(null); if (fini) effacer(); choisirVue('heure') }}>Heure</button></div>}
+        {plein ? <div className="bo-coin">{!heure && <span>{M.heure(ici)}</span>}{haut > large && <button className="bo-rondnav" onClick={() => setTourné(x => !x)} aria-label="Tourner l'affichage" aria-pressed={tourné}><Icone d={D.tourner} /></button>}</div>
+          : <button className="bo-rondnav" onClick={entrer} aria-label="Plein écran" title="Plein écran"><Icone d={D.plein} /></button>}
+      </header>
+
+      <div className="bo-zone" ref={zone}>{taille && <Bougie taille={taille} {...bougie} />}</div>
+
+      <div className="bo-texte">
+        {heure ? <>
+          <Chiffres texte={M.heure(ici)} dit={`Il est ${M.heure(ici)}`} />
+          <p>{(d => d[0].toUpperCase() + d.slice(1))(n.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</p>
+        </> : fini ? <>
+          <p className="bo-fini" role="status">C'est fini</p>
+          <p>{chrono ? heures(faites || 1) : t.faites != null ? `${faites} min sur ${M.enMots(t.durée)}` : M.enMots(t.durée)}{retard >= 1 ? `, depuis ${heures(retard)}` : ''}</p>
+        </> : chrono ? <>
+          <Chiffres texte={M.chiffres(passé)} dit={`${M.enMots(passé || 0)} écoulées`} classe={`${enPause ? 'pale' : ''} ${passé >= 3600e3 ? 'long' : ''}`} />
+          <p>{avis || (enPause ? `En pause${t.lien ? `, ${t.lien.titre}` : ''}` : repos ? 'Une bougie dure une heure' : [t.lien?.titre, tours ? `${tours + 1}e bougie` : ''].filter(Boolean).join(', ') || 'Le temps passe')}</p>
+        </> : repos ? <>
+          <button className="bo-duree" onClick={() => setFeuille('durée')} aria-label={`Durée : ${M.enMots(t.durée)}. Régler au plus juste`}>{M.enMots(t.durée)}<Icone d="M6 9l6 6 6-6" /></button>
+          <p>{t.durée ? `jusqu'à ${M.heureDeFin(ici + t.durée, ici)}` : 'Tire la bougie vers le haut'}</p>
+        </> : <>
+          <Chiffres texte={M.chiffres(reste, true)} dit={`Il reste ${M.enMots(reste)}`} classe={`${enPause ? 'pale' : ''} ${reste >= 3600e3 ? 'long' : ''}`} />
+          <p>{avis || (enPause ? `En pause${t.lien ? `, ${t.lien.titre}` : ''}` : `${t.lien ? `${t.lien.titre}, ` : ''}jusqu'à ${M.heureDeFin(t.fin, instant)}`)}</p>
+        </>}
       </div>
-      {!modeHeure && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-6px 0 10px' }}>
-          <HeureActuelle taille="20px" />
-        </div>
-      )}
 
-      {modeHeure && (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '28px' }}>
-          <Horloge maintenant={maintenant} taille="min(11.5vw, 92px)" />
-          {(enCours || t.état === 'pause') && (
-            <button onClick={() => choisirVue('minuteur')} style={{ ...pastille(false), color: GRIS }}>
-              {t.mode === 'rebours' ? '⏳ Minuteur' : '⏱️ Chrono'} {t.état === 'pause' ? 'en pause' : 'en cours'} — voir
-            </button>
-          )}
-          <p style={{ margin: 0, fontSize: '12px', color: GRIS, textAlign: 'center' }}>L'écran reste allumé. ⛶ pour l'afficher en grand.</p>
-        </div>
-      )}
-
-      <div style={{ flex: 1, display: modeHeure ? 'none' : 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '28px' }}>
-        <div
-          className={t.état === 'fini' ? 'clignote-anim' : undefined}
-          aria-live="off"
-          aria-label={`${h} heures ${m} minutes ${s} secondes`}
-          style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: '4px', animation: t.état === 'fini' ? 'clignote 1s ease-in-out infinite' : 'none' }}
-        >
-          {avecHeures && (
-            <>
-              <Groupe valeur={h} libellé="Heures" taille={taille} couleur={couleur}
-                onPlus={réglable ? () => changerDurée(3600e3) : null} onMoins={réglable ? () => changerDurée(-3600e3) : null} />
-              <Séparateur taille={taille} couleur={couleur} décalé={réglable} />
-            </>
-          )}
-          <Groupe valeur={m} libellé="Minutes" taille={taille} couleur={couleur}
-            onPlus={réglable ? () => changerDurée(60e3) : null} onMoins={réglable ? () => changerDurée(-60e3) : null} />
-          <Séparateur taille={taille} couleur={couleur} décalé={réglable} />
-          <Groupe valeur={s} libellé="Secondes" taille={taille} couleur={couleur}
-            onPlus={réglable ? () => changerDurée(1e3) : null} onMoins={réglable ? () => changerDurée(-1e3) : null} />
-        </div>
-
-        {t.état === 'fini' && (
-          <p style={{ margin: 0, fontFamily: grotesk, fontSize: '18px', fontWeight: 700, color: ROUGE }}>⏰ Temps écoulé</p>
-        )}
-
-        {réglable && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', maxWidth: '460px' }}>
-            {PRÉRÉGLAGES.map(p => (
-              <button key={p.libellé} onClick={() => setT(s => ({ ...s, durée: p.ms }))} style={pastille(t.durée === p.ms)}>{p.libellé}</button>
-            ))}
+      {heure ? <div className="bo-puces">{(enCours || enPause) && <button onClick={() => choisirVue('minuteur')}><Icone d={D.flamme} /><span>{chrono ? `Chrono ${enPause ? 'en pause' : M.chiffres(passé)}` : enPause ? 'Minuteur en pause' : `Il reste ${M.chiffres(reste, true)}`}</span></button>}</div>
+        : fini ? (
+          <div className="bo-bilan">
+            {bilan?.lignes?.map(l => <p key={l}><Icone d={bilan.annulé || /non compté|déjà/.test(l) ? 'M12 8v5M12 16.500v.5' : D.ok} />{l}</p>)}
+            {bilan?.enLigne === false && bilan.lignes?.length > 0 && !bilan.annulé && <p className="note">Enregistré sur cet appareil. Il partira en ligne dès que le réseau revient.</p>}
+            <div className="bo-puces">
+              {!bilan && faites > 0 && <button onClick={() => setFeuille('travail')}><Icone d={D.cible} /><span>Compter ces {heures(faites)}</span></button>}
+              {bilan?.àCocher && <button onClick={cocher}><Icone d={D.ok} /><span>Séance faite</span></button>}
+              {bilan?.retours?.length > 0 && <button onClick={annuler}><span>Annuler</span></button>}
+            </div>
+          </div>
+        ) : (
+          <div className="bo-puces">
+            {enPause && faites > 0 ? <button className="choisi" onClick={finirIci}><Icone d={D.ok} /><span>{t.lien || t.habitude ? `Finir ici, compter ${heures(faites)}` : 'Finir ici'}</span></button> : <button onClick={() => setFeuille('travail')} className={t.lien ? 'choisi' : ''} aria-label={t.lien ? `Je travaille sur ${t.lien.titre}. Changer` : 'Choisir sur quoi je travaille'}><Icone d={D.cible} /><span>{t.lien?.titre || t.habitude?.nom || 'Je travaille sur…'}</span></button>}
+            <button onClick={() => setFeuille('sons')} className={sons.ambiance !== 'silence' ? 'choisi court' : 'court'} aria-label={`Sons : ${NOMS[sons.ambiance]}`}><Icone d={sons.ambiance === 'silence' ? D.muet : D.son} /><span>{sonManquant ? 'Son absent' : sons.ambiance === 'silence' ? 'Sons' : NOMS[sons.ambiance]}</span></button>
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '28px' }}>
-          {t.état === 'fini' ? (
-            <button onClick={réinitialiser} style={{ ...bouton(false, ROUGE), minWidth: '120px', borderRadius: '42px' }}>Arrêter</button>
-          ) : (
-            <>
-              <button
-                onClick={t.mode === 'chrono' && enCours ? tour : réinitialiser}
-                disabled={t.état === 'arrêté'}
-                style={{ ...bouton(), opacity: t.état === 'arrêté' ? 0.4 : 1 }}
-              >{t.mode === 'chrono' && enCours ? 'Tour' : 'Remise à 0'}</button>
-              {enCours
-                ? <button onClick={pause} style={bouton(false, '#ff9f0a')}>Pause</button>
-                : <button onClick={démarrer} disabled={t.mode === 'rebours' && t.état === 'arrêté' && t.durée === 0} style={bouton(false, '#30d158')}>
-                    {t.état === 'pause' ? 'Reprendre' : 'Démarrer'}
-                  </button>}
-            </>
-          )}
-        </div>
+      {!heure && <div className="bo-actions">
+        {fini ? (sonne ? grandBouton('Arrêter la sonnerie', 'cloche', taire, 'alerte') : grandBouton('Nouvelle bougie', 'flamme', effacer))
+          : repos ? grandBouton('Allumer', 'flamme', allumer, t.mode === 'rebours' && !t.durée ? 'vide' : '')
+            : enCours ? <>{chrono ? rond('Tour', 'drapeau', tour) : rond('Arrêter', 'zero', () => (faites && (t.lien || t.habitude) ? souffler() : effacer()))}{grandBouton('Souffler, pause', 'vent', souffler)}</>
+              : <>{rond('Remettre à zéro', 'zero', effacer)}{grandBouton('Rallumer', 'flamme', allumer)}</>}
+      </div>}
 
-        {t.mode === 'rebours' && t.état === 'fini' && t.durée >= 60e3 && <TempsVersHabitude key={`r-${t.fin}`} minutes={Math.round(t.durée / 60e3)} />}
-        {t.mode === 'chrono' && t.état === 'pause' && t.accumulé >= 60e3 && <TempsVersHabitude key={`c-${t.accumulé}`} minutes={Math.round(t.accumulé / 60e3)} />}
+      {!heure && chrono && t.tours.length > 0 && <ol className="bo-tours">{t.tours.map((ms, i) => <li key={t.tours.length - i}><span>Tour {t.tours.length - i}</span><b>+{M.chiffres(ms - (t.tours[i + 1] || 0))}</b><span>{M.chiffres(ms)}</span></li>)}</ol>}
 
-        {t.mode === 'chrono' && t.tours.length > 0 && (
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, width: '100%', maxWidth: '360px', fontFamily: grotesk, fontVariantNumeric: 'tabular-nums' }}>
-            {t.tours.map((ms, i) => {
-              const d = découper(ms, false)
-              return (
-                <li key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 4px', borderBottom: `1px solid ${CARTE}`, fontSize: '15px' }}>
-                  <span style={{ color: GRIS }}>Tour {t.tours.length - i}</span>
-                  <span>{d.h > 0 ? `${deux(d.h)}:` : ''}{deux(d.m)}:{deux(d.s)}</span>
-                </li>
-              )
-            })}
-          </ol>
-        )}
-
-        {enCours && (
-          <p style={{ margin: 0, fontSize: '12px', color: GRIS, textAlign: 'center' }}>
-            L'écran reste allumé. {t.mode === 'rebours' ? 'Le temps continue même si tu quittes la page ; l\'alarme sonne si elle est ouverte.' : ''}
-          </p>
-        )}
-      </div>
+      {feuille === 'durée' && <FeuilleDuree durée={t.durée} régler={régler} fermer={() => setFeuille(null)} />}
+      {feuille === 'travail' && <FeuilleTravail t={t} minutes={faites} fermer={() => setFeuille(null)} />}
+      {feuille === 'sons' && <FeuilleSons sons={sons} joue={enCours} manquant={sonManquant} fermer={() => setFeuille(null)} />}
     </div>
   )
 }

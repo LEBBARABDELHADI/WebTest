@@ -19,6 +19,9 @@ export function compléterHabitudes(o) {
   }
 }
 
+// Minutes d'une habitude un jour donné : l'ancien total (`temps`) et les séances du Timer (`minuteur`, une par une).
+export const minutesDuJour = (data, jour, id) => (Number(data?.temps?.[jour]?.[id]) || 0) + Object.values(data?.minuteur?.[jour]?.[id] || {}).reduce((n, m) => n + (Number(m) || 0), 0)
+
 // Pas prévue avant le jour de sa création.
 export const prévue = (h, jour) => (!h.créée || jour >= h.créée) && (h.jours?.length ? h.jours : TOUS_LES_JOURS).includes(dateDe(jour).getDay())
 export const faite = (coches, h, jour) => !!coches?.[jour]?.[h.id]

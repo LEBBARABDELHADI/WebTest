@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { grotesk } from '../../lib/theme'
 import {
   HORIZONS, TYPES_OBJECTIF, parId, réalisés, avancement, statutEffectif, bloquantes, créeraitCycle, nouvelleTâche, nouvelObjectif,
-  terminer, ajouterSession, démarrer, heures, dateCourte, prérequisManquants, priorité, supprimerTâche, dupliquerTâche, uid,
+  terminer, ajouterSession, restantDe, heures, dateCourte, prérequisManquants, priorité, supprimerTâche, dupliquerTâche, uid,
 } from '../../lib/plan/moteur'
 import { MODÈLES, migrerPlanification } from '../../lib/plan/certification'
 import { Barre, Statut, AjoutTemps, ChampDuree, ChoixPriorite } from './commun'
 import { horizon } from './outils'
+import { useLancer } from '../../lib/timer/lancer'
 
 function Champ({ S, label, children }) { return <label style={S.label}>{label}{children}</label> }
 
@@ -21,7 +22,7 @@ function Note({ S, T, valeur, onChange, label }) {
 }
 
 export function EditionTache({ ctx, t }) {
-  const { T, S, data, maj, annoncer, auj, prop, ouvrirTâche } = ctx
+  const { T, S, data, maj, annoncer, auj, prop, ouvrirTâche } = ctx, { occupé, lancer } = useLancer()
   const idx = parId(data.tâches), réal = réalisés(data.sessions)
   const a = avancement(t, réal)
   const fini = t.statut === 'terminée' || t.statut === 'abandonnée'
@@ -94,7 +95,7 @@ export function EditionTache({ ctx, t }) {
         {t.statut === 'terminée' || t.statut === 'abandonnée'
           ? <button onClick={() => set({ statut: 'en cours' })} style={S.bouton()}>↺ Rouvrir</button>
           : <>
-              <button onClick={() => maj(d => démarrer(d, t.id, new Date().toISOString()))} disabled={bloquantes(t, idx).length > 0} style={{ ...S.bouton(), opacity: bloquantes(t, idx).length ? 0.5 : 1 }}>▶ Démarrer</button>
+              <button onClick={() => lancer({ type: 'plan', espace: ctx.espace, tâcheId: t.id, titre: t.titre, minutes: Math.min(restantDe(t, réalisés(data.sessions)) || 25, data.dispo.séanceMax) })} disabled={occupé || !!data.enCours || bloquantes(t, idx).length > 0} style={{ ...S.bouton(), opacity: occupé || data.enCours || bloquantes(t, idx).length ? 0.5 : 1 }}>▶ Démarrer</button>
               <AjoutTemps ctx={ctx} onAjouter={m => { maj(d => ajouterSession(d, t.id, m, { date: auj })); annoncer(`✓ ${heures(m)} ajoutées`) }} />
               {t.validation?.type === 'score' && <input inputMode="numeric" placeholder={`score % (≥ ${t.validation.min})`} value={score} onChange={e => setScore(e.target.value.replace(/\D/g, '').slice(0, 3))} style={{ ...S.champ, width: 140 }} aria-label="Score" />}
               <button onClick={fin} style={S.bouton(true, '#2e9e6b')}>✓ Terminer</button>

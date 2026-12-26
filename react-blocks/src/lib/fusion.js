@@ -101,6 +101,30 @@ export function écrireBase(stockage, json) {
   try { localStorage.setItem(`${stockage}:base`, json) } catch { /* ignore */ }
 }
 
+// La copie d'une page sur l'appareil. La copie et sa version de référence s'écrivent toujours ensemble, la copie d'abord : séparées
+// (deux onglets ouverts, app fermée entre les deux), la copie de l'un resterait à côté de la référence de l'autre, et ce qui lui manque
+// passerait pour des suppressions. Une page qui n'a rien changé n'écrit rien : quitter un vieil onglet n'efface pas ce qu'un autre a fait.
+// À créer avec les `données` qu'on vient de lire sur l'appareil : `base` est leur référence. Outil jamais ouvert ici, ou vieille copie
+// sans référence : on part de ces données-là, et seul ce qu'on y changera comptera. Il y a donc toujours une référence, et la version en
+// ligne n'est jamais remplacée en bloc par une copie qui ne la connaît pas.
+export function copieDe(stockage, données) {
+  const lire = () => { try { return localStorage.getItem(stockage) } catch { return null } }
+  let écrit = lire(), réf = (écrit == null ? null : lireBase(stockage)) ?? (données === undefined ? null : JSON.stringify(données))
+  return {
+    base: réf,
+    là: écrit != null, // l'appareil avait déjà une copie
+    // `àNous` : seulement si personne d'autre n'a écrit cette copie depuis.
+    garder(données, base, àNous = false) {
+      const json = JSON.stringify(données)
+      if (json === écrit && base === réf) return
+      if ((àNous || json === écrit) && lire() !== écrit) return
+      try { localStorage.setItem(stockage, json) } catch { return } // stockage plein : l'ancienne paire reste entière
+      écrit = json
+      if (base != null) { écrireBase(stockage, base); réf = base }
+    },
+  }
+}
+
 // À la lecture de GitHub : si l'appareil avait des modifications pas encore
 // envoyées (hors ligne, erreur…), on les fusionne avec la version distante
 // au lieu de les écraser. `àEnvoyer` : le résultat diffère de GitHub.
@@ -111,6 +135,16 @@ export function réconcilier({ distant, local, base }) {
   if (égal(local, b)) return { données: distant, àEnvoyer: false }
   const données = fusionner(b, local, distant)
   return { données, àEnvoyer: !égal(données, distant) }
+}
+
+// Une version qu'on vient d'écrire en ligne depuis une autre page devient la copie de l'appareil, avec ce que celle-ci n'avait pas
+// encore envoyé. `préparer` : retouche la copie avant de réunir les deux.
+export function ranger(stockage, enLigne, préparer = d => d) {
+  const copie = copieDe(stockage); let local = null
+  try { local = JSON.parse(localStorage.getItem(stockage)) } catch { /* illisible : on repart de la version en ligne */ }
+  const { données } = réconcilier({ distant: enLigne, local: local && préparer(local), base: copie.base })
+  copie.garder(données, JSON.stringify(enLigne))
+  return données
 }
 
 // Petit message global (affiché par <Annonces /> dans App).

@@ -9,7 +9,7 @@ import { FOYERS, espacesPourTousLesFoyers } from '../lib/foyers'
 import { useDonnéesSynchronisées } from '../lib/synchro'
 import {
   JOURS_COURTS, TOUS_LES_JOURS, compléterHabitudes, prévue, faite, actives, série, meilleureSérie, bilanJour,
-  aujourdhuiLocal, décaler, dateDe,
+  aujourdhuiLocal, décaler, dateDe, minutesDuJour,
 } from '../lib/habitudes'
 
 const DONNÉES = videsParEspace('habitudes')
@@ -137,7 +137,7 @@ export default function Habitudes() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {liste.map(h => (
-            <CarteHabitude key={h.id} T={T} h={h} coches={data.coches} temps={data.temps} auj={auj} cocher={cocher}
+            <CarteHabitude key={h.id} T={T} h={h} coches={data.coches} data={data} auj={auj} cocher={cocher}
               ouvrirAnnée={() => setAnnéeOuverte(a => (a === h.id ? null : h.id))} annéeOuverte={annéeOuverte === h.id}
               modifier={() => setFormulaire({ id: h.id, nom: h.nom, emoji: h.emoji, couleur: h.couleur, jours: h.jours?.length ? [...h.jours] : [...TOUS_LES_JOURS] })}
               supprimer={() => supprimer(h)} />
@@ -161,7 +161,7 @@ function Anneau({ T, valeur }) {
   )
 }
 
-function CarteHabitude({ T, h, coches, temps, auj, cocher, ouvrirAnnée, annéeOuverte, modifier, supprimer }) {
+function CarteHabitude({ T, h, coches, data, auj, cocher, ouvrirAnnée, annéeOuverte, modifier, supprimer }) {
   const prévueAuj = prévue(h, auj)
   const faiteAuj = faite(coches, h, auj)
   const s = série(h, coches, auj)
@@ -185,8 +185,8 @@ function CarteHabitude({ T, h, coches, temps, auj, cocher, ouvrirAnnée, annéeO
             {!prévueAuj ? ' · pas prévue aujourd\'hui' : ''}
           </p>
           {(() => {
-            const minAuj = temps?.[auj]?.[h.id] || 0
-            const minSemaine = semaine.reduce((t, j) => t + (temps?.[j]?.[h.id] || 0), 0)
+            const minAuj = minutesDuJour(data, auj, h.id)
+            const minSemaine = semaine.reduce((t, j) => t + minutesDuJour(data, j, h.id), 0)
             return minSemaine > 0 && (
               <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: T.text, fontFamily: grotesk }}>
                 ⏱ {minAuj ? `${durée(minAuj)} aujourd'hui · ` : ''}{durée(minSemaine)} sur 7 jours

@@ -6,7 +6,7 @@ import { TOKEN_KEY, lireDepuisGitHub, écrireVersGitHub } from '../lib/githubSyn
 import { useRelectureAuRetour, useEnvoiEnPartant } from '../lib/synchro'
 import VersCartes from '../components/VersCartes'
 import LiensÉlément from '../components/LiensElement'
-import { fusionner, réconcilier, lireBase, écrireBase, annoncer } from '../lib/fusion'
+import { fusionner, réconcilier, copieDe, annoncer } from '../lib/fusion'
 import Icon from '../components/Icon'
 import { BoutonIcone, Repli } from '../components/UI'
 import { T, grotesk, serif, PALETTE, useTheme, useThemeMode } from '../lib/theme'
@@ -533,6 +533,7 @@ export default function Notes() {
   const { mode, basculer } = useThemeMode()
 
   const [data, setData] = useState(() => chargerDonnées(config))
+  const [copie] = useState(() => copieDe(config.stockage, data)) // sur l'appareil (voir lib/fusion.js)
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '')
   const [tokenSaisi, setTokenSaisi] = useState('')
   const [statutSync, setStatutSync] = useState(token ? 'chargement' : 'lecture')
@@ -591,16 +592,16 @@ export default function Notes() {
   const dernierEnvoiRef = useRef(null)
 
   useEffect(() => {
-    localStorage.setItem(config.stockage, JSON.stringify(data))
-  }, [data, config.stockage])
+    copie.garder(data, dernierEnvoiRef.current ?? copie.base)
+  }, [data, copie])
 
   // Relecture de GitHub au retour sur l'app, seulement si tout est envoyé.
   const [relecture, setRelecture] = useState(0)
   const donnéesActuellesRef = useRef(data)
   donnéesActuellesRef.current = data
-  useEnvoiEnPartant({ donnéesRef: donnéesActuellesRef, token, prêtRef: prêtPourSyncRef, shaRef, dernierEnvoiRef, minuteurRef: syncTimeoutRef, chemin: config.chemin, stockage: config.stockage })
+  useEnvoiEnPartant({ donnéesRef: donnéesActuellesRef, setDonnées: setData, token, prêtRef: prêtPourSyncRef, shaRef, dernierEnvoiRef, minuteurRef: syncTimeoutRef, chemin: config.chemin, copie })
   useRelectureAuRetour(() => {
-    if (prêtPourSyncRef.current && JSON.stringify(donnéesActuellesRef.current) === dernierEnvoiRef.current) setRelecture(r => r + 1)
+    if (prêtPourSyncRef.current && JSON.stringify(donnéesActuellesRef.current) === (dernierEnvoiRef.current ?? copie.base)) setRelecture(r => r + 1)
   })
 
   useEffect(() => {
@@ -610,16 +611,18 @@ export default function Notes() {
       .then(({ data: distant, sha, périmé }) => {
         if (annulé) return
         // Ancienne version servie en retard par GitHub (juste après un de
-        // nos enregistrements) : on garde ce qu'on a.
-        if (périmé && shaRef.current) { setStatutSync(token ? 'connecté' : 'lecture-seule'); return }
+        // nos enregistrements) : on garde ce qu'on a, et on relit bientôt.
+        if (périmé) setTimeout(() => { if (!annulé) setRelecture(r => r + 1) }, 3000)
+        if (périmé && (shaRef.current || copie.là)) { setStatutSync(token ? 'connecté' : 'lecture-seule'); return }
         shaRef.current = sha
         const distantComplet = complète(distant)
         // Modifications pas encore envoyées (hors ligne, erreur…) : fusionnées
         // avec la version en ligne au lieu d'être écrasées.
-        const { données, àEnvoyer } = réconcilier({ distant: distantComplet, local: donnéesActuellesRef.current, base: lireBase(config.stockage) })
+        const { données, àEnvoyer } = réconcilier({ distant: distantComplet, local: donnéesActuellesRef.current, base: dernierEnvoiRef.current ?? copie.base })
         dernierEnvoiRef.current = JSON.stringify(distantComplet)
-        écrireBase(config.stockage, dernierEnvoiRef.current)
-        if (!àEnvoyer) ignoreProchaineÉcritureRef.current = true
+        if (!àEnvoyer) ignoreProchaineÉcritureRef.current = données !== donnéesActuellesRef.current // rien ne change : le prochain changement sera de toi
+        donnéesActuellesRef.current = données
+        copie.garder(données, dernierEnvoiRef.current, true)
         setData(données)
         if (àEnvoyer) annoncer('Modifications faites hors ligne ajoutées à la version en ligne')
         setStatutSync(token ? 'connecté' : 'lecture-seule')
@@ -631,23 +634,24 @@ export default function Notes() {
       })
       .finally(() => { prêtPourSyncRef.current = true })
     return () => { annulé = true }
-  }, [token, config.chemin, relecture])
+  }, [token, config.chemin, relecture, copie])
 
   useEffect(() => {
     if (!token) return
     if (!prêtPourSyncRef.current) return
     if (ignoreProchaineÉcritureRef.current) { ignoreProchaineÉcritureRef.current = false; return }
     const contenu = JSON.stringify(data)
-    if (contenu === dernierEnvoiRef.current) return
+    if (contenu === (dernierEnvoiRef.current ?? copie.base)) return
     clearTimeout(syncTimeoutRef.current)
     syncTimeoutRef.current = setTimeout(() => {
       setStatutSync('synchronisation')
-      const base = dernierEnvoiRef.current ? JSON.parse(dernierEnvoiRef.current) : undefined
+      const base = JSON.parse(dernierEnvoiRef.current ?? copie.base) // jamais sans référence : voir lib/synchro.js
       écrireVersGitHub(data, token, shaRef.current, config.chemin, base)
         .then(({ sha, données: écrites, fusionné }) => {
           shaRef.current = sha
           dernierEnvoiRef.current = fusionné ? JSON.stringify(écrites) : contenu
-          écrireBase(config.stockage, dernierEnvoiRef.current)
+          if (fusionné) donnéesActuellesRef.current = fusionner(data, donnéesActuellesRef.current, écrites)
+          copie.garder(donnéesActuellesRef.current, dernierEnvoiRef.current, true)
           if (fusionné) {
             // Un autre appareil avait changé le fichier : on affiche la
             // fusion, sans perdre ce qui a été tapé depuis l'envoi.
@@ -662,7 +666,7 @@ export default function Notes() {
         })
     }, 1500)
     return () => clearTimeout(syncTimeoutRef.current)
-  }, [data, token, config.chemin])
+  }, [data, token, config.chemin, copie])
 
   const connecterToken = () => {
     const t = tokenSaisi.trim()

@@ -21,12 +21,12 @@
   font-size: 16px;
   line-height: 1.6;
   color: var(--text);
-  background: var(--bg);
+  background: var(--fond-page, var(--bg));
   -webkit-font-smoothing: antialiased;
 }
 
 body {
-  background: var(--bg);
+  background: var(--fond-page, var(--bg));
   min-height: 100dvh;
 }
 

@@ -5,7 +5,7 @@ import { TOKEN_KEY, lireDepuisGitHub, écrireVersGitHub } from './githubSync'
 import { normaliser } from './motsCles'
 import { texteBrut, morceauxCode } from './texteFormate'
 import { videsParEspace } from './donneesVides'
-import { réconcilier, lireBase } from './fusion'
+import { réconcilier, lireBase, ranger } from './fusion'
 
 export const OUTILS = ['taches', 'notes', 'memoriser', 'graph', 'habitudes', 'lectures']
 
@@ -223,8 +223,7 @@ export async function ajouterRapidement({ type, espace, saisie }) {
   }
   // base = la version lue : si le fichier change entre-temps, fusion.
   const écrit = await écrireVersGitHub(nouveau, token, sha, chemin(outil, espace), data)
-  try { localStorage.setItem(clé(outil, espace), JSON.stringify(écrit.données)) } catch { /* ignore */ }
-  return { outil, données: écrit.données, résumé }
+  return { outil, données: ranger(clé(outil, espace), écrit.données), résumé }
 }
 
 // Graphe amélioré → Programme : crée une tâche dans une section choisie.
@@ -237,30 +236,7 @@ export async function créerTâche({ espace, texte, colonneId, échéance }) {
   const carte = { id: uid(), colonneId: colonne.id, texte: texte.trim() || 'Tâche', étiquettes: [], ...(échéance ? { échéance } : {}) }
   const nouveau = { ...data, cartes: [...(data.cartes || []), carte] }
   const écrit = await écrireVersGitHub(nouveau, token, sha, chemin('taches', espace), data)
-  try { localStorage.setItem(clé('taches', espace), JSON.stringify(écrit.données)) } catch { /* ignore */ }
-  return { carte, colonne, données: écrit.données }
-}
-// Ajoute du temps (minutes) à une habitude pour un jour, et la coche.
-// Copie de l'appareil mise à jour tout de suite ; GitHub si un token est
-// connecté (sinon la page Habitudes enverra le changement à sa prochaine
-// ouverture).
-export async function ajouterTempsHabitude({ espace, habitudeId, minutes, jour }) {
-  const appliquer = d => {
-    const temps = { ...(d.temps || {}) }
-    temps[jour] = { ...(temps[jour] || {}), [habitudeId]: ((temps[jour] || {})[habitudeId] || 0) + minutes }
-    const coches = { ...(d.coches || {}) }
-    coches[jour] = { ...(coches[jour] || {}), [habitudeId]: true }
-    return { ...d, temps, coches }
-  }
-  const local = appliquer(lireLocal('habitudes', espace))
-  try { localStorage.setItem(clé('habitudes', espace), JSON.stringify(local)) } catch { /* ignore */ }
-  const token = localStorage.getItem(TOKEN_KEY) || ''
-  if (!token) return { enLigne: false }
-  const { data, sha } = await lireDepuisGitHub(token, chemin('habitudes', espace))
-  // La copie de l'appareil (qui peut contenir d'autres changements pas
-  // encore envoyés) n'est pas remplacée : la page Habitudes fusionnera.
-  await écrireVersGitHub(appliquer(data), token, sha, chemin('habitudes', espace), data)
-  return { enLigne: true }
+  return { carte, colonne, données: ranger(clé('taches', espace), écrit.données) }
 }
 
 // Modifie les données d'un outil depuis une autre page : la copie de
@@ -296,7 +272,7 @@ export async function créerTâches({ espace, colonneId, tâches }) {
   const cartes = tâches.map(t => ({ id: uid(), colonneId: colonne.id, texte: t.texte, étiquettes: [], ...(t.échéance ? { échéance: t.échéance } : {}) }))
   const nouveau = { ...data, cartes: [...(data.cartes || []), ...cartes] }
   const écrit = await écrireVersGitHub(nouveau, token, sha, chemin('taches', espace), data)
-  try { localStorage.setItem(clé('taches', espace), JSON.stringify(écrit.données)) } catch { /* ignore */ }
+  ranger(clé('taches', espace), écrit.données)
   return { colonne, nombre: cartes.length }
 }
 // Données d'un outil d'un espace (GitHub, sinon la copie de l'appareil).
@@ -325,7 +301,7 @@ export async function ajouterCartes({ espace, paquetId, nouveauPaquet, cartes })
   const neuves = cartes.map(c => ({ id: uid(), paquetId: paquet.id, recto: c.recto, verso: c.verso, niveau: 0, prochaineRevision: aujourdhui() }))
   const nouveau = { ...data, paquets, cartes: [...(data.cartes || []), ...neuves] }
   const écrit = await écrireVersGitHub(nouveau, token, sha, chemin('memoriser', espace), data)
-  try { localStorage.setItem(clé('memoriser', espace), JSON.stringify(écrit.données)) } catch { /* ignore */ }
+  ranger(clé('memoriser', espace), écrit.données)
   return { paquet, nombre: neuves.length }
 }
 

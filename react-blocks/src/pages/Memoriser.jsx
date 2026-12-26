@@ -3,7 +3,7 @@ import { videsParEspace } from '../lib/donneesVides'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { TOKEN_KEY, lireDepuisGitHub, écrireVersGitHub } from '../lib/githubSync'
 import { useRelectureAuRetour, useEnvoiEnPartant } from '../lib/synchro'
-import { fusionner, réconcilier, lireBase, écrireBase, annoncer } from '../lib/fusion'
+import { fusionner, réconcilier, copieDe, ranger, annoncer } from '../lib/fusion'
 import Icon from '../components/Icon'
 import { BoutonIcone, Repli } from '../components/UI'
 import { grotesk, serif, PALETTE, useTheme, useThemeMode } from '../lib/theme'
@@ -176,6 +176,7 @@ export default function Memoriser() {
   const { mode, basculer } = useThemeMode()
 
   const [data, setData] = useState(() => chargerDonnées(config))
+  const [copie] = useState(() => copieDe(config.stockage, data)) // sur l'appareil (voir lib/fusion.js)
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '')
   const [tokenSaisi, setTokenSaisi] = useState('')
   const [statutSync, setStatutSync] = useState(token ? 'chargement' : 'lecture')
@@ -282,8 +283,8 @@ export default function Memoriser() {
   const reconnaissanceRef = useRef(null)
 
   useEffect(() => {
-    localStorage.setItem(config.stockage, JSON.stringify(data))
-  }, [data, config.stockage])
+    copie.garder(data, dernierEnvoiRef.current ?? copie.base)
+  }, [data, copie])
 
   // Lecture depuis le fichier data/memoriser-{espace}.json du dépôt GitHub
   // (fonctionne sans token car le dépôt est public).
@@ -291,9 +292,9 @@ export default function Memoriser() {
   const [relecture, setRelecture] = useState(0)
   const donnéesActuellesRef = useRef(data)
   donnéesActuellesRef.current = data
-  useEnvoiEnPartant({ donnéesRef: donnéesActuellesRef, token, prêtRef: prêtPourSyncRef, shaRef, dernierEnvoiRef, minuteurRef: syncTimeoutRef, chemin: config.chemin, stockage: config.stockage })
+  useEnvoiEnPartant({ donnéesRef: donnéesActuellesRef, setDonnées: setData, token, prêtRef: prêtPourSyncRef, shaRef, dernierEnvoiRef, minuteurRef: syncTimeoutRef, chemin: config.chemin, copie })
   useRelectureAuRetour(() => {
-    if (prêtPourSyncRef.current && JSON.stringify(donnéesActuellesRef.current) === dernierEnvoiRef.current) setRelecture(r => r + 1)
+    if (prêtPourSyncRef.current && JSON.stringify(donnéesActuellesRef.current) === (dernierEnvoiRef.current ?? copie.base)) setRelecture(r => r + 1)
   })
 
   useEffect(() => {
@@ -303,16 +304,18 @@ export default function Memoriser() {
       .then(({ data: distant, sha, périmé }) => {
         if (annulé) return
         // Ancienne version servie en retard par GitHub (juste après un de
-        // nos enregistrements) : on garde ce qu'on a.
-        if (périmé && shaRef.current) { setStatutSync(token ? 'connecté' : 'lecture-seule'); return }
+        // nos enregistrements) : on garde ce qu'on a, et on relit bientôt.
+        if (périmé) setTimeout(() => { if (!annulé) setRelecture(r => r + 1) }, 3000)
+        if (périmé && (shaRef.current || copie.là)) { setStatutSync(token ? 'connecté' : 'lecture-seule'); return }
         shaRef.current = sha
         const distantComplet = complète(distant)
         // Modifications pas encore envoyées (hors ligne, erreur…) : fusionnées
         // avec la version en ligne au lieu d'être écrasées.
-        const { données, àEnvoyer } = réconcilier({ distant: distantComplet, local: donnéesActuellesRef.current, base: lireBase(config.stockage) })
+        const { données, àEnvoyer } = réconcilier({ distant: distantComplet, local: donnéesActuellesRef.current, base: dernierEnvoiRef.current ?? copie.base })
         dernierEnvoiRef.current = JSON.stringify(distantComplet)
-        écrireBase(config.stockage, dernierEnvoiRef.current)
-        if (!àEnvoyer) ignoreProchaineÉcritureRef.current = true
+        if (!àEnvoyer) ignoreProchaineÉcritureRef.current = données !== donnéesActuellesRef.current // rien ne change : le prochain changement sera de toi
+        donnéesActuellesRef.current = données
+        copie.garder(données, dernierEnvoiRef.current, true)
         setData(données)
         if (àEnvoyer) annoncer('Modifications faites hors ligne ajoutées à la version en ligne')
         setStatutSync(token ? 'connecté' : 'lecture-seule')
@@ -324,7 +327,7 @@ export default function Memoriser() {
       })
       .finally(() => { prêtPourSyncRef.current = true })
     return () => { annulé = true }
-  }, [token, config.chemin, relecture])
+  }, [token, config.chemin, relecture, copie])
 
   // Écriture différée vers GitHub après chaque modification, si un token
   // est configuré (le même que pour Programme/Notes).
@@ -333,16 +336,17 @@ export default function Memoriser() {
     if (!prêtPourSyncRef.current) return
     if (ignoreProchaineÉcritureRef.current) { ignoreProchaineÉcritureRef.current = false; return }
     const contenu = JSON.stringify(data)
-    if (contenu === dernierEnvoiRef.current) return
+    if (contenu === (dernierEnvoiRef.current ?? copie.base)) return
     clearTimeout(syncTimeoutRef.current)
     syncTimeoutRef.current = setTimeout(() => {
       setStatutSync('synchronisation')
-      const base = dernierEnvoiRef.current ? JSON.parse(dernierEnvoiRef.current) : undefined
+      const base = JSON.parse(dernierEnvoiRef.current ?? copie.base) // jamais sans référence : voir lib/synchro.js
       écrireVersGitHub(data, token, shaRef.current, config.chemin, base)
         .then(({ sha, données: écrites, fusionné }) => {
           shaRef.current = sha
           dernierEnvoiRef.current = fusionné ? JSON.stringify(écrites) : contenu
-          écrireBase(config.stockage, dernierEnvoiRef.current)
+          if (fusionné) donnéesActuellesRef.current = fusionner(data, donnéesActuellesRef.current, écrites)
+          copie.garder(donnéesActuellesRef.current, dernierEnvoiRef.current, true)
           if (fusionné) {
             // Un autre appareil avait changé le fichier : on affiche la
             // fusion, sans perdre ce qui a été tapé depuis l'envoi.
@@ -357,7 +361,7 @@ export default function Memoriser() {
         })
     }, 1500)
     return () => clearTimeout(syncTimeoutRef.current)
-  }, [data, token, config.chemin])
+  }, [data, token, config.chemin, copie])
 
   const connecterToken = () => {
     const t = tokenSaisi.trim()
@@ -518,8 +522,8 @@ export default function Memoriser() {
       .filter(c => c.paquetId === paquet.id)
       .map(c => ({ ...c, id: uid(), paquetId: nouveauId, niveau: 0, prochaineRevision: aujourdhuiISO(), fautesConsécutives: 0 }))
     const fusion = { ...base, paquets: [...base.paquets, { id: nouveauId, nom, couleur: paquet.couleur }], cartes: [...base.cartes, ...cartes] }
-    await écrireVersGitHub(fusion, token, sha, destination.chemin)
-    try { localStorage.setItem(destination.stockage, JSON.stringify(fusion)) } catch { /* ignore */ }
+    const écrit = await écrireVersGitHub(fusion, token, sha, destination.chemin, distant)
+    ranger(destination.stockage, écrit.données)
     return { nom }
   }
 

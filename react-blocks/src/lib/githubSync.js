@@ -48,18 +48,20 @@ function décoderBase64Utf8(b64) {
 // écritures. Juste après un enregistrement, GitHub renvoie parfois encore
 // l'ancienne version quelques secondes ; une lecture qui tombe sur un de ces
 // sha est « périmée » et ne doit pas remplacer ce qu'on vient d'écrire.
-// Gardé sur l'appareil (les 30 derniers par fichier), même après rechargement.
+// Gardé sur l'appareil, même après rechargement, mais deux minutes seulement :
+// un contenu qui redevient exactement ce qu'il était (une coche mise puis
+// retirée) reprend le même sha, et passerait pour une vieille version.
 const CLÉ_DÉPASSÉS = 'react-blocs-shas-depasses'
+const récent = ([, quand]) => Math.abs(Date.now() - quand) < 120000
 function lireDépassés() {
   try { return JSON.parse(localStorage.getItem(CLÉ_DÉPASSÉS) || '{}') } catch { return {} }
 }
-function marquerDépassé(chemin, sha) {
-  if (!sha) return
-  const tous = lireDépassés()
-  tous[chemin] = [...(tous[chemin] || []).filter(s => s !== sha), sha].slice(-30)
+function marquerDépassés(chemin, remplacés, actuel) {
+  const tous = lireDépassés(), vieux = new Set(remplacés.filter(s => s && s !== actuel))
+  tous[chemin] = [...(tous[chemin] || []).filter(x => Array.isArray(x) && récent(x) && x[0] !== actuel && !vieux.has(x[0])), ...[...vieux].map(s => [s, Date.now()])]
   try { localStorage.setItem(CLÉ_DÉPASSÉS, JSON.stringify(tous)) } catch { /* ignore */ }
 }
-const estDépassé = (chemin, sha) => (lireDépassés()[chemin] || []).includes(sha)
+const estDépassé = (chemin, sha) => (lireDépassés()[chemin] || []).some(x => Array.isArray(x) && x[0] === sha && récent(x))
 
 export async function lireDepuisGitHub(token, chemin) {
   const headers = { Accept: 'application/vnd.github+json' }
@@ -91,7 +93,9 @@ export async function lireDepuisGitHub(token, chemin) {
 // fichier et réessaie jusqu'à 4 fois.
 // `base` (facultatif) : la version sur laquelle l'appareil a travaillé. Si
 // GitHub a changé entre-temps (autre appareil), on relit et on FUSIONNE au
-// lieu d'écraser. Renvoie { sha, données: ce qui a été écrit, fusionné }.
+// lieu d'écraser. `base` peut aussi être une fonction : elle refait la
+// modification sur la version relue (ajouts et annulations du Timer).
+// Renvoie { sha, données: ce qui a été écrit, fusionné }.
 export function écrireVersGitHub(data, token, shaConnu, chemin, base) {
   return enFile(() => écrireAvecEssais(data, token, shaConnu, chemin, base))
 }
@@ -114,7 +118,8 @@ async function écrireAvecEssais(data, token, shaConnu, chemin, base) {
         // derniers changements. On attend et on relit.
         if (lu.périmé) { dernièreErreur = erreurPassagère('GitHub renvoie une ancienne version, nouvel essai…'); continue }
         sha = lu.sha
-        if (base !== undefined && base !== null) àÉcrire = fusionner(base, data, lu.data)
+        if (typeof base === 'function') àÉcrire = base(lu.data)
+        else if (base !== undefined && base !== null) àÉcrire = fusionner(base, data, lu.data)
       } catch (err) {
         // Fichier pas encore créé (nouvel outil) : on le crée.
         if (err.statut !== 404) { dernièreErreur = err; continue }
@@ -133,8 +138,7 @@ async function écrireAvecEssais(data, token, shaConnu, chemin, base) {
     }
     if (res.ok) {
       const nouveau = (await res.json()).content.sha
-      marquerDépassé(chemin, sha)
-      marquerDépassé(chemin, shaConnu)
+      marquerDépassés(chemin, [sha, shaConnu], nouveau)
       return { sha: nouveau, données: àÉcrire, fusionné: !égal(àÉcrire, data) }
     }
     const err = await res.json().catch(() => ({}))

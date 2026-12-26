@@ -532,7 +532,7 @@ export default function Home({ foyerId = 'lebbar' }) {
       </div>
       {message && (
         <div role="status" style={{
-          position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 50,
+          position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', zIndex: 50,
           maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: '12px', fontSize: '14px', boxShadow: '0 8px 24px rgba(0,0,0,.35)',
           background: message.erreur ? T.danger : T.text, color: message.erreur ? '#fff' : T.bg,
         }}>{message.texte}</div>

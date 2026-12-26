@@ -8,7 +8,7 @@
 // colonne « Terminé » sont ignorées, comme celles cochées (barrées) et les
 // tâches récurrentes déjà validées aujourd'hui. `sansRécurrentes` : le
 // Programme les montre à part (« Tâches quotidiennes »).
-import { normaliser } from './motsCles'
+import { normaliser } from './normaliser.js'
 
 export const dateDuJour = () => new Date().toISOString().slice(0, 10)
 

@@ -103,7 +103,7 @@ export default function Livret2026() {
         {onglet === 'situations' && <Situations T={T} S={S} data={data} setData={setData} versPage={n => choisir('pages', { page: String(n) })} />}
       </div>
       {immersion && <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#07090f', color: '#ffd166', display: 'grid', placeItems: 'center', fontFamily: grotesk, fontWeight: 800 }}>🎬 Immersion…</div>}><Immersion data={data} setData={setData} onFermer={() => setImmersion(false)} /></Suspense>}
-      {message && <div role="status" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 1100, maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: 12, fontSize: 14, background: T.text, color: T.bg, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>{message}</div>}
+      {message && <div role="status" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', zIndex: 1100, maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: 12, fontSize: 14, background: T.text, color: T.bg, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>{message}</div>}
     </div>
   )
 }
