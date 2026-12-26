@@ -1,0 +1,12 @@
+Ambiances du Timer (outils/sons/assembler.mjs les fabrique)
+
+pluie.mp3   « Rain (loopable) » de Ylmir, CC0 (domaine public), https://opengameart.org/content/rain-loopable
+foret.mp3   « Ambient Bird Sounds » de isaiah658, CC0 (domaine public), https://opengameart.org/content/ambient-bird-sounds
+            avec un vent dans les feuilles fabriqué par le calcul (outils/sons/ambiances.mjs)
+cafe.mp3    Personne n'a été enregistré : des voix de synthèse lisent des phrases banales et se couvrent les unes les autres
+            (outils/sons/cafe.py). Voix Piper « fr_FR-mls-medium », apprises sur Multilingual LibriSpeech, CC BY 4.0,
+            http://openslr.org/94/
+vagues.mp3  fabriqué par le calcul (outils/sons/ambiances.mjs)
+feu.mp3     fabriqué par le calcul (outils/sons/ambiances.mjs)
+
+Les sonneries (gong, cloche, oiseaux, bip) sont calculées dans l'app : src/lib/timer/sonneries.js
