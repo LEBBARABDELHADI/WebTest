@@ -9,6 +9,7 @@
     "telechargements": "node outils/telechargements/generer.mjs --sortie public/telechargements",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test": "node --test $(find outils -name '*.test.mjs')",
     "test:tfpv": "node --test outils/tfpv/moteur.test.mjs",
     "test:querygen": "node --test outils/querygen/moteur.test.mjs",
     "test:regexgen": "node --test outils/regexgen/moteur.test.mjs outils/regexgen/moteurs.test.mjs",

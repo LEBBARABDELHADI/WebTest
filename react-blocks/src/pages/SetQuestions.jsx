@@ -8,6 +8,10 @@ import PanneauSync from '../components/PanneauSync'
 import { TOKEN_KEY, lireFichierBinaire } from '../lib/githubSync'
 import { useDonnéesSynchronisées } from '../lib/synchro'
 import { lireBase, écrireBase } from '../lib/fusion'
+import ExamenBlanc from '../components/ExamenBlanc'
+import { ajouterErreurs, idCarte } from '../lib/examenBlanc'
+import { lireLocal, modifierOutil } from '../lib/donneesFoyer'
+import { aujourdhuiISO } from '../lib/revisionCarte'
 
 // Set de questions AWS CloudOps (SOA-C03). Le contenu (questions en anglais,
 // discussions, explications) est dans le dépôt de données PRIVÉ : il est lu
@@ -25,7 +29,7 @@ const compléterProgrès = d => {
   const brut = o.progrès && typeof o.progrès === 'object' && !Array.isArray(o.progrès) ? o.progrès : (o.version ? {} : o)
   const progrès = {}
   for (const [k, v] of Object.entries(brut)) if (/^\d+$/.test(k) && v && typeof v === 'object' && !Array.isArray(v)) progrès[k] = v
-  return { version: 1, progrès }
+  return { version: 1, progrès, ...(Array.isArray(o.examens) ? { examens: o.examens } : {}) }
 }
 const CONFIG_PROGRÈS = { id: 'set-soa-c03', stockage: CLÉ_PROGRÈS, chemin: 'react-blocks/src/data/set-soa-c03-progres.json', données: {}, créerSiAbsent: true }
 // Première ouverture depuis la synchro : la progression déjà sur l'appareil compte comme « à envoyer »
@@ -54,6 +58,17 @@ export default function SetQuestions() {
   const [n, setN] = useState(null)
   const haut = useRef(null)
   const [grille, setGrille] = useState(false)
+  const [vue, setVue] = useState(() => (localStorage.getItem('react-blocs-examen-soa') ? 'examen' : 'questions'))
+  // Erreurs → cartes à réviser dans Mémoriser (paquet « Erreurs SOA-C03 »)
+  const [enCartes, setEnCartes] = useState(() => new Set((lireLocal('memoriser', espace).cartes || []).map(c => c.id))), [infoCartes, setInfoCartes] = useState('')
+  const versCartes = async l => {
+    if (!l.length) return
+    try {
+      const { données } = await modifierOutil('memoriser', espace, d => ajouterErreurs(d, l, aujourdhuiISO()))
+      setEnCartes(new Set((données.cartes || []).map(c => c.id)))
+      setInfoCartes(`🧠 ${l.length > 1 ? `${l.length} erreurs ajoutées` : 'Erreur ajoutée'} à tes cartes à réviser.`)
+    } catch (e) { setInfoCartes(`Cartes gardées sur cet appareil, pas encore en ligne : ${e.message}`) }
+  }
 
   const charger = async () => {
     const token = localStorage.getItem(TOKEN_KEY) || ''
@@ -73,6 +88,15 @@ export default function SetQuestions() {
     const x = compléterProgrès(d)
     return { ...x, progrès: { ...x.progrès, [num]: { ...(x.progrès[num] || {}), ...champs } } }
   })
+  const finExamen = (bilan, tirées, réponses) => {
+    const date = new Date().toISOString(), faites = tirées.filter(x => réponses[x.n]?.length)
+    setSuivi(d => {
+      const x = compléterProgrès(d), progrès = { ...x.progrès }
+      for (const q of faites) progrès[q.n] = { ...progrès[q.n], choix: réponses[q.n], juste: !bilan.ratées.includes(q.n), date }
+      return { ...x, progrès, examens: [...(x.examens || []), bilan].slice(-50) }
+    })
+    versCartes(faites.filter(q => bilan.ratées.includes(q.n)))
+  }
   const liste = useMemo(() => {
     const q = recherche.trim().toLowerCase()
     return questions.filter(x => {
@@ -88,6 +112,7 @@ export default function SetQuestions() {
   }, [questions, progrès, filtre, domaine, recherche])
   const faites = questions.filter(x => progrès[x.n]?.choix)
   const justes = faites.filter(x => progrès[x.n].juste)
+  const sansCarte = faites.filter(x => !progrès[x.n].juste && !enCartes.has(idCarte(x.n)))
   const ouvrir = num => { setN(num); setGrille(false); setTimeout(() => haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30) }
   const idx = liste.findIndex(x => x.n === n)
   // Au chargement : ouvrir la première question pas encore faite.
@@ -115,7 +140,15 @@ export default function SetQuestions() {
         )}
 
         {set && (
+          <div role="tablist" aria-label="Mode" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+            {[['questions', '📚 S\'entraîner'], ['examen', '⏱ Examen blanc']].map(([id, nom]) => <button key={id} role="tab" aria-selected={vue === id} onClick={() => setVue(id)} style={{ ...puce(vue === id), minHeight: 46, borderRadius: 12 }}>{nom}</button>)}
+          </div>
+        )}
+        {infoCartes && <p role="status" style={{ margin: '0 0 12px', fontSize: 14 }}>{infoCartes} <Link to={`/memoriser/${espace}`} style={{ color: T.accent, fontWeight: 700 }}>Réviser →</Link></p>}
+        {set && vue === 'examen' && <ExamenBlanc T={T} questions={questions} progrès={progrès} historique={suivi.examens || []} domaines={DOMAINES} terminer={finExamen} revoir={num => { setFiltre('ratees'); setVue('questions'); ouvrir(num) }} />}
+        {set && vue === 'questions' && (
           <>
+            {sansCarte.length > 0 && <button onClick={() => versCartes(sansCarte)} style={{ ...puce(false), width: '100%', minHeight: 46, borderRadius: 12, marginBottom: 12 }}>🧠 Faire des cartes de mes {sansCarte.length} erreur{sansCarte.length > 1 ? 's' : ''} passée{sansCarte.length > 1 ? 's' : ''}</button>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
               {[[`${faites.length}/${questions.length}`, 'répondues'], [faites.length ? `${Math.round((justes.length / faites.length) * 100)} %` : '—', 'de bonnes réponses'], [Object.values(progrès).filter(p => p.marquée).length, 'à revoir ⭐']].map(([v, l]) => (
                 <div key={l} style={{ textAlign: 'center', padding: '10px 4px', borderRadius: 12, background: T.surface, border: `1px solid ${T.border}` }}>
@@ -158,7 +191,7 @@ export default function SetQuestions() {
             </div>}
 
             <div ref={haut} style={{ scrollMarginTop: 12 }} />
-            {courante && <SectionQuestion key={courante.n} T={T} q={courante} p={progrès[courante.n]} noter={champs => noter(courante.n, champs)}
+            {courante && <SectionQuestion key={courante.n} T={T} q={courante} p={progrès[courante.n]} noter={champs => { noter(courante.n, champs); if (champs.juste === false) versCartes([courante]) }}
               précédente={idx > 0 ? () => ouvrir(liste[idx - 1].n) : null} suivante={idx >= 0 && idx < liste.length - 1 ? () => ouvrir(liste[idx + 1].n) : null} />}
             {!courante && <p style={{ textAlign: 'center', color: T.textMuted, fontSize: 14 }}>Touche un numéro pour ouvrir sa section.</p>}
             <p style={{ fontSize: 12, color: T.textMuted, marginTop: 20, lineHeight: 1.5 }}>{set.source || ''} Les réponses « votées » viennent de la discussion d'origine ; chaque réponse a été revérifiée, et les écarts sont signalés par ⚠️.</p>

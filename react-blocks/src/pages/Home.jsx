@@ -79,7 +79,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'agenda') return { titre: 'Agenda', icône: 'calendrier' }
   if (outil === 'tableau') return { titre: `Graphe amélioré ${type.toLowerCase()}`, icône: 'reseau' }
   if (outil === 'timer') return { titre: 'Timer', icône: 'horloge' }
-  if (outil === 'journee') return { titre: 'Ma journée', icône: 'soleil' }
+  if (outil === 'journee') return { titre: 'Aujourd\'hui', icône: 'soleil' }
   if (outil === 'semaine') return { titre: 'Revue de la semaine', icône: 'calendrier' }
   if (outil === 'annee') return { titre: 'Objectifs de l\'année', icône: 'cible' }
   if (outil === 'lire') return { titre: `À lire ${type.toLowerCase()}`, icône: 'livre' }
@@ -205,7 +205,6 @@ export default function Home({ foyerId = 'lebbar' }) {
 
   // Pilotage : journée, semaine, année, À lire.
   const pilotage = compléterPilotage(lireLocal('pilotage', foyer.id))
-  const prioDuJour = pilotage.jours[aujLocal]?.priorités || []
   const lundiCourant = lundiDe(aujLocal)
   const estDimanche = maintenant.getDay() === 0
   const revueFaite = !!pilotage.semaines[lundiCourant]?.terminée
@@ -230,8 +229,11 @@ export default function Home({ foyerId = 'lebbar' }) {
   const basesFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins-basics') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const livret = lireLocal('livret', espace)
   const livretFaites = Object.values(livret.leçons || {}).filter(l => l?.faite).length
+  // L'entrée principale : tout ce qui attend aujourd'hui, perso et pro
+  const séancesJour = ['perso', 'pro'].reduce((n, t) => { try { return n + (résuméPlan(JSON.parse(localStorage.getItem(`react-blocs-plan-${foyer.préfixe}${t}`) || '{}')).restantes || 0) } catch { return n } }, 0)
+  const attend = [[séancesJour, 'séance'], [total.duJour + total.enRetard, 'tâche'], [habAujourdhui, 'habitude'], [total.àRéviser, 'carte']].filter(([n]) => n).map(([n, mot]) => `${n} ${mot}${n > 1 ? 's' : ''}`)
+  if (séancesJour) résumé.unshift(`${séancesJour} séance${séancesJour > 1 ? 's' : ''} posée${séancesJour > 1 ? 's' : ''}`)
   const pilotes = [
-    { to: `/journee/${foyer.préfixe}perso`, emoji: '🌅', titre: 'Ma journée', chiffre: prioDuJour.length ? `${prioDuJour.filter(p => p.fait).length}/${prioDuJour.length}` : '', unité: prioDuJour.length ? 'priorités' : '', détail: prioDuJour.length ? 'Agenda, habitudes, carte du jour' : 'Choisis tes 3 priorités' },
     { to: `/semaine/${foyer.préfixe}perso`, emoji: '📝', titre: 'Ma semaine', chiffre: revueFaite ? '✓' : estDimanche ? '!' : '', unité: revueFaite ? 'revue faite' : estDimanche ? "c'est le jour" : '', détail: revueFaite ? 'Priorités de la semaine prochaine prêtes' : 'Bilan et priorités, le dimanche', alerte: estDimanche && !revueFaite },
     { to: `/annee/${foyer.préfixe}perso`, emoji: '🎯', titre: 'Mon année', chiffre: moyenneAnnée == null ? '' : `${Math.round(moyenneAnnée * 100)} %`, unité: moyenneAnnée == null ? '' : 'en moyenne', détail: objectifsAnnée.length ? `${objectifsAnnée.length} objectif${objectifsAnnée.length > 1 ? 's' : ''} ${maintenant.getFullYear()}` : 'Fixe 3 à 5 objectifs' },
     { to: `/lire/${espace}`, emoji: '📚', titre: 'À lire', chiffre: àLire || '', unité: àLire ? 'en attente' : '', détail: lectures.length ? `${lectures.filter(l => l.statut === 'lu').length} lus · ${type === 'pro' ? 'Pro' : 'Perso'}` : 'Articles, vidéos, docs' },
@@ -323,7 +325,8 @@ export default function Home({ foyerId = 'lebbar' }) {
         .tuile:hover { border-color: ${T.accent} !important; transform: translateY(-2px) }
         .ligne-recente:hover { background: ${T.surface2} }
         .grille-outils, .grille-pilotage { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-        @media (min-width: 700px) { .grille-pilotage { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+        @media (max-width: 699px) { .grille-pilotage > :last-child { grid-column: 1 / -1 } }
+        @media (min-width: 700px) { .grille-pilotage { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
         @media (max-width: 560px) { .masque-tel { display: none } }
         @media (min-width: 700px) { .grille-outils { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
         @media (min-width: 1050px) { .grille-outils { grid-template-columns: repeat(7, minmax(0, 1fr)) } }
@@ -386,6 +389,14 @@ export default function Home({ foyerId = 'lebbar' }) {
 
         {/* Pilotage */}
         <h2 style={titreBloc}>Mon pilotage</h2>
+        <Link to={`/journee/${foyer.préfixe}perso`} className="tuile" style={{ ...carteStyle, borderColor: T.accent, padding: '16px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '14px', textDecoration: 'none', color: T.text }}>
+          <span style={{ fontSize: '30px' }} aria-hidden="true">🌅</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ display: 'block', fontFamily: grotesk, fontSize: '18px' }}>Aujourd'hui</strong>
+            <span style={{ fontSize: '14px', color: T.textMuted, lineHeight: 1.4 }}>{attend.length ? attend.join(' · ') : 'Tout est fait. Choisis tes priorités ou avance un peu.'}</span>
+          </span>
+          <Icon nom="fleche" taille={16} style={{ color: T.accent }} />
+        </Link>
         <nav aria-label="Mon pilotage" className="grille-pilotage" style={{ display: 'grid', gap: '10px', marginBottom: '22px' }}>
           {pilotes.map(t => (
             <Link key={t.titre} to={t.to} className="tuile" style={{ ...carteStyle, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px', textDecoration: 'none', color: T.text, minWidth: 0, ...(t.alerte ? { borderColor: T.accent } : {}) }}>

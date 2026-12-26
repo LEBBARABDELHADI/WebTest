@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import SeancesDuJour from '../components/SeancesDuJour'
 import PanneauSync from '../components/PanneauSync'
 import EnTetePilotage, { Barre } from '../components/EnTetePilotage'
 import { stylesPilotage } from '../lib/stylesPilotage'
@@ -89,7 +90,7 @@ export default function MaJournee() {
   }, [pilotage, lire, auj]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Agenda, habitudes, carte, lecture ----------
-  const agenda = (construireIndex(lire, foyer, auj).get(auj) || []).filter(e => e.type !== 'révision')
+  const agenda = (construireIndex(lire, foyer, auj).get(auj) || []).filter(e => e.type !== 'révision' && !e.plan)      // les séances du plan ont leur propre bloc
   const habitudes = espaces.flatMap(({ espace: e, nom }) => {
     const d = lire('habitudes', e)
     return actives(d).filter(h => prévue(h, auj)).map(h => ({ ...h, espace: e, nomEspace: nom, fait: faite(d.coches, h, auj), série: série(h, d.coches, auj) }))
@@ -166,6 +167,8 @@ export default function MaJournee() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 14, alignItems: 'start' }}>
           <div>
+            <SeancesDuJour key={token} T={T} S={S} foyer={foyer} auj={auj} />
+
             {/* Priorités */}
             <section style={S.carte} aria-labelledby="titre-priorites">
               <h2 id="titre-priorites" style={S.titre}>⭐ Mes 3 priorités <span style={{ marginLeft: 'auto', textTransform: 'none', letterSpacing: 0, fontSize: 13 }}>{priorités.length ? `${faites}/${priorités.length}` : ''}</span></h2>
@@ -283,6 +286,14 @@ export default function MaJournee() {
           </div>
         </div>
       </div>
+      <nav aria-label="Organiser" style={{ maxWidth: 980, margin: '6px auto 0' }}>
+        <h2 style={S.titre}>🧰 Organiser</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+          {[['atelier', '🗓️', 'Calendrier'], ['taches', '✅', 'Programme'], ['agenda', '📅', 'Agenda'], ['plan', '🧭', 'Mon plan'], ['habitudes', '🔁', 'Habitudes'], ['certification', '🎓', 'Certification']].map(([id, emoji, nom]) => (
+            <Link key={id} to={`/${id}/${foyer.préfixe}perso`} style={{ ...S.bouton(false), minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}><span aria-hidden="true">{emoji}</span>{nom}</Link>
+          ))}
+        </div>
+      </nav>
       {message && <div role="status" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 60, maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: 12, fontSize: 14, background: T.text, color: T.bg, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>{message}</div>}
     </div>
   )

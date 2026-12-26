@@ -1,238 +1,116 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
-import { grotesk, serif } from '../lib/theme'
-import { TexteFormaté } from '../lib/texteFormate'
-import { FenêtreMémo } from './PaquetsPrets'
-import { répartition } from '../lib/certifications'
+// Examen blanc sur le Set de questions : chronométré, sans correction pendant l'épreuve. Il se garde sur l'appareil : on peut
+// quitter et revenir, mais le temps continue, comme à l'examen.
+import { useEffect, useState } from 'react'
+import { grotesk } from '../lib/theme'
+import { FORMATS, SEUIL, corriger, tirer } from '../lib/examenBlanc'
 
-function mélanger(t) {
-  const c = [...t]
-  for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]] }
-  return c
-}
-const OBJECTIF = 0.8
-const pourcent = (a, b) => (b ? Math.round((a / b) * 100) : 0)
+const CLÉ = 'react-blocs-examen-soa'
+const lire = () => { try { return JSON.parse(localStorage.getItem(CLÉ)) } catch { return null } }
+const garder = e => { try { if (e) localStorage.setItem(CLÉ, JSON.stringify(e)); else localStorage.removeItem(CLÉ) } catch { /* stockage indisponible */ } }
+const heureActuelle = () => Date.now()
+const deux = n => String(n).padStart(2, '0')
+const chrono = s => `${s >= 3600 ? `${Math.floor(s / 3600)} h ` : ''}${deux(Math.floor((s % 3600) / 60))}:${deux(s % 60)}`
 
-// Questions réparties entre les thèmes (un paquet = un thème), chacune avec
-// la bonne réponse et 3 réponses d'autres cartes du même thème.
-function préparer(cartes, paquetsIds, nombre) {
-  const parThème = paquetsIds.map(id => mélanger(cartes.filter(c => c.paquetId === id)))
-  const choisies = []
-  for (let tour = 0; choisies.length < nombre && parThème.some(l => l.length > tour); tour++) {
-    parThème.forEach(l => { if (l[tour] && choisies.length < nombre) choisies.push(l[tour]) })
+export default function ExamenBlanc({ T, questions, progrès, historique, domaines, terminer, revoir }) {
+  const [e, setE] = useState(lire), [résultat, setRésultat] = useState(null), [sûr, setSûr] = useState(false), [maintenant, setMaintenant] = useState(() => Date.now())
+  const maj = x => { garder(x); setE(x) }
+  const tirées = e ? e.nums.map(n => questions.find(q => q.n === n)).filter(Boolean) : []
+  const reste = e ? Math.max(0, Math.ceil((e.fin - maintenant) / 1000)) : 0
+
+  const finir = () => {
+    const r = corriger(tirées, e.réponses), minutes = Math.max(1, Math.round((Math.min(Date.now(), e.fin) - e.début) / 60000))
+    const bilan = { id: e.id, date: new Date(e.début).toISOString(), minutes, format: e.format, ...r }
+    maj(null); setSûr(false); setRésultat({ ...bilan, fausses: r.ratées.filter(n => e.réponses[n]?.length).sort((a, b) => a - b) }); terminer(bilan, tirées, e.réponses); window.scrollTo({ top: 0 })
   }
-  const toutes = cartes.filter(c => paquetsIds.includes(c.paquetId))
-  return mélanger(choisies).map(c => {
-    const vus = new Set([c.verso])
-    const pioche = [...mélanger(toutes.filter(x => x.paquetId === c.paquetId)), ...mélanger(toutes)]
-    const autres = []
-    for (const x of pioche) { if (autres.length >= 3) break; if (!vus.has(x.verso)) { vus.add(x.verso); autres.push(x) } }
-    return { carte: c, thème: c.paquetId, options: mélanger([c, ...autres]) }
-  })
-}
-
-// Examen d'un objectif : nombre de questions par domaine selon son poids ;
-// fausses réponses prises d'abord dans le même domaine.
-function préparerPondéré(objectif, cartes, nombre) {
-  const parts = répartition(objectif, cartes, nombre)
-  const toutes = parts.flatMap(p => p.pool)
-  return mélanger(parts.flatMap(p => mélanger(p.pool).slice(0, p.n).map(c => {
-    const vus = new Set([c.verso])
-    const autres = []
-    for (const x of [...mélanger(p.pool), ...mélanger(toutes)]) { if (autres.length >= 3) break; if (!vus.has(x.verso)) { vus.add(x.verso); autres.push(x) } }
-    return { carte: c, thème: p.domaine, options: mélanger([c, ...autres]) }
-  })))
-}
-
-// Examen blanc : QCM chronométré sur un ou plusieurs paquets, score par
-// thème à la fin, erreurs à remettre en révision.
-export default function ExamenBlanc({ T, data, préchoix, objectif, onTerminer, onErreursEnRévision, onFermer }) {
-  const S = objectif?.seuil ?? OBJECTIF
-  const avecCartes = data.paquets.filter(p => data.cartes.filter(c => c.paquetId === p.id).length >= 2)
-  const [choix, setChoix] = useState(() => new Set((préchoix?.length ? préchoix : avecCartes.map(p => p.id)).filter(id => avecCartes.some(p => p.id === id))))
-  const [nombre, setNombre] = useState(objectif?.questions ?? 20)
-  const [minutes, setMinutes] = useState(objectif?.minutes ?? 15)
-  const [phase, setPhase] = useState('réglages')
-  const [questions, setQuestions] = useState([])
-  const [réponses, setRéponses] = useState([])
-  const [index, setIndex] = useState(0)
-  const [reste, setReste] = useState(0)
-  const finRef = useRef(0)
-  const réponsesRef = useRef([])
-  const disponibles = objectif
-    ? répartition(objectif, data.cartes, 10000).reduce((t, p) => t + p.n, 0)
-    : data.cartes.filter(c => choix.has(c.paquetId)).length
-
-  const commencer = () => {
-    const q = objectif ? préparerPondéré(objectif, data.cartes, Math.min(nombre, disponibles)) : préparer(data.cartes, [...choix], Math.min(nombre, disponibles))
-    if (!q.length) return
-    setQuestions(q); setRéponses([]); réponsesRef.current = []; setIndex(0)
-    finRef.current = Date.now() + minutes * 60000
-    setReste(minutes * 60); setPhase('examen')
-  }
-  const terminer = (rép = réponsesRef.current) => {
-    setPhase('bilan')
-    const bonnes = questions.filter((q, i) => rép[i] === q.carte.id).length
-    const parThème = {}
-    questions.forEach((q, i) => {
-      const t = parThème[q.thème] || (parThème[q.thème] = { bonnes: 0, total: 0 })
-      t.total += 1; if (rép[i] === q.carte.id) t.bonnes += 1
-    })
-    onTerminer?.({ id: Date.now().toString(36), date: new Date().toISOString(), ...(objectif ? { objectifId: objectif.id } : {}), erreurs: questions.filter((q, i) => rép[i] !== q.carte.id).map(q => q.carte.id), bonnes, total: questions.length, parThème, durée: Math.round((minutes * 60000 - Math.max(0, finRef.current - Date.now())) / 1000) })
-  }
+  // une seconde après l'autre ; temps écoulé (même page fermée entre-temps), l'examen se termine seul
   useEffect(() => {
-    if (phase !== 'examen') return
-    const m = setInterval(() => {
-      const r = Math.max(0, Math.round((finRef.current - Date.now()) / 1000))
-      setReste(r)
-      if (r <= 0) { clearInterval(m); terminer() }
-    }, 500)
-    return () => clearInterval(m)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase])
+    if (!e || !tirées.length) return
+    const t = setTimeout(() => { if (Date.now() >= e.fin) finir(); else setMaintenant(Date.now()) }, 500)
+    return () => clearTimeout(t)
+  })
 
-  const répondre = id => {
-    const rép = [...réponses]; rép[index] = id; setRéponses(rép); réponsesRef.current = rép
-    if (index + 1 >= questions.length) terminer(rép)
-    else setIndex(index + 1)
+  const commencer = f => {
+    const début = heureActuelle()
+    setRésultat(null); setMaintenant(début)
+    maj({ id: `ex-${début.toString(36)}`, format: f.id, début, fin: début + f.minutes * 60000, nums: tirer(questions, progrès, f.questions), réponses: {}, marquées: [], i: 0 })
   }
-  const nomThème = id => (objectif ? id : data.paquets.find(p => p.id === id)?.nom || 'Thème')
-  const couleurThème = id => (objectif ? T.accent : data.paquets.find(p => p.id === id)?.couleur || T.accent)
-  const historique = useMemo(() => (data.examens || []).filter(e => !objectif || e.objectifId === objectif.id).slice(-6).reverse(), [data.examens, objectif])
-  const puce = actif => ({ minHeight: 36, padding: '0 14px', borderRadius: '18px', fontFamily: grotesk, fontSize: '13px', fontWeight: 600, cursor: 'pointer', background: actif ? T.accent : T.surface, color: actif ? T.accentText : T.text, border: `1px solid ${actif ? T.accent : T.border}` })
+  const bloc = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, padding: 16, marginBottom: 12 }
+  const bouton = (plein = false) => ({ minHeight: 46, padding: '0 16px', borderRadius: 12, border: `1px solid ${plein ? T.accent : T.border}`, background: plein ? T.accent : T.surface, color: plein ? T.accentText : T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 14.5, cursor: 'pointer' })
+  const couleur = p => (p >= SEUIL ? '#2e9e6b' : T.danger)
 
-  if (phase === 'réglages') {
+  if (e && tirées.length) {
+    const i = Math.min(e.i, tirées.length - 1), q = tirées[i], choix = e.réponses[q.n] || [], nb = q.réponse.length, faites = tirées.filter(x => e.réponses[x.n]?.length).length
+    const aller = n => { maj({ ...e, i: n }); setSûr(false) }
+    const choisir = l => {
+      const c = nb === 1 ? [l] : choix.includes(l) ? choix.filter(x => x !== l) : choix.length < nb ? [...choix, l] : choix
+      maj({ ...e, réponses: { ...e.réponses, [q.n]: c } })
+    }
+    const marquée = e.marquées.includes(q.n)
     return (
-      <FenêtreMémo T={T} titre={objectif ? `📝 Examen blanc · ${objectif.nom}` : '📝 Examen blanc'} onFermer={onFermer}>
-        <p style={{ fontSize: '12.5px', color: T.textMuted, margin: '0 0 12px', lineHeight: 1.5 }}>
-          Un QCM chronométré, sans correction pendant l'épreuve. À la fin : ta note, ton score {objectif ? 'par domaine' : 'par thème (un paquet = un thème)'} et tes erreurs. Objectif : {Math.round(S * 100)} %.
-        </p>
-        {objectif && (
-          <>
-            <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Domaines (questions selon leur poids)</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '14px' }}>
-              {répartition(objectif, data.cartes, Math.min(nombre, disponibles)).map(p => (
-                <div key={p.domaine} style={{ display: 'flex', gap: 8, fontSize: '13px', color: T.text, padding: '6px 10px', borderRadius: 8, background: T.surface, border: `1px solid ${T.border}` }}>
-                  <span style={{ flex: 1 }}>{p.domaine}</span><strong style={{ fontFamily: grotesk }}>{p.n} q.</strong>
-                </div>
-              ))}
-              {objectif.domaines.filter(d => !d.paquetIds.some(id => data.cartes.some(c => c.paquetId === id))).map(d => (
-                <div key={d.nom} style={{ fontSize: '12px', color: '#b07400', padding: '2px 10px' }}>⚠️ {d.nom} ({d.poids} %) : aucune carte reliée</div>
-              ))}
-            </div>
-          </>
-        )}
-        {!objectif && <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Thèmes</p>}
-        {!objectif && <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '14px' }}>
-          {avecCartes.length === 0 && <p style={{ fontSize: '13px', color: T.textMuted }}>Il faut au moins un paquet de 2 cartes.</p>}
-          {avecCartes.map(p => (
-            <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: T.surface, border: `1px solid ${T.border}`, cursor: 'pointer', fontSize: '14px', color: T.text }}>
-              <input type="checkbox" checked={choix.has(p.id)} onChange={() => setChoix(s => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n })} style={{ accentColor: T.accent }} />
-              <span style={{ width: 9, height: 9, borderRadius: '50%', background: p.couleur }} />
-              <span style={{ flex: 1 }}>{p.nom}</span>
-              <span style={{ fontSize: '11.5px', color: T.textMuted }}>{data.cartes.filter(c => c.paquetId === p.id).length}</span>
-            </label>
-          ))}
-        </div>}
-        <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Questions</p>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
-          {[...new Set([10, 20, 40, objectif?.questions].filter(Boolean))].sort((a, b) => a - b).map(n => <button key={n} onClick={() => setNombre(n)} style={puce(nombre === n)}>{n}{n === objectif?.questions ? ' (format officiel)' : ''}</button>)}
+      <section aria-label="Examen en cours">
+        <div style={{ position: 'sticky', top: 0, zIndex: 5, background: T.bg, padding: 'max(8px, env(safe-area-inset-top)) 0 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontFamily: grotesk, fontWeight: 800 }}>
+          <span>Question {i + 1}/{tirées.length}</span>
+          <span role="timer" style={{ fontVariantNumeric: 'tabular-nums', color: reste < 600 ? T.danger : T.text }}>⏱ {chrono(reste)}</span>
         </div>
-        <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Durée</p>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '16px' }}>
-          {[...new Set([5, 10, 15, 30, 45, objectif?.minutes].filter(Boolean))].sort((a, b) => a - b).map(n => <button key={n} onClick={() => setMinutes(n)} style={puce(minutes === n)}>{n} min</button>)}
-        </div>
-        <button onClick={commencer} disabled={!disponibles} style={{ width: '100%', minHeight: 46, borderRadius: '12px', border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 700, fontSize: '15px', cursor: disponibles ? 'pointer' : 'default', opacity: disponibles ? 1 : 0.5 }}>
-          Commencer · {Math.min(nombre, disponibles)} questions · {minutes} min
-        </button>
-        {historique.length > 0 && (
-          <div style={{ marginTop: '18px' }}>
-            <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Derniers examens</p>
-            {historique.map(e => {
-              const p = pourcent(e.bonnes, e.total)
-              return (
-                <div key={e.date} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: T.text, padding: '4px 0' }}>
-                  <span style={{ width: 92, color: T.textMuted, fontSize: '12px' }}>{new Date(e.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>
-                  <span style={{ flex: 1, height: 8, borderRadius: 4, background: T.surface2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${p}%`, background: p >= S * 100 ? '#2e9e6b' : '#e0a100' }} /></span>
-                  <strong style={{ width: 70, textAlign: 'right', fontFamily: grotesk }}>{e.bonnes}/{e.total}</strong>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </FenêtreMémo>
-    )
-  }
-
-  if (phase === 'examen') {
-    const q = questions[index]
-    return (
-      <FenêtreMémo T={T} titre="📝 Examen blanc" onFermer={() => { if (window.confirm('Arrêter l\'examen ? Il ne sera pas noté.')) onFermer() }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', fontFamily: grotesk }}>
-          <span style={{ fontSize: '13px', color: T.textMuted }}>Question {index + 1}/{questions.length}</span>
-          <span style={{ flex: 1, height: 6, borderRadius: 3, background: T.surface2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pourcent(index, questions.length)}%`, background: T.accent }} /></span>
-          <strong aria-label="Temps restant" style={{ fontSize: '15px', color: reste <= 60 ? T.danger : T.text, fontVariantNumeric: 'tabular-nums' }}>⏱ {String(Math.floor(reste / 60)).padStart(2, '0')}:{String(reste % 60).padStart(2, '0')}</strong>
-        </div>
-        <p style={{ fontSize: '11.5px', margin: '0 0 6px', color: couleurThème(q.thème), fontFamily: grotesk, fontWeight: 700 }}>{nomThème(q.thème)}</p>
-        <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: '14px', padding: '18px 16px', marginBottom: '12px', fontFamily: serif, fontSize: '18px', lineHeight: 1.45, color: T.text, wordBreak: 'break-word' }}>
-          <TexteFormaté texte={q.carte.recto} couleurDéfaut={T.text} />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {q.options.map((o, k) => (
-            <button key={o.id} onClick={() => répondre(o.id)} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', textAlign: 'left', padding: '12px 14px', borderRadius: '10px', fontSize: '14px', background: T.surface, border: `1px solid ${T.border}`, color: T.text, cursor: 'pointer', fontFamily: 'inherit', minHeight: 48 }}>
-              <strong style={{ fontFamily: grotesk, color: T.accent }}>{'ABCD'[k]}</strong>
-              <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}><TexteFormaté texte={o.verso} couleurDéfaut={T.text} /></span>
-            </button>
-          ))}
-        </div>
-        <button onClick={() => répondre(null)} style={{ marginTop: '10px', background: 'none', border: 'none', color: T.textMuted, fontSize: '13px', cursor: 'pointer', fontFamily: grotesk, minHeight: 36 }}>Je ne sais pas → question suivante</button>
-      </FenêtreMémo>
-    )
-  }
-
-  // Bilan
-  const bonnes = questions.filter((q, i) => réponses[i] === q.carte.id).length
-  const note = pourcent(bonnes, questions.length)
-  const thèmes = [...new Set(questions.map(q => q.thème))]
-  const erreurs = questions.map((q, i) => ({ ...q, choisie: réponses[i] })).filter(q => q.choisie !== q.carte.id)
-  return (
-    <FenêtreMémo T={T} titre="📝 Résultat" onFermer={onFermer}>
-      <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-        <p style={{ fontSize: '44px', margin: 0, fontFamily: grotesk, fontWeight: 800, color: note >= S * 100 ? '#2e9e6b' : note >= 50 ? '#c98a00' : T.danger }}>{note} %</p>
-        <p style={{ margin: '2px 0 0', color: T.textMuted, fontSize: '13px' }}>{bonnes}/{questions.length} bonnes réponses · {note >= S * 100 ? 'objectif atteint 🎉' : `objectif : ${Math.round(S * 100)} %`}</p>
-      </div>
-      <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>{objectif ? 'Par domaine' : 'Par thème'}</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
-        {thèmes.map(id => {
-          const qs = questions.map((q, i) => ({ q, i })).filter(x => x.q.thème === id)
-          const b = qs.filter(x => réponses[x.i] === x.q.carte.id).length
-          const p = pourcent(b, qs.length)
-          return (
-            <div key={id}>
-              <div style={{ display: 'flex', fontSize: '13px', color: T.text, marginBottom: '3px' }}><span style={{ flex: 1 }}>{nomThème(id)}</span><strong style={{ fontFamily: grotesk }}>{b}/{qs.length}</strong></div>
-              <div style={{ height: 10, borderRadius: 5, background: T.surface2, overflow: 'hidden' }}><div style={{ height: '100%', width: `${p}%`, background: p >= S * 100 ? '#2e9e6b' : p >= 50 ? '#e0a100' : T.danger }} /></div>
-            </div>
-          )
-        })}
-      </div>
-      {erreurs.length > 0 && (
-        <>
-          <button onClick={() => { onErreursEnRévision(erreurs.map(e => e.carte.id)); onFermer() }} style={{ width: '100%', minHeight: 44, borderRadius: '12px', border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 700, fontSize: '14px', cursor: 'pointer', marginBottom: '12px' }}>
-            🔁 Revoir mes {erreurs.length} erreur{erreurs.length > 1 ? 's' : ''} dès aujourd'hui
-          </button>
-          <p style={{ fontSize: '12px', color: T.textMuted, margin: '-4px 0 12px', lineHeight: 1.45 }}>📕 Elles sont aussi dans ton carnet d'erreurs : elles reviendront demain, puis dans 3 jours, puis dans une semaine.</p>
-          <p style={{ fontFamily: grotesk, fontSize: '11px', fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: T.textMuted, margin: '0 0 6px' }}>Erreurs</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {erreurs.map(e => (
-              <div key={e.carte.id} style={{ padding: '10px 12px', borderRadius: '10px', background: T.surface, border: `1px solid ${T.border}`, fontSize: '13px', color: T.text, wordBreak: 'break-word' }}>
-                <div style={{ fontWeight: 600, marginBottom: '4px' }}><TexteFormaté texte={e.carte.recto} couleurDéfaut={T.text} /></div>
-                {e.choisie && <div style={{ color: T.danger, textDecoration: 'line-through', marginBottom: '2px' }}>✗ <TexteFormaté texte={e.options.find(o => o.id === e.choisie)?.verso} couleurDéfaut={T.danger} /></div>}
-                <div style={{ color: '#2e9e6b' }}>✓ <TexteFormaté texte={e.carte.verso} couleurDéfaut="#2e9e6b" /></div>
-              </div>
+        <div style={bloc}>
+          <p lang="en" style={{ margin: '0 0 12px', fontSize: 16, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{q.question}</p>
+          {nb > 1 && <p style={{ margin: '0 0 8px', fontSize: 13.5, color: T.accent, fontFamily: grotesk, fontWeight: 700 }}>Choisis {nb} réponses</p>}
+          <div role={nb === 1 ? 'radiogroup' : 'group'} aria-label="Réponses" style={{ display: 'grid', gap: 8 }}>
+            {q.choix.map(c => (
+              <button key={c.l} lang="en" role={nb === 1 ? 'radio' : 'checkbox'} aria-checked={choix.includes(c.l)} onClick={() => choisir(c.l)}
+                style={{ display: 'flex', gap: 10, textAlign: 'left', padding: '11px 12px', borderRadius: 10, minHeight: 48, border: `2px solid ${choix.includes(c.l) ? T.accent : T.border}`, background: choix.includes(c.l) ? `${T.accent}18` : T.bg, color: T.text, fontSize: 15, lineHeight: 1.45, cursor: 'pointer' }}>
+                <strong style={{ fontFamily: grotesk, color: T.accent }}>{c.l}.</strong><span style={{ flex: 1 }}>{c.t}</span>
+              </button>
             ))}
           </div>
-        </>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 8, marginBottom: 12 }}>
+          <button onClick={() => aller(i - 1)} disabled={!i} style={{ ...bouton(), opacity: i ? 1 : 0.4 }}>◀ Avant</button>
+          <button onClick={() => maj({ ...e, marquées: marquée ? e.marquées.filter(n => n !== q.n) : [...e.marquées, q.n] })} aria-pressed={marquée} aria-label="Marquer pour y revenir" style={{ ...bouton(), borderColor: marquée ? '#e0a100' : T.border }}>{marquée ? '⭐' : '☆'}</button>
+          <button onClick={() => aller(i + 1)} disabled={i === tirées.length - 1} style={{ ...bouton(true), opacity: i < tirées.length - 1 ? 1 : 0.4 }}>Après ▶</button>
+        </div>
+        <details style={bloc}>
+          <summary style={{ cursor: 'pointer', fontFamily: grotesk, fontWeight: 700, minHeight: 28 }}>{faites}/{tirées.length} répondues{e.marquées.length ? ` · ${e.marquées.length} ⭐` : ''}</summary>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(44px, 1fr))', gap: 5, marginTop: 10 }}>
+            {tirées.map((x, k) => <button key={x.n} onClick={() => aller(k)} aria-label={`Question ${k + 1}${e.réponses[x.n]?.length ? ', répondue' : ''}`} aria-current={k === i || undefined} style={{ minHeight: 44, borderRadius: 8, border: `2px solid ${k === i ? T.accent : e.marquées.includes(x.n) ? '#e0a100' : T.border}`, background: e.réponses[x.n]?.length ? T.surface2 : T.surface, color: T.text, fontFamily: grotesk, fontWeight: 700, cursor: 'pointer' }}>{k + 1}</button>)}
+          </div>
+        </details>
+        {sûr ? (
+          <div style={bloc}>
+            <p style={{ margin: '0 0 10px' }}>{faites < tirées.length ? `${tirées.length - faites} question${tirées.length - faites > 1 ? 's' : ''} sans réponse : elles comptent comme fausses.` : 'Toutes les questions ont une réponse.'}</p>
+            <div style={{ display: 'flex', gap: 8 }}><button onClick={finir} style={bouton(true)}>Terminer</button><button onClick={() => setSûr(false)} style={bouton()}>Continuer</button></div>
+          </div>
+        ) : <button onClick={() => setSûr(true)} style={{ ...bouton(), width: '100%' }}>Terminer l'examen</button>}
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label="Examen blanc">
+      {résultat && (
+        <div style={bloc} role="status">
+          <p style={{ margin: 0, fontFamily: grotesk, fontWeight: 800, fontSize: 34, color: couleur(résultat.pourcent) }}>{résultat.pourcent} %</p>
+          <p style={{ margin: '2px 0 12px' }}>{résultat.justes} justes sur {résultat.total}, en {résultat.minutes} min. {résultat.pourcent >= SEUIL ? 'Au-dessus' : 'En dessous'} du repère de {SEUIL} %.</p>
+          {Object.entries(domaines).filter(([d]) => résultat.domaines[d]).map(([d, nom]) => {
+            const x = résultat.domaines[d], p = Math.round((x.justes / x.total) * 100)
+            return <div key={d} style={{ marginBottom: 9 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 3 }}><span>{nom}</span><span>{x.justes}/{x.total}</span></div><div style={{ height: 8, borderRadius: 4, background: T.surface2 }}><div style={{ height: '100%', borderRadius: 4, width: `${p}%`, background: couleur(p) }} /></div></div>
+          })}
+          {résultat.fausses.length > 0 && <button onClick={() => revoir(résultat.fausses[0])} style={{ ...bouton(true), width: '100%', marginTop: 6 }}>Voir la correction de mes erreurs ({résultat.fausses.length})</button>}
+        </div>
       )}
-      <button onClick={() => setPhase('réglages')} style={{ width: '100%', marginTop: '14px', minHeight: 42, borderRadius: '12px', border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontFamily: grotesk, fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}>Nouvel examen</button>
-    </FenêtreMémo>
+      <div style={bloc}>
+        <p style={{ margin: '0 0 12px', lineHeight: 1.5 }}>Dans les conditions de l'examen : temps limité, aucune correction avant la fin, et les domaines dans les proportions officielles. Les questions jamais faites passent d'abord.</p>
+        <div style={{ display: 'grid', gap: 8 }}>
+          {FORMATS.map((f, k) => <button key={f.id} onClick={() => commencer(f)} style={{ ...bouton(!k), width: '100%' }}>{f.nom} · {Math.min(f.questions, questions.length)} questions, {f.minutes >= 60 ? `${Math.floor(f.minutes / 60)} h ${deux(f.minutes % 60)}` : `${f.minutes} min`}</button>)}
+        </div>
+      </div>
+      {historique.length > 0 && (
+        <div style={bloc}>
+          <p style={{ margin: '0 0 8px', fontFamily: grotesk, fontWeight: 800 }}>Mes examens</p>
+          {[...historique].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(x => <p key={x.id} style={{ margin: 0, padding: '8px 0', borderTop: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', fontSize: 14.5 }}><span>{new Date(x.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · {x.total} questions · {x.minutes} min</span><strong style={{ color: couleur(x.pourcent) }}>{x.pourcent} %</strong></p>)}
+        </div>
+      )}
+      <p style={{ fontSize: 12.5, color: T.textMuted, lineHeight: 1.5 }}>Le repère de {SEUIL} % est indicatif : l'examen réel demande 720 sur 1000 et AWS ne publie pas son barème.</p>
+    </section>
   )
 }

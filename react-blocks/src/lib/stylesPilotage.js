@@ -1,7 +1,7 @@
 import { grotesk } from './theme'
 
 export const SECTIONS_PILOTAGE = [
-  ['journee', '🌅', 'Ma journée'],
+  ['journee', '🌅', 'Aujourd\'hui'],
   ['semaine', '📝', 'Ma semaine'],
   ['annee', '🎯', 'Mon année'],
   ['lire', '📚', 'À lire'],
