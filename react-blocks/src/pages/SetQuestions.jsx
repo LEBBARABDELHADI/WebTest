@@ -8,7 +8,7 @@ import PanneauSync from '../components/PanneauSync'
 import { TOKEN_KEY, lireFichierBinaire } from '../lib/githubSync'
 import { useDonnéesSynchronisées } from '../lib/synchro'
 import { lireBase, écrireBase } from '../lib/fusion'
-import ExamenBlanc from '../components/ExamenBlanc'
+import ExamenSet from '../components/ExamenSet'
 import { ajouterErreurs, idCarte } from '../lib/examenBlanc'
 import { lireLocal, modifierOutil } from '../lib/donneesFoyer'
 import { aujourdhuiISO } from '../lib/revisionCarte'
@@ -145,7 +145,7 @@ export default function SetQuestions() {
           </div>
         )}
         {infoCartes && <p role="status" style={{ margin: '0 0 12px', fontSize: 14 }}>{infoCartes} <Link to={`/memoriser/${espace}`} style={{ color: T.accent, fontWeight: 700 }}>Réviser →</Link></p>}
-        {set && vue === 'examen' && <ExamenBlanc T={T} questions={questions} progrès={progrès} historique={suivi.examens || []} domaines={DOMAINES} terminer={finExamen} revoir={num => { setFiltre('ratees'); setVue('questions'); ouvrir(num) }} />}
+        {set && vue === 'examen' && <ExamenSet T={T} questions={questions} progrès={progrès} historique={suivi.examens || []} domaines={DOMAINES} terminer={finExamen} revoir={num => { setFiltre('ratees'); setVue('questions'); ouvrir(num) }} />}
         {set && vue === 'questions' && (
           <>
             {sansCarte.length > 0 && <button onClick={() => versCartes(sansCarte)} style={{ ...puce(false), width: '100%', minHeight: 46, borderRadius: 12, marginBottom: 12 }}>🧠 Faire des cartes de mes {sansCarte.length} erreur{sansCarte.length > 1 ? 's' : ''} passée{sansCarte.length > 1 ? 's' : ''}</button>}
