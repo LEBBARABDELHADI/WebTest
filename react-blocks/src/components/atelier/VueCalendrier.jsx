@@ -7,7 +7,7 @@ import { construireIndex } from '../../lib/agendaIndex'
 import { ajouter, capacité, dateCourte, écart, heures, jour, lundi, nouvelleTâche } from '../../lib/plan/moteur'
 import { libre, météo, poser, poserDevant, réglerJour, répartir, resteÀPoser, séancesLe } from '../../lib/atelier/calendrier'
 import { chevauche, cocher, débordeDe, enleverObjectif, enleverTâche, heureFr, poserIci, poserNouvelle, viderJours } from '../../lib/atelier/seances'
-import { changerRythme, décalerAu, estRépétée, jourHabituel, prolonger, prolongerJusquà, poserSautés, raccourcir, ramener, régler, répéter, répétitionDe, rythmeEnMots, suite as suivantes, suitesDe, supprimerSéance, voisine } from '../../lib/atelier/series'
+import { changerRythme, décalerAu, estRépétée, finirLe, jourHabituel, prolonger, prolongerJusquà, poserSautés, raccourcir, ramener, régler, répéter, répétitionDe, rythmeEnMots, suite as suivantes, suitesDe, supprimerSéance, voisine } from '../../lib/atelier/series'
 import { fusionner } from '../../lib/fusion'
 import { aplatir, avecAccord, couleurDe, jourLong, moisCourt, majuscule, nomDuJour, phrase, pluriel } from './outils'
 import Grille from './Grille'
@@ -22,6 +22,7 @@ const NOMS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Sa
 const SUR_SÉANCE = ['séance', 'déplacer', 'supprimer']
 const finie = t => t.statut === 'terminée' || t.statut === 'abandonnée'
 // la tâche en cours qui porte déjà ce nom (celles d'une certification appartiennent à Mon plan)
+const TOUS = [1, 2, 3, 4, 5, 6, 0]
 const tâcheNommée = (plan, titre) => plan.tâches.find(t => !finie(t) && aplatir(t.titre) === aplatir(titre) && plan.objectifs.find(o => o.id === t.objectifId)?.type !== 'certification')
 
 // Glisser une séance ou une tâche jusqu'à un jour, à la souris seulement : au doigt, on touche (« Déplacer », pastilles).
@@ -148,7 +149,7 @@ export default function VueCalendrier({ ctx }) {
   const proposerPleins = (p, série, r) => setSuite(!r.sautés?.length ? null : {
     id: p.id, sorte: 'pleins', jeton: r.jeton, bouton: 'Poser quand même',
     texte: `${r.sautés.length > 1 ? 'Sautés' : 'Sauté'}, faute de place : ${jours(r.sautés.slice(0, 4))}${r.sautés.length > 4 ? '…' : ''}`,
-    agir: () => { const q = agir(cur => poserSautés(cur, série, r.sautés, auj), ajoutées); if (!q.raison) { setSuite(null); montrerFin(q.ajoutées.at(-1)); àFaire.current = {} } },
+    agir: () => { const finDe = x => répétitionDe(x.plan, série, auj).fin, q = agir(cur => poserSautés(cur, série, r.sautés, auj), x => `${pluriel(x.ajoutées.length, 'séance ajoutée', 'séances ajoutées')}, ${phrase(`jusqu'au ${dateCourte(finDe(x))}`)}`); if (!q.raison) { setSuite(null); montrerFin(finDe(q)); àFaire.current = {} } },
   })
 
   // ---------- gestes ----------
@@ -195,10 +196,16 @@ export default function VueCalendrier({ ctx }) {
     },
     // une séance en retard revient à aujourd'hui ; on reste sur la liste pour traiter la suivante
     ramener: p => { agir(cur => { const x = ramener(cur, p.id, auj); return x.raison ? x : { ...x, déborde: débordeDe(x.plan, auj) } }, x => `Ramenée à aujourd'hui.${x.déborde ? ` Ce jour déborde de ${heures(x.déborde)}.` : ''}`); figer(400); àFaire.current = {} },
-    répéter: (p, déborder = false) => {
-      const r = agir(cur => répéter(cur, p.id, { déborder }, auj), x => `Chaque ${nomDuJour(p.date)}, ${phrase(`jusqu'au ${dateCourte(x.ajoutées.at(-1))}`)}${etSautés(x)}`)
-      if (r.raison) { setSuite({ id: p.id, sorte: 'pleins', jeton: r.jeton, texte: r.raison, bouton: 'Poser quand même', agir: () => gestes.répéter(p, true) }); return }
+    // chaque semaine ; ou chaque jour, jusqu'à la date `jusquau`
+    répéter: (p, jusquau, déborder = false) => {
+      const r = agir(cur => répéter(cur, p.id, { déborder, ...(jusquau ? { jours: TOUS, jusquau } : {}) }, auj), x => `Chaque ${jusquau ? 'jour' : nomDuJour(p.date)}, ${phrase(`jusqu'au ${dateCourte(x.ajoutées.at(-1))}`)}${etSautés(x)}`)
+      if (r.raison) { setSuite(r.sautés.length ? { id: p.id, sorte: 'pleins', jeton: r.jeton, texte: r.raison, bouton: 'Poser quand même', agir: () => gestes.répéter(p, jusquau, true) } : null); return }
       setPanneau({ type: 'séance', id: p.id, série: r.série, date: p.date }); montrerFin(r.ajoutées.at(-1)); proposerPleins(p, r.série, r); àFaire.current = { voir: 'panneau' }
+    },
+    finirLe: (p, d) => {
+      const r = agir(cur => finirLe(cur, p.série, d, auj), x => (x.retirées.length ? `${pluriel(x.retirées.length, 'séance supprimée', 'séances supprimées')}. ${phrase(`Fin le ${dateCourte(répétitionDe(x.plan, p.série, auj).fin)}`)}` : ajoutées(x)))
+      if (!r.raison) montrerFin(r.ajoutées.at(-1) || répétitionDe(r.plan, p.série, auj).fin)
+      proposerPleins(p, p.série, r)
     },
     prolonger: (p, semaines) => {
       const r = agir(cur => prolonger(cur, p.série, { semaines }, auj), ajoutées)

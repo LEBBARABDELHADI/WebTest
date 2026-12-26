@@ -1,7 +1,7 @@
 // La répétition : créer, prolonger, raccourcir, changer les jours, déplacer, supprimer. Les séries d'avant marchent aussi.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { répéter, prolonger, prolongerJusquà, poserSautés, raccourcir, changerRythme, règleDe, répétitionDe, séancesDe, suitesDe, décalerAu, ramener, régler, retirer, supprimerSéance, suite, estRépétée, voisine, rythmeEnMots } from '../../src/lib/atelier/series.js'
+import { répéter, finirLe, prolonger, prolongerJusquà, poserSautés, raccourcir, changerRythme, règleDe, répétitionDe, séancesDe, suitesDe, décalerAu, ramener, régler, retirer, supprimerSéance, suite, estRépétée, voisine, rythmeEnMots } from '../../src/lib/atelier/series.js'
 import { cocher, enleverTâche, poserIci, poserNouvelle, réinitialiser, viderJours } from '../../src/lib/atelier/seances.js'
 import { enRetard, libre, météo, poser, répartir, resteÀPoser } from '../../src/lib/atelier/calendrier.js'
 import { compléterAtelier } from '../../src/lib/atelier/idees.js'
@@ -333,4 +333,19 @@ test('dernière séance reculée d\'une semaine : prolonger ne pose pas deux foi
   const { plan, s } = série(), loin = décalerAu(plan, id(plan, '2027-01-18'), '2027-01-25', 'une', AUJ).plan, r = prolonger(loin, s, {}, AUJ)
   assert.equal(jj(r.ajoutées), '01/02'); assert.equal(new Set(dates(r.plan)).size, dates(r.plan).length)
   assert.deepEqual(suitesDe(loin, s, '2027-02-10', AUJ), ['2027-02-01', '2027-02-08'], 'pas de « + » sur un jour déjà pris')
+})
+
+test('chaque jour jusqu\'à une date choisie : toutes les séances, ce jour compris', () => {
+  const { plan, id: i } = une(60), tous = [0, 1, 2, 3, 4, 5, 6], r = répéter(plan, i, { jours: tous, jusquau: '2027-01-03' }, AUJ)
+  assert.equal(jj(dates(r.plan)), '28/12 29/12 30/12 31/12 01/01 02/01 03/01'); assert.equal(rythmeEnMots(règleDe(r.plan, r.série)), 'chaque jour'); assert.equal(tâche(r.plan).estimation, 420)
+  assert.match(répéter(plan, i, { jours: tous, jusquau: '2026-12-28' }, AUJ).raison, /après/); assert.match(répéter(plan, i, { jours: tous, jusquau: '' }, AUJ).raison, /après/); assert.match(répéter(plan, i, { jours: tous, jusquau: '2030-01-01' }, AUJ).raison, /un an/)
+  const plein = { ...plan, dispo: { ...plan.dispo, exceptions: { '2026-12-30': 0 } } }, q = répéter(plein, i, { jours: tous, jusquau: '2027-01-01' }, AUJ); assert.deepEqual(q.sautés, ['2026-12-30']); assert.equal(jj(dates(q.plan)), '28/12 29/12 31/12 01/01')
+})
+
+test('changer la date de fin : prolonge ou raccourcit, et garde toujours une séance', () => {
+  const { plan, id: i } = une(60), r = répéter(plan, i, { jours: [0, 1, 2, 3, 4, 5, 6], jusquau: '2027-01-03' }, AUJ), s = r.série
+  const plus = finirLe(r.plan, s, '2027-01-06', AUJ); assert.equal(jj(plus.ajoutées), '04/01 05/01 06/01')
+  const moins = finirLe(plus.plan, s, '2026-12-30', AUJ); assert.equal(jj(dates(moins.plan)), '28/12 29/12 30/12'); assert.equal(tâche(moins.plan).estimation, 180); assert.equal(répétitionDe(moins.plan, s, AUJ).fin, '2026-12-30')
+  assert.equal(dates(finirLe(r.plan, s, '2026-12-28', AUJ).plan).length, 1); assert.match(finirLe(r.plan, s, '2026-12-27', AUJ).raison, /après/)
+  const h = série(); assert.equal(jj(finirLe(h.plan, h.s, '2027-02-03', AUJ).ajoutées), '25/01 01/02'); const nul = finirLe(h.plan, h.s, '2027-01-20', AUJ); assert.match(nul.raison, /Rien à ajouter/); assert.equal(nul.plan, h.plan)
 })

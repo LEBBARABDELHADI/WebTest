@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { ajouter, dateCourte, heures } from '../../lib/plan/moteur'
 import { chevauche } from '../../lib/atelier/seances'
-import { raccourcir, règleDe, répétitionDe, rythmeEnMots, suite as suivantes, suitesDe } from '../../lib/atelier/series'
+import { raccourcir, règleDe, répéter, répétitionDe, rythmeEnMots, suite as suivantes, suitesDe } from '../../lib/atelier/series'
 import { ChampDuree } from '../plan/commun'
 import { styles } from '../plan/outils'
 import { majuscule, nomDuJour, pluriel } from './outils'
@@ -30,6 +30,39 @@ function ChampHeure({ heure, nom, changer }) {
       <input type="time" className="at-champ" aria-label={nom} value={v} onChange={e => écrire(e.target.value)} onBlur={valider} onKeyDown={e => { if (e.key === 'Enter') valider() }} />
       {!v && <span aria-hidden="true">Heure</span>}
     </span>
+  )
+}
+
+// La fin d'une répétition, à une date choisie. S'applique en quittant le champ, comme l'heure ; vidé, il reprend sa valeur.
+function ChampFin({ fin, min, nom, changer }) {
+  const [v, setV] = useState(fin), [connue, setConnue] = useState(fin)
+  if (fin !== connue) { setConnue(fin); setV(fin) }
+  const valider = () => { setV(fin); if (v && v !== fin) changer(v) }
+  return <label className="at-fin"><span>Jusqu'au</span><input type="date" className="at-champ" aria-label={nom} min={min} value={v} onChange={e => setV(e.target.value)} onBlur={valider} onKeyDown={e => { if (e.key === 'Enter') valider() }} /></label>
+}
+
+// Répéter : chaque semaine d'un toucher, ou chaque jour jusqu'à une date. On choisit la date, on voit combien de séances cela
+// fait, puis on valide ; ce choix prend la place des deux boutons, pour tenir à l'écran avec le calendrier.
+function Repeter({ ctx, p, objectif, gestes }) {
+  const { plan, auj } = ctx, début = p.date > auj ? p.date : auj, arrivée = objectif?.échéance > début ? objectif.échéance : ''
+  const [date, setDate] = useState(null)
+  if (date == null) return (
+    <>
+      <button className="at-btn at-large" onClick={() => gestes.répéter(p)}>🔁 Répéter chaque {nomDuJour(p.date)}</button>
+      <button className="at-btn at-large" onClick={() => setDate(ajouter(début, 6))}>🔁 Répéter chaque jour jusqu'au…</button>
+    </>
+  )
+  const essai = répéter(plan, p.id, { jours: [0, 1, 2, 3, 4, 5, 6], jusquau: date }, auj), n = essai.ajoutées.length + 1, sautés = essai.sautés.length, non = !!essai.raison && !sautés
+  return (
+    <div className="at-pile at-repete" role="group" aria-label="Répéter chaque jour">
+      <label className="at-fin"><span>Chaque jour jusqu'au</span><input type="date" className="at-champ" min={ajouter(début, 1)} value={date} onChange={e => setDate(e.target.value)} /></label>
+      <p className="at-doux" role="status">{non ? essai.raison : `${pluriel(n, 'séance')} de ${heures(p.minutes)}${sautés ? `. ${pluriel(sautés, 'jour sauté', 'jours sautés')}, faute de place` : ''}.`}</p>
+      <div className="at-ligne" style={{ flexWrap: 'nowrap', gap: 8 }}>
+        <button className="at-btn plein" style={{ flex: 1 }} disabled={non} onClick={() => gestes.répéter(p, date)}>Répéter</button>
+        <button className="at-btn" onClick={() => setDate(null)}>Retour</button>
+      </div>
+      {arrivée && date !== arrivée && <button className="at-btn at-large" onClick={() => setDate(arrivée)}>🏁 Jusqu'à l'arrivée ({dateCourte(arrivée)})</button>}
+    </div>
   )
 }
 
@@ -61,7 +94,7 @@ export function PanneauSeance({ ctx, p, t, répétée, suite, enVue, gestes, tit
         : répétée ? <Repetition ctx={ctx} p={p} objectif={objectif} suite={petite} enVue={enVue} gestes={gestes} />
           : !p.fait && (
             <>
-              <button className="at-btn at-large" onClick={() => gestes.répéter(p)}>🔁 Répéter chaque {nomDuJour(p.date)}</button>
+              <Repeter ctx={ctx} p={p} objectif={objectif} gestes={gestes} />
               {petite?.sorte === 'pleins' && <Pleins suite={petite} />}
             </>
           )}
@@ -92,6 +125,7 @@ function Repetition({ ctx, p, objectif, suite, enVue, gestes }) {
         <button className="at-btn plein" aria-label="+ 4 sem., prolonger de 4 semaines" onClick={() => gestes.prolonger(p, 4)}>+ 4 sem.</button>
       </div>
       {suite?.sorte === 'pleins' ? <Pleins suite={suite} /> : enVue && <p className="at-doux">ou touche un + sur le calendrier : elle ira jusque-là</p>}
+      <ChampFin fin={r.fin} min={auj} nom="Fin de la répétition" changer={d => gestes.finirLe(p, d)} />
       {arrivée && <button className="at-btn at-large" onClick={() => gestes.prolongerIci(p, arrivée)}>🏁 Jusqu'à l'arrivée ({dateCourte(objectif.échéance)})</button>}
       <details className="at-repli">
         <summary>Jours et rythme</summary>

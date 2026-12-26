@@ -175,6 +175,7 @@
 .at-heure.vide input:not(:focus) { color: transparent; } .at-heure.vide input:not(:focus)::-webkit-datetime-edit { color: transparent; }
 .at-heure > span { position: absolute; inset: 0; display: grid; place-items: center start; padding-left: 10px; pointer-events: none; font: 600 15px/1 var(--grotesk); color: var(--muted); }
 .at-heure input:focus + span { display: none; }
+.at-fin { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; font: 650 14.5px/1.2 var(--grotesk); }
 .at-libre button { min-height: 44px !important; }
 .at-repete { gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
 .at-rythme { display: grid; align-items: center; min-height: 46px; } .at-rythme b { display: block; font-size: 15px; line-height: 1.35; } .at-rythme .at-doux { display: block; }

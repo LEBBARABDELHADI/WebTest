@@ -2,7 +2,7 @@
 // Une répétition est une suite de séances ordinaires (même `série`) : chacune se coche, se déplace ou se supprime seule.
 // Chaque séance garde la `règle` suivie ({ jours, toutes, ancre }) et, si on l'a déplacée seule, son jour d'origine
 // (`créneau`) : prolonger repart toujours du bon rythme. Les répétitions d'avant n'ont pas de règle : on la retrouve.
-import { uid, ajouter, écart, jour, lundi } from '../plan/moteur.js'
+import { uid, ajouter, écart, jour, lundi, dateCourte } from '../plan/moteur.js'
 import { libre, àVenir } from './calendrier.js'
 import { ajuster, clore, joursEnMots } from './seances.js'
 
@@ -103,13 +103,17 @@ function ajouterDates(plan, série, dates, règle, { auj, forcer = () => false }
 
 const PLEINS = 'Pas assez de temps libre ces jours-là.'
 
-// Transforme une séance posée en répétition : le même jour chaque semaine, quatre semaines en tout sauf autre choix.
-export function répéter(plan, id, { jours, toutes = 1, semaines = 4, déborder = false } = {}, auj) {
-  const p = plan.placements.find(x => x.id === id)
-  if (!p) return { plan, raison: 'Séance introuvable.', ajoutées: [], sautés: [] }
+// La date de fin choisie est-elle utilisable ? (l'iPhone laisse choisir hors des limites du champ)
+const finRefusée = (date, après, auj) => (!date || date <= après ? `Choisis une date après le ${dateCourte(après)}` : date > ajouter(auj, 366) ? 'Choisis une date d\'ici un an.' : '')
+
+// Transforme une séance posée en répétition : le même jour chaque semaine, quatre semaines en tout, ou jusqu'à la date `jusquau`.
+export function répéter(plan, id, { jours, toutes = 1, semaines = 4, jusquau, déborder = false } = {}, auj) {
+  const p = plan.placements.find(x => x.id === id), début = p?.date > auj ? p.date : auj
+  const non = !p ? 'Séance introuvable.' : jusquau != null && finRefusée(jusquau, début, auj)
+  if (non) return { plan, raison: non, ajoutées: [], sautés: [] }
   const règle = nouvelleRègle(jours?.length ? jours : [jourDe(p.date)], toutes, p.date), série = uid()
   const base = { ...plan, placements: plan.placements.map(x => (x.id === id ? { ...sans(x, 'créneau'), série, règle, épinglé: true } : x)) }
-  const r = ajouterDates(base, série, entre(ajouter(p.date, 1), ajouter(p.date > auj ? p.date : auj, 7 * semaines - 1)).filter(suit(règle)), règle, { auj, forcer: () => déborder })
+  const r = ajouterDates(base, série, entre(ajouter(p.date, 1), jusquau || ajouter(début, 7 * semaines - 1)).filter(suit(règle)), règle, { auj, forcer: () => déborder })
   return r.ajoutées.length ? { ...r, série } : { plan, raison: PLEINS, ajoutées: [], sautés: r.sautés }
 }
 
@@ -148,6 +152,17 @@ export function raccourcir(plan, série, { semaines = 1 } = {}, auj) {
   if (trop.length === futures.length) trop = trop.slice(1)
   if (!trop.length) return { plan, raison: 'Il ne reste qu\'une séance.', retirées: [] }
   return { plan: noter(enlever(plan, trop, auj), série, règleDe(plan, série)), retirées: trop.map(p => p.date) }
+}
+
+// Fait finir la répétition à cette date : elle se prolonge ou se raccourcit. Il reste toujours une séance à venir.
+export function finirLe(plan, série, date, auj) {
+  const futures = séancesDe(plan, série).filter(p => àVenir(p, auj)), rien = raison => ({ plan, raison, ajoutées: [], sautés: [], retirées: [] })
+  const non = finRefusée(date, ajouter(futures.map(p => p.date).sort()[0] || auj, -1), auj)
+  if (non) return rien(non)
+  const trop = futures.filter(p => p.date > date || créneau(p) > date)
+  if (trop.length) return { plan: noter(enlever(plan, trop, auj), série, règleDe(plan, série)), ajoutées: [], sautés: [], retirées: trop.map(p => p.date) }
+  const r = ajouterDates(plan, série, suitesDe(plan, série, date, auj), règleDe(plan, série), { auj })
+  return r.ajoutées.length ? { ...r, retirées: [] } : { ...rien(r.sautés.length ? PLEINS : 'Rien à ajouter d\'ici cette date.'), sautés: r.sautés }
 }
 
 // Change les jours, ou passe à une semaine sur deux (et retour), de la première séance à venir à la fin actuelle.
