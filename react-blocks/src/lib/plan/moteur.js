@@ -515,7 +515,8 @@ export function valider(data, prop, auj = aujourdhui()) {
   return { ...data, placements: [...gardés, ...nouveaux] }
 }
 // Déplacer à la main un placement : il devient épinglé (jamais déplacé par le moteur ensuite).
-export const déplacer = (data, placementId, date) => ({ ...data, placements: data.placements.map(p => (p.id === placementId ? { ...p, date, épinglé: true } : p)) })
+// Une séance répétée (Atelier) garde son jour d'origine (`créneau`) : la répétition se prolonge ainsi au bon rythme.
+export const déplacer = (data, placementId, date) => ({ ...data, placements: data.placements.map(p => (p.id === placementId ? { ...p, date, épinglé: true, ...(p.série ? { créneau: p.créneau || p.date } : {}) } : p)) })
 // Faire une séance prévue : session du temps indiqué, placement marqué fait.
 export function faireSéance(data, placementId, minutes, auj = aujourdhui()) {
   const p = data.placements.find(x => x.id === placementId)

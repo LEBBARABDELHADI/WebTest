@@ -5,9 +5,12 @@ import {
   compléterAtelier, nouveauSujet, nouvelleIdée, lireIdée, découper, minutesDe, xDe, impactDe, yDe, placer, zoneDe, réglerDurée, ordreConseillé, désempiler, créerObjectif, DURÉES, DÉCLICS,
 } from '../../src/lib/atelier/idees.js'
 import {
-  répartir, poser, poserDevant, prix, météo, libre, occupé, resteÀPoser, fileDe, réglerJour, réglerSéance, posableLe, cocher, décrire,
+  répartir, poser, poserDevant, prix, météo, libre, occupé, resteÀPoser, fileDe, réglerJour, posableLe, décrire,
 } from '../../src/lib/atelier/calendrier.js'
+import { cocher } from '../../src/lib/atelier/seances.js'
+import { régler } from '../../src/lib/atelier/series.js'
 import { compléterPlan, nouvelObjectif, nouvelleTâche, planifier, proposition, valider, versIcs, ajouter, écart, jour } from '../../src/lib/plan/moteur.js'
+const réglée = (p, id, champs) => régler(p, id, champs, 'une', AUJ).plan
 
 const AUJ = '2026-12-25' // vendredi
 const T = (id, champs = {}) => nouvelleTâche({ id, titre: id, objectifId: 'o', estimation: 60, ordre: id.charCodeAt(0), ...champs })
@@ -176,9 +179,9 @@ test('séances posées : Mon plan s\'organise autour, aucune fausse alerte de co
   const p = plan([T('a', { estimation: 30, fractionnable: false }), T('b', { estimation: 30, fractionnable: false, prérequis: ['a'] })])
   const r = répartir(p, 'o', { rythme: 'sprint', auj: AUJ })
   assert.deepEqual(r.séances.map(s => s.date), [AUJ, AUJ], 'les deux tiennent le même jour')
-  const q = poser(p, r.séances)
+  const q = poser(p, r.séances, AUJ)
   assert.deepEqual(planifier(q, AUJ).alertes, [])
-  const inversé = réglerSéance(réglerSéance(q, q.placements[0].id, { heure: '20:00' }), q.placements[1].id, { heure: '18:00' })
+  const inversé = réglée(réglée(q, q.placements[0].id, { heure: '20:00' }), q.placements[1].id, { heure: '18:00' })
   assert.ok(planifier(inversé, AUJ).alertes.some(a => a.type === 'conflit'), 'dans le mauvais ordre, l\'alerte est là')
   assert.match(posableLe(p, p.tâches[1], AUJ, AUJ), /« a » doit être finie avant/); assert.equal(posableLe(p, p.tâches[0], AUJ, AUJ), '')
 })
@@ -186,9 +189,9 @@ test('séances posées : Mon plan s\'organise autour, aucune fausse alerte de co
 test('météo, séance cochée, heure dans l\'export agenda', () => {
   let p = plan([T('a', { estimation: 60 }), T('b', { estimation: 60 })])
   assert.equal(météo(p, 'o', { auj: AUJ }).id, 'soleil')
-  p = poser(p, répartir(p, 'o', { rythme: 'sprint', auj: AUJ }).séances)
+  p = poser(p, répartir(p, 'o', { rythme: 'sprint', auj: AUJ }).séances, AUJ)
   assert.equal(météo(p, 'o', { auj: AUJ }).id, 'posé')
-  p = réglerSéance(p, p.placements[0].id, { heure: '07:15' })
+  p = réglée(p, p.placements[0].id, { heure: '07:15' })
   assert.match(versIcs(p, AUJ), /DTSTART:20261225T071500\r\nDTEND:20261225T081500/)
   p = cocher(p, p.placements[0].id, AUJ)
   assert.equal(p.sessions.length, 1); assert.equal(p.tâches[0].statut, 'terminée'); assert.equal(cocher(p, p.placements[0].id, AUJ), p, 'cocher deux fois ne compte pas double')

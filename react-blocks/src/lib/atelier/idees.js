@@ -99,7 +99,8 @@ function prochaine(auj, mois, j) {
   return dateValide(an + 1, mois, j)
 }
 
-export function lireIdée(brut, auj) {
+// `calendrier` : le texte est tapé dans un jour. « 19 h » ou « 9h30 » y est donc une heure, pas une durée (à partir de 7 h).
+export function lireIdée(brut, auj, { calendrier = false } = {}) {
   let t = ` ${String(brut).replace(/\s+/g, ' ').trim()} `
   const r = { texte: '', minutes: null, impact: null, date: null, heure: null }
   const prendre = (regex, fn, saufAprès) => { const m = t.match(regex); if (!m || saufAprès?.test(t.slice(0, m.index))) return false; const v = fn(m); if (v === false) return false; t = t.replace(m[0], ' '); return true }
@@ -130,16 +131,26 @@ export function lireIdée(brut, auj) {
   const COMPLÉMENT = /(?:^|\s)(?:du|de|des|un|une|chaque|les|la|tous les)$/i
   for (const [regex, fn] of essais) if (prendre(regex, fn, COMPLÉMENT)) break
 
-  // heure : « à 18h30 », ou « 14h lundi » (au-delà de midi et avec une date, ce n'est pas une durée)
+  // heure : « à 18h30 », « vers 14h », ou « 14h lundi » (au-delà de midi et avec une date, ce n'est pas une durée)
   const heure = (h, m) => { if (h > 23 || m > 59) return false; r.heure = `${pad(h)}:${pad(m)}` }
-  prendre(new RegExp(`\\s[àa]\\s?(\\d{1,2})\\s?[h:]\\s?(\\d{2})?${FIN}`, 'i'), m => heure(+m[1], +(m[2] || 0)))
+  // « de 18h à 20h », « de 18 à 20h », « entre 9h30 et 11h », « 14h-16h », « de 18:00 à 20:00 » : un début et une durée.
+  // « de 22h à 1h » finit le lendemain.
+  prendre(new RegExp(`\\s(?:(?:de|entre)\\s(\\d{1,2})(?:\\s?[h:]\\s?(\\d{2})?)?|(\\d{1,2})\\s?[h:]\\s?(\\d{2})?)\\s?(?:à|a|et|-|–|jusqu'à|jusqu’à)\\s?(\\d{1,2})\\s?[h:]\\s?(\\d{2})?${FIN}`, 'i'), m => {
+    const h = +(m[1] ?? m[3]), min = +(m[2] ?? m[4] ?? 0), début = h * 60 + min, fin = +m[5] * 60 + +(m[6] || 0)
+    const durée = fin > début ? fin - début : début >= 1080 && fin <= 360 ? fin + 1440 - début : 0
+    if (h < 6 || +m[5] > 24 || !durée || heure(h, min) === false) return false
+    r.minutes = durée
+  })
+  if (!r.heure) prendre(new RegExp(`\\s(?:[àa]|vers|dès)\\s?(\\d{1,2})\\s?[h:]\\s?(\\d{2})?${FIN}`, 'i'), m => heure(+m[1], +(m[2] || 0)))
+  if (calendrier && !r.heure) prendre(new RegExp(`\\s([7-9]|1\\d|2[0-3])\\s?h\\s?(\\d{2})?${FIN}`, 'i'), m => heure(+m[1], +(m[2] || 0)))
   // durées
   const durée = n => { const v = Math.round(n / 5) * 5; if (v < 5 || v > 6000) return false; r.minutes = v }
-  prendre(new RegExp(`\\s(\\d{1,2})\\s?h\\s?(\\d{2})${FIN}`, 'i'), m => (+m[1] > 12 && r.date ? (r.heure ? false : heure(+m[1], +m[2])) : durée(+m[1] * 60 + +m[2])))
-  if (!r.minutes) prendre(new RegExp(`\\s(\\d{1,2}(?:[.,]\\d)?)\\s?h(?:eures?)?${FIN}`, 'i'), m => { const n = parseFloat(m[1].replace(',', '.')); return n > 12 && r.date ? (r.heure ? false : heure(n, 0)) : durée(n * 60) })
+  prendre(new RegExp(`\\s(\\d{1,2})\\s?h\\s?(\\d{2})${FIN}`, 'i'), m => (calendrier && +m[1] >= 7 ? false : +m[1] > 12 && r.date ? (r.heure ? false : heure(+m[1], +m[2])) : durée(+m[1] * 60 + +m[2])))
+  if (!r.minutes) prendre(new RegExp(`\\s(\\d{1,2}(?:[.,]\\d)?)\\s?h(eures?)?${FIN}`, 'i'), m => { const n = parseFloat(m[1].replace(',', '.')); if (calendrier && n >= 7 && !m[2]) return false; return n > 12 && r.date ? (r.heure ? false : heure(n, 0)) : durée(n * 60) })
   if (!r.minutes) prendre(new RegExp(`\\s(\\d{1,3})\\s?(?:min|mn|minutes?)${FIN}`, 'i'), m => durée(+m[1]))
 
   r.texte = t.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '').trim()
+  if (r.minutes || r.heure) r.texte = r.texte.replace(/(?:\s(?:de|pendant))+$/i, '')      // « réviser pendant 2 h » : réviser
   // une idée réduite à une date ou une durée n'est pas une idée : on garde le texte tel quel
   if (!r.texte) return { texte: String(brut).trim(), minutes: null, impact: null, date: null, heure: null }
   return r

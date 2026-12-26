@@ -1,5 +1,5 @@
 /* Atelier : idées → tri → calendrier. Les couleurs viennent du thème du site (variables posées sur .at par la page). */
-.at { min-height: 100dvh; background: var(--bg); color: var(--text); padding: max(18px, env(safe-area-inset-top)) 16px 110px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.at { min-height: 100dvh; background: var(--bg); color: var(--text); padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 110px max(16px, env(safe-area-inset-left)); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .at *, .at-voile * { box-sizing: border-box; }
 .at-page { max-width: 1120px; margin: 0 auto; }
 /* application installée sur iPhone : rien ne passe sous l'heure et la batterie */
@@ -9,6 +9,8 @@
 .at-champ:is([type="date"], [type="time"]) { -webkit-appearance: none; appearance: none; text-align: left; }
 .at button, .at-voile button { font-family: var(--grotesk); color: inherit; cursor: pointer; }
 .at button:disabled, .at-voile button:disabled { cursor: default; opacity: .45; }
+/* deux touchers rapides sur un bouton ne zooment pas la page (`:where` laisse gagner les éléments que l'on glisse) */
+.at, .at-voile, :where(.at, .at-voile) button { touch-action: manipulation; }
 .at :is(button, a, input, select, textarea, summary):focus-visible, .at-voile :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .at h2, .at-voile h2 { font-family: var(--grotesk); font-size: 18px; line-height: 1.25; margin: 0; text-wrap: balance; }
 .at p, .at-voile p { margin: 0; }
@@ -19,14 +21,14 @@
 .at-carte { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; min-width: 0; }
 .at-doux { color: var(--muted); font-size: 13.5px; }
 .at-champ { min-height: 46px; width: 100%; min-width: 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 500 16px/1.4 var(--grotesk); }
-.at-champ::placeholder { color: var(--muted); opacity: .8; }
-.at-btn { min-height: 44px; padding: 0 16px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 14px; }
-.at-btn:hover:not(:disabled) { border-color: var(--accent); }
-.at-btn.plein { background: var(--accent); border-color: var(--accent); color: var(--accent-texte) !important; }
+.at-champ::placeholder { color: var(--muted); opacity: 1; }
+.at-btn { flex: none; white-space: nowrap; min-height: 44px; padding: 0 16px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 14px; }
+@media (hover: hover) { .at-btn:hover:not(:disabled) { border-color: var(--accent); } }
+.at-btn.plein { background: var(--plein); border-color: var(--plein); color: var(--accent-texte) !important; }
 .at-btn.petit { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; }
 .at-btn.nu { border-color: transparent; background: none; }
-.at-puce { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 650; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.at-puce[aria-pressed="true"], .at-puce[aria-checked="true"], .at-puce[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-texte) !important; }
+.at-puce { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 650; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.at-puce[aria-pressed="true"], .at-puce[aria-checked="true"], .at-puce[aria-selected="true"] { background: var(--plein); border-color: var(--plein); color: var(--accent-texte) !important; }
 .at-defile { display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 6px; margin: 0 -3px; scrollbar-width: thin; }
 .at-point { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .at-info { display: inline-flex; gap: 5px; align-items: center; font: 650 12.5px/1 var(--grotesk); padding: 5px 9px; border-radius: 999px; background: var(--surface2); }
@@ -81,72 +83,177 @@
 .at-ordre label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; }
 .at input[type="checkbox"] { width: 21px; height: 21px; flex: none; accent-color: var(--accent); }
 
-/* 3 — calendrier en bocaux */
-.at-cal { display: grid; gap: 14px; }
-.at-meteo { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center; }
-.at-meteo > span { font-size: 40px; line-height: 1; grid-row: span 2; }
-.at-jauge { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
-.at-jauge span { height: 100%; }
-/* outils du calendrier, jours de la semaine côte à côte, réglages d'une séance */
-.at-outils { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-.at-outils > :first-child { grid-column: 1 / -1; }
-.at-sept { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-width: 420px; }
-.at-sept .at-puce { min-width: 0; min-height: 44px; padding: 0; justify-content: center; border-radius: 12px; line-height: 1.2; text-align: center; }
-.at-deux { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
-.at-reglage { grid-column: 1 / -1; display: grid; gap: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 4px; }
-.at-reglage p { margin-bottom: 5px; }
-.at-mois { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-.at-entete { text-align: center; font: 750 12px/1.2 var(--grotesk); color: var(--muted); padding: 2px 0 4px; min-width: 0; overflow: hidden; }
-.at-bocal { position: relative; min-width: 0; height: 72px; padding: 0; border-radius: 9px 9px 14px 14px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; text-align: left; }
+/* 3 — calendrier : la grille en haut, un seul panneau dessous. Rien n'est collé : la page défile normalement. */
+.at-cache { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.at-cal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.at-mois-ligne { display: flex; align-items: center; gap: 4px; }
+.at-mois-ligne h2 { flex: 1; min-width: 0; text-align: center; font-size: 16px; white-space: nowrap; }
+.at-mois-ligne h2.serre { font-size: 14px; }
+.at-mois-ligne .at-plusieurs[aria-pressed="true"] { background: #c8362a; border-color: #c8362a; color: #fff !important; }
+.at-mois { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.at-entete { text-align: center; font: 750 12px/14px var(--grotesk); color: var(--muted); height: 18px; padding-top: 2px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.at-bocal { position: relative; min-width: 0; height: 56px; padding: 0; border-radius: 8px 8px 12px 12px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; text-align: left; }
 .at-bocal .verre { position: absolute; inset: 0; display: flex; flex-direction: column-reverse; }
-.at-bocal .couche, .at-rangee .couche { flex: none; transition: height .35s ease, opacity .2s; }
-.at-bocal .couche { box-shadow: inset 0 2px 0 var(--trait); }
-.at-bocal .num { position: absolute; left: 6px; top: 6px; font: 700 13px/1 var(--grotesk); font-variant-numeric: tabular-nums; }
-.at-bocal .mois { position: absolute; left: 6px; top: 23px; font: 650 11.5px/1 var(--grotesk); white-space: nowrap; }
-.at-bocal .signe { position: absolute; right: 4px; top: 22px; font-size: 13px; line-height: 1; }
-.at-bocal .place { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 750 12px/1 var(--grotesk); }
-.at-bocal .ailleurs { position: absolute; right: 5px; top: 7px; display: flex; gap: 3px; }
-.at-bocal .ailleurs i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); opacity: .65; }
+.at-bocal .couche, .at-rangee .couche { flex: none; transition: height .3s ease, opacity .2s; }
+.at-bocal .couche { box-shadow: inset 0 2px 0 var(--trait); text-align: right; padding-right: 5px; font: 800 11px/1.5 var(--grotesk); color: var(--text); overflow: hidden; }
+.at-bocal .num, .at-bocal .mois { text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface); }
+.at-bocal .num { white-space: nowrap; position: absolute; left: 5px; top: 5px; font: 750 13px/1 var(--grotesk); font-variant-numeric: tabular-nums; }
+.at-bocal .mois { position: absolute; left: 15px; top: 6px; font: 650 11px/1 var(--grotesk); white-space: nowrap; }
+.at-bocal .signe { position: absolute; right: 3px; top: 4px; font-size: 12px; line-height: 1; }
+.at-bocal .signe ~ .mois, .at-bocal:has(.signe) .mois { left: 5px; top: 20px; }
+.at-bocal .points { position: absolute; right: 4px; bottom: 4px; display: flex; gap: 2px; }
+.at-bocal .points i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--surface); }
+.at-bocal .marque { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 800 12px/1 var(--grotesk); color: var(--text); white-space: nowrap; }
+.at-bocal .marque.plus { font-size: 20px; bottom: 4px; }
 .at-bocal.repos { background: repeating-linear-gradient(135deg, var(--surface) 0 6px, var(--surface2) 6px 9px); }
 .at-bocal.passe { opacity: .55; }
+.at-bocal[style*="--reserve"] { box-shadow: inset 0 3px 0 var(--reserve); }
 .at-bocal.auj { border-color: var(--text); }
-.at-bocal.auj .num { background: var(--text); color: var(--bg); border-radius: 5px; padding: 3px 5px; left: 3px; top: 3px; }
+.at-bocal.auj .num { text-shadow: none; background: var(--text); color: var(--bg); border-radius: 5px; padding: 3px 4px; left: 2px; top: 2px; }
 .at-bocal.plein-a-bord { border-color: var(--danger); }
-.at-bocal[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--accent); border-color: var(--accent); }
+/* la séance ouverte et sa répétition ; où elle peut continuer ; les jours à vider */
+.at-bocal.anneau, .at-rangee.anneau .verre { box-shadow: 0 0 0 2px var(--text); border-color: var(--text); }
+.at-bocal.suite, .at-rangee.suite .verre { border: 2px dashed var(--text); }
+.at-bocal.vide, .at-rangee.vide .verre { border: 2px solid var(--danger); background: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
+.at-bocal.vide .marque, .at-rangee.vide .marque { font-size: 17px; }
+.at-bocal[aria-pressed="true"]:not(.vide) { box-shadow: 0 0 0 3px var(--accent); border-color: var(--accent); }
+.at-bocal[aria-disabled="true"], .at-rangee[aria-disabled="true"] { cursor: default; opacity: .4; }
 .at-bocal.dessus, .at-rangee.dessus { box-shadow: 0 0 0 3px var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
 .at-bocal .titres { display: none; }
 .fantome { background-image: repeating-linear-gradient(135deg, var(--trait) 0 2px, transparent 2px 7px); }
-.at-rangee { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; width: 100%; min-height: 58px; padding: 7px 8px; border: 1px solid transparent; border-top-color: var(--border); background: none; text-align: left; border-radius: 0; }
+.at-lignes { display: grid; }
+.at-rangee { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; min-height: 46px; padding: 4px 6px; border: 1px solid transparent; border-top-color: var(--border); background: none; text-align: left; border-radius: 0; font-size: 14px; }
+.at-rangee .date b { font-weight: 750; } .at-rangee .date small { display: block; font-size: 12px; line-height: 1.2; color: var(--muted); }
+.at-rangee.passe { opacity: .6; } .at-rangee.auj .date b { color: var(--accent); }
 .at-rangee[aria-pressed="true"] { border-radius: 12px; border-color: var(--accent); background: var(--surface2); }
-.at-rangee .verre { display: flex; min-height: 34px; border-radius: 9px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
-.at-rangee .couche { display: flex; align-items: center; min-width: 0; padding: 0 7px; font: 650 12.5px/1.2 var(--grotesk); overflow: hidden; white-space: nowrap; box-shadow: inset 2px 0 0 var(--trait); }
-.at-nu { border: 0; background: none; padding: 4px 0; text-align: left; min-width: 0; min-height: 44px; font-size: inherit; line-height: inherit; }
-.at-nu:disabled { opacity: 1 !important; }
-.at-seance { display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 8px; align-items: center; border-top: 1px solid var(--border); padding: 9px 0; }
-.at-poignee { touch-action: none; cursor: grab; border: 0; background: none; min-width: 26px; min-height: 44px; padding: 0; color: var(--muted) !important; font-size: 17px; }
+/* vue d'une semaine : elle sert à lire. Les titres d'abord, à pleine largeur ; dessous, la barre du temps pris */
+.at-rangee .contenu { display: grid; gap: 4px; min-width: 0; }
+.at-rangee .noms { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 19px; font: 600 13.5px/1.35 var(--grotesk); }
+.at-rangee .noms > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-rangee .at-point { display: inline-block; margin-right: 5px; }
+.at-rangee .verre { display: flex; height: 11px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; background: var(--bg); }
+.at-rangee .couche { box-shadow: inset 2px 0 0 var(--trait); }
+.at-bocal .couche, .at-rangee .couche { background-color: var(--trait); }   /* avant iOS 16.2, sans color-mix */
+.at-rangee .noms .marque { flex: none; margin-left: auto; font: 800 14px/1 var(--grotesk); }
+.at-rangee.anneau .noms > span:not(.pale):not(.marque) { font-weight: 800; }
+.at .pale { color: var(--muted); }
+
+/* le panneau */
+.at-panneau, .at-panneau .at-pile { grid-template-columns: minmax(0, 1fr); }
+.at-panneau { display: grid; gap: 10px; padding: 12px; border-radius: 16px; scroll-margin-top: 90px; }
+.at-tete { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.at-tete-texte { flex: 1; min-width: 0; }
+.at-tete h2 { font-size: 17px; outline: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.at-tete p { line-height: 1.35; }
+.at-note { font-size: 14px; padding: 7px 10px; border-radius: 10px; background: var(--bg); }
+.at-seances { list-style: none; margin: 0; padding: 0; }
+.at-seances li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 52px; border-top: 1px solid var(--border); }
+.at-seances .faite b { text-decoration: line-through; } .at-seances .faite .at-nu { opacity: .7 !important; }
+.at-nu { border: 0; background: none; padding: 6px 4px; text-align: left; min-width: 0; min-height: 44px; font-size: 15px; line-height: 1.3; border-radius: 8px; touch-action: manipulation; }
+.at-nu b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 650; }
+.at-nu .at-doux { display: block; line-height: 1.35; } .at-nu .at-point { display: inline-block; margin-right: 6px; }
+.at-rond, .at-corbeille { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; border-radius: 12px; touch-action: manipulation; }
+.at-rond i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #237a52; display: grid; place-items: center; font: 800 14px/1 var(--grotesk); color: #fff; }
+@media (hover: hover) { .at-rond:hover:not(:disabled) i { background: color-mix(in srgb, #237a52 25%, transparent); } }
+.at-rond:disabled { opacity: 1 !important; } .at-rond:disabled i { background: #237a52; }
+.at-corbeille { color: var(--muted) !important; }
+@media (hover: hover) { .at-corbeille:hover { color: var(--danger) !important; background: color-mix(in srgb, var(--danger) 12%, transparent); } }
+.at-taches { list-style: none; margin: 0; padding: 0; }
+.at-taches li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-top: 1px solid var(--border); padding: 4px 0; }
+.at-taches span { min-width: 0; } .at-taches .at-doux { display: block; line-height: 1.3; padding-left: 7px; }
+.at-taches input { width: 100%; min-height: 44px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text); font: 600 16px/1.3 var(--grotesk); padding: 2px 6px; text-overflow: ellipsis; }
+.at-taches input:hover, .at-taches input:focus { border-color: var(--border); background: var(--bg); }
+.at button.at-btn.danger, .at-voile button.at-btn.danger { color: var(--danger); } .at button.at-btn.danger.rempli, .at-voile button.at-btn.danger.rempli { background: #c8362a; border-color: #c8362a; color: #fff; }
+.at-btn.accent { border: 2px solid var(--accent); }
+.at-large { width: 100%; white-space: normal; padding-top: 6px; padding-bottom: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.at-trois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.05fr); gap: 8px; }
+.at-trois.egal { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.at-trois > .at-btn, .at-trois > .at-puce { padding: 0 6px; justify-content: center; min-width: 0; min-height: 46px; }
+.at-trois .at-champ { padding: 8px; }
+.at-heure { position: relative; min-width: 0; }
+/* sans heure, l'iPhone laisse le champ vide : on y écrit « Heure » */
+.at-heure.vide input:not(:focus) { color: transparent; } .at-heure.vide input:not(:focus)::-webkit-datetime-edit { color: transparent; }
+.at-heure > span { position: absolute; inset: 0; display: grid; place-items: center start; padding-left: 10px; pointer-events: none; font: 600 15px/1 var(--grotesk); color: var(--muted); }
+.at-heure input:focus + span { display: none; }
+.at-libre button { min-height: 44px !important; }
+.at-repete { gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.at-rythme { display: grid; align-items: center; min-height: 46px; } .at-rythme b { display: block; font-size: 15px; line-height: 1.35; } .at-rythme .at-doux { display: block; }
+.at-repli > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 650 14px/1.2 var(--grotesk); color: var(--muted); list-style: none; }
+.at-repli > summary::-webkit-details-marker { display: none; }
+.at-retard > summary { color: var(--text); } .at-retard > summary::before { content: '⏳'; }
+.at-retard .at-seances li { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.at-repli > summary::after { content: '▾'; } .at-repli[open] > summary::after { content: '▴'; }
+.at-sept { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.at-sept button { min-height: 44px; min-width: 0; padding: 0; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-weight: 750; font-size: 15px; }
+.at-sept button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.at-signes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.at-signes button { min-height: 44px; min-width: 0; padding: 0; border-radius: 12px; border: 1px solid transparent; background: none; font-size: 19px; }
+.at-signes button[aria-checked="true"] { background: var(--surface2); border-color: var(--accent); }
+.at-lien { color: var(--text); text-decoration: none; padding: 11px 0; display: block; border-top: 1px solid var(--border); }
+.at-compris { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .at-compris select { width: auto; flex: 0 1 auto; max-width: 62%; min-height: 44px; }
+.at-puce small { opacity: .75; font-size: 12.5px; } .at-panneau .at-puce { touch-action: manipulation; }
+.at-panneau .at-defile { margin: 0 -12px; padding: 0 12px 2px; scrollbar-width: none; }
+.at-reglage { display: grid; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.at-jauge { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
+.at-jauge span { height: 100%; }
+
+/* sous le panneau : objectifs et réglages */
+.at-dessous { display: grid; gap: 14px; margin-top: 8px; }
+.at-dessous > section > h2 { margin-bottom: 4px; }
+.at-objectifs { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.at-objectifs li + li { border-top: 1px solid var(--border); }
+.at-objectifs button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 11px; align-items: center; width: 100%; min-height: 54px; padding: 7px 14px; border: 0; background: none; text-align: left; font-size: 15px; line-height: 1.3; }
+.at-objectifs button b { display: block; font-weight: 650; } .at-objectifs button[aria-current="true"] { background: var(--surface2); }
+.at-outils { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.at-outils .at-btn { padding: 0 8px; }
 .at-vole { position: fixed; z-index: 70; pointer-events: none; transform: translate(-50%, -130%) rotate(-2deg); background: var(--accent); color: var(--accent-texte); border-radius: 12px; padding: 9px 14px; font: 750 13.5px/1.2 var(--grotesk); box-shadow: 0 12px 30px rgba(0, 0, 0, .4); max-width: 240px; }
+
+/* petit écran, ou page agrandie : le mois passe sur sa propre ligne */
+@media (max-width: 374px) {
+  .at-mois-ligne { flex-wrap: wrap; justify-content: space-between; } .at-mois-ligne h2 { order: -1; flex-basis: 100%; }
+  .at-bocal .mois { display: none; }
+  .at-trois, .at-trois.egal { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+}
+
+/* au téléphone, l'étape Calendrier gagne la place du titre ; le message s'affiche en haut, sans couvrir ce qu'on touche */
+@media (max-width: 959px) {
+  .at-cal-etape { padding-top: max(8px, env(safe-area-inset-top)); }
+  .at-cal-etape .at-page > .at-ligne:first-child { margin-bottom: 4px !important; }
+  .at-cal-etape .at-titre { position: absolute; width: 1px; height: 1px; margin: -1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .at-cal-etape .at-etapes { margin-bottom: 2px; }
+  .at-cal-etape .at-message { top: calc(env(safe-area-inset-top, 0px) + 9px); bottom: auto; }
+}
+@media (max-width: 959px) and (max-height: 740px) { .at-bocal { height: 44px; } .at-bocal:has(.signe):has(.marque) .mois { display: none; } .at-bocal .marque { bottom: 4px; } .at-bocal .marque.plus { bottom: 2px; } .at-rangee { min-height: 44px; } }
 
 /* fenêtre « Mon rythme » et messages */
 .at-voile { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
-.at-feuille { background: var(--surface); color: var(--text); width: 100%; max-width: 680px; max-height: 92dvh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px 16px max(24px, env(safe-area-inset-bottom)); display: grid; gap: 14px; font-size: 15px; line-height: 1.5; }
+.at-feuille { background: var(--surface); color: var(--text); width: 100%; max-width: 680px; max-height: 92dvh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; gap: 14px; font-size: 15px; line-height: 1.5; }
 .at-semaine { display: grid; grid-template-columns: 38px 1fr 104px; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding: 10px 0; }
 .at-reserve-a { grid-column: 2 / -1; }
 .at-semaine .at-champ { padding: 6px 8px; }
 .at-message { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; background: var(--text); color: var(--bg); border-radius: 14px; padding: 8px 8px 8px 16px; min-height: 48px; font: 700 14px/1.35 var(--grotesk); width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-.at-message button { min-height: 40px; border: 0; border-radius: 10px; padding: 0 12px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg) !important; font-weight: 800; font-size: 13.5px; }
+.at-message button { flex: none; white-space: nowrap; min-height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg) !important; font-weight: 800; font-size: 13.5px; }
 
 @media (min-width: 700px) { .at-voile { align-items: center; } .at-feuille { border-radius: 22px; } .at-semaine { grid-template-columns: 56px 1.4fr 1fr 1.4fr; } .at-reserve-a { grid-column: auto; } }
 @media (min-width: 960px) {
-  .at-cal { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
-  .at-cal > .large { grid-column: 1 / -1; }
   .at-tri { grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); }
-  .at-bocal { height: 112px; }
-  .at-bocal .signe { top: 5px; }
-  .at-bocal .ailleurs { top: 26px; }
-  .at-bocal .titres { position: absolute; left: 7px; right: 7px; top: 40px; display: grid; gap: 2px; font: 600 12px/1.3 var(--grotesk); }
-  .at-bocal .titres span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .at-lance { grid-template-columns: 1fr auto; align-items: center; }
-  .at-outils { display: flex; }
+  .at-cal { grid-template-columns: minmax(0, 1fr) 372px; grid-template-areas: 'calendrier panneau' 'dessous panneau'; gap: 14px 18px; align-items: start; }
+  .at-calendrier { grid-area: calendrier; } .at-dessous { grid-area: dessous; }
+  .at-panneau { grid-area: panneau; position: sticky; top: 82px; max-height: calc(100dvh - 98px); overflow-y: auto; padding: 16px; gap: 12px; }
+  .at-panneau .at-defile { margin: 0; padding: 0; flex-wrap: wrap; }
+  .at-panneau .at-puce { max-width: 100%; } .at-panneau .at-puce span { overflow: hidden; text-overflow: ellipsis; }
+  .at-mois-ligne { margin-bottom: 6px; } .at-mois-ligne h2 { font-size: 19px; }
+  .at-mois { gap: 5px; }
+  .at-bocal { height: clamp(72px, calc((100vh - 372px) / 5), 112px); } .at-bocal .num { left: 7px; top: 7px; } .at-bocal.auj .num { left: 4px; top: 4px; }
+  .at-bocal .mois { left: 18px; top: 8px; } .at-bocal .signe ~ .mois, .at-bocal:has(.signe) .mois { left: 18px; top: 8px; }
+  .at-bocal .signe { font-size: 15px; right: 6px; top: 5px; }
+  .at-bocal .couche { font-size: 0; }
+  .at-bocal .titres { position: absolute; left: 7px; right: 7px; top: 27px; display: grid; gap: 2px; font: 600 12px/1.3 var(--grotesk); }
+  .at-bocal .titres span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .at-bocal .marque.plus { font-size: 24px; }
+  .at-outils { grid-template-columns: repeat(4, 1fr); }
+  .at-cal-etape .at-message { left: auto; right: max(24px, calc(50vw - 560px)); transform: none; max-width: 372px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .at-nuage span { animation: at-pop .35s cubic-bezier(.2, 1.4, .4, 1); }

@@ -1,13 +1,27 @@
 // Atelier — le calendrier en bocaux : chaque jour contient un temps limité, les séances le remplissent.
 // Fonctions pures sur le plan (lib/plan/moteur.js). Les séances posées ici sont épinglées : « Mon plan » s'organise
 // autour et ne les déplace jamais. Rien n'est posé sans validation : répartir() ne fait que proposer.
-import { capacité, réalisés, restantDe, parId, uid, ajouter, écart, jour, heures, dateCourte, proposition, valider, faireSéance, terminer } from '../plan/moteur.js'
+import { capacité, réalisés, restantDe, parId, uid, ajouter, écart, jour, heures, dateCourte, proposition, valider } from '../plan/moteur.js'
 
 export const àVenir = (p, auj) => !p.fait && p.état !== 'manqué' && p.date >= auj
+// Une séance attendue : à venir, ou en retard depuis deux semaines au plus. On peut encore la cocher, la ramener ou la reposer.
+export const attendue = (p, auj) => àVenir(p, ajouter(auj, -14))
+
+// Les séances rangées par jour, une seule fois par état du plan : la grille et la météo relisent chaque jour des dizaines de
+// fois. Une séance manquée, ou dont la tâche n'existe plus (supprimée sur l'autre appareil), n'est nulle part.
+const rangées = new WeakMap()
+export function séancesLe(plan, date) {
+  let r = rangées.get(plan.placements)
+  if (r?.tâches !== plan.tâches) {
+    const ids = new Set(plan.tâches.map(t => t.id)), jours = new Map()
+    for (const p of plan.placements) if (p.état !== 'manqué' && ids.has(p.tâcheId)) { if (jours.has(p.date)) jours.get(p.date).push(p); else jours.set(p.date, [p]) }
+    rangées.set(plan.placements, r = { tâches: plan.tâches, jours })
+  }
+  return r.jours.get(date) || []
+}
 
 // Temps déjà pris un jour donné. `devant` : les séances que le moteur peut déplacer ne comptent pas.
-export const occupé = (plan, date, { devant = false } = {}) => plan.placements
-  .filter(p => p.date === date && p.état !== 'manqué' && !(devant && !p.épinglé && !p.fait)).reduce((n, p) => n + Number(p.minutes), 0)
+export const occupé = (plan, date, { devant = false } = {}) => séancesLe(plan, date).filter(p => !(devant && !p.épinglé && !p.fait)).reduce((n, p) => n + Number(p.minutes), 0)
 export const libre = (plan, date, opts) => Math.max(0, capacité(plan.dispo, date) - occupé(plan, date, opts))
 
 const vivante = t => t.statut !== 'terminée' && t.statut !== 'abandonnée'
@@ -26,15 +40,16 @@ export function fileDe(plan, objectifId) {
 
 export const RYTHMES = [
   { id: 'sprint', emoji: '🐇', nom: 'Sprint', aide: 'le plus tôt possible' },
-  { id: 'régulier', emoji: '🌊', nom: 'Régulier', aide: 'des séances espacées jusqu\'à l\'arrivée' },
+  { id: 'régulier', emoji: '🌊', nom: 'Régulier', aide: 'des séances bien espacées' },
   { id: 'rebours', emoji: '🎯', nom: 'À rebours', aide: 'en partant de l\'arrivée, avec une marge' },
 ]
 
 // Dernier jour utilisable : l'échéance, ou la veille pour un examen.
 const limiteDe = o => (o?.échéance ? (o.type === 'certification' ? ajouter(o.échéance, -1) : o.échéance) : '')
 
-// Jours réservés dans « Mon rythme » : ceux de cet objectif d'abord ; ceux d'un autre objectif, jamais.
-const réservéÀ = (rythmeSemaine, d) => rythmeSemaine?.[jour(d).getDay()]?.objectifId || null
+// Jours réservés dans « Mon rythme » : ceux de cet objectif d'abord ; ceux d'un autre objectif, jamais. Réservé à un
+// objectif supprimé (l'autre fichier n'est pas encore synchronisé), un jour est libre.
+const réservéÀ = (plan, rythmeSemaine, d) => { const id = rythmeSemaine?.[jour(d).getDay()]?.objectifId; return id && plan.objectifs.some(o => o.id === id) ? id : null }
 
 // `souple` : autorise à couper une tâche qui tiendrait dans une seule séance, et les petits morceaux (dernier recours).
 function remplir(plan, file, jours, { plafond = Infinity, sens = 1, devant, auj, limite, souple = false }) {
@@ -95,8 +110,8 @@ export function répartir(plan, objectifId, { rythme = 'régulier', semaine = {}
   const nb = limite ? écart(auj, limite) + 1 : 365
   // à rebours : on garde de l'air avant l'arrivée (10 % du temps, 1 à 5 jours) si la période le permet
   const marge = rythme === 'rebours' && nb > 4 ? Math.max(1, Math.min(5, Math.round(nb / 10))) : 0
-  const tous = Array.from({ length: nb }, (_, i) => ajouter(auj, i)).filter(d => { const r = réservéÀ(semaine, d); return !r || r === objectifId })
-  const siens = tous.filter(d => réservéÀ(semaine, d) === objectifId)
+  const tous = Array.from({ length: nb }, (_, i) => ajouter(auj, i)).filter(d => { const r = réservéÀ(plan, semaine, d); return !r || r === objectifId })
+  const siens = tous.filter(d => réservéÀ(plan, semaine, d) === objectifId)
   const opts = { devant, auj, limite }
 
   // d'abord sans couper les petites tâches ; en morceaux seulement si ça ne tient pas autrement
@@ -134,14 +149,14 @@ export function décrire(r) {
   return `${n} séance${n > 1 ? 's' : ''} sur ${jours.length} jour${jours.length > 1 ? 's' : ''} (${heures(t)}, ${heures(max)} par jour au plus), ${jours.length > 1 ? `du ${dateCourte(jours[0])} au ${dateCourte(jours.at(-1))}` : `le ${dateCourte(jours[0])}`}`
 }
 
-const enPlacement = s => ({ id: uid(), tâcheId: s.tâcheId, date: s.date, minutes: s.minutes, état: 'confirmé', épinglé: true, fait: false, ...(s.heure ? { heure: s.heure } : {}) })
-export const poser = (plan, séances) => ({ ...plan, placements: [...plan.placements, ...séances.map(enPlacement)] })
+export const enPlacement = s => ({ id: uid(), tâcheId: s.tâcheId, date: s.date, minutes: s.minutes, état: 'confirmé', épinglé: true, fait: false, ...(s.heure ? { heure: s.heure } : {}) })
+export const poser = (plan, séances, auj) => rattraper({ ...plan, placements: [...plan.placements, ...séances.map(enPlacement)] }, séances.map(s => s.tâcheId), auj)
 
 // Poser « devant » : les séances déplaçables des autres objectifs sont replanifiées autour des nouvelles.
 // prix : ce que ça coûte aux autres objectifs (date de fin prévue avant → après), à montrer avant de valider.
 const aDesDéplaçables = (plan, auj) => plan.placements.some(p => àVenir(p, auj) && !p.épinglé)
 export function poserDevant(plan, séances, auj) {
-  const après = poser(plan, séances)
+  const après = poser(plan, séances, auj)
   return aDesDéplaçables(plan, auj) ? valider(après, proposition(après, auj), auj) : après
 }
 export function prix(plan, séances, objectifId, auj) {
@@ -153,7 +168,7 @@ export function prix(plan, séances, objectifId, auj) {
   // avant : le plan tel qu'il est, sans ce qui n'est pas encore posé pour cet objectif
   const réal = réalisés(plan.sessions)
   const avant = fins({ ...plan, tâches: plan.tâches.map(t => (t.objectifId === objectifId && vivante(t) ? { ...t, estimation: t.estimation - resteÀPoser(plan, t, auj, réal) } : t)) })
-  const après = fins(poser(plan, séances))
+  const après = fins(poser(plan, séances, auj))
   return plan.objectifs.filter(o => avant.has(o.id) && après.has(o.id) && après.get(o.id) > avant.get(o.id))
     .map(o => ({ id: o.id, titre: o.titre, avant: avant.get(o.id), après: après.get(o.id), jours: écart(avant.get(o.id), après.get(o.id)) }))
 }
@@ -172,7 +187,7 @@ export function météo(plan, objectifId, { semaine = {}, auj } = {}) {
   if (!àPoser) return { ...base, id: 'posé', emoji: '🌈', texte: 'Tout est posé sur le calendrier : il n\'y a plus qu\'à suivre.' }
   if (!limite) return { ...base, id: 'libre', emoji: '🧭', texte: `${heures(àPoser)} à poser. Fixe une date d'arrivée pour savoir si ça tient.` }
   let dispo = 0
-  for (let d = auj; d <= limite; d = ajouter(d, 1)) { const r = réservéÀ(semaine, d); if (!r || r === objectifId) dispo += libre(plan, d) }
+  for (let d = auj; d <= limite; d = ajouter(d, 1)) { const r = réservéÀ(plan, semaine, d); if (!r || r === objectifId) dispo += libre(plan, d) }
   const m = { ...base, dispo, manque: Math.max(0, àPoser - dispo) }
   if (dispo >= 1.6 * àPoser) return { ...m, id: 'soleil', emoji: '☀️', texte: `Large : ${heures(dispo)} libres pour ${heures(àPoser)} à poser.` }
   if (dispo >= 1.15 * àPoser) return { ...m, id: 'éclaircies', emoji: '🌤️', texte: `Ça tient : ${heures(dispo)} libres pour ${heures(àPoser)} à poser.` }
@@ -180,9 +195,21 @@ export function météo(plan, objectifId, { semaine = {}, auj } = {}) {
   return { ...m, id: 'orage', emoji: '⛈️', texte: `Il manque ${heures(àPoser - dispo)} de temps libre avant l'arrivée.` }
 }
 
-// ---------- gestes sur une séance ou un jour ----------
-export const retirerSéance = (plan, id) => ({ ...plan, placements: plan.placements.filter(p => p.id !== id) })
-export const réglerSéance = (plan, id, champs) => ({ ...plan, placements: plan.placements.map(p => (p.id === id ? { ...p, ...champs, épinglé: true } : p)) })
+// ---------- séances en retard ----------
+// Passées, pas cochées : à cocher si elles ont été faites, ou à ramener à aujourd'hui. La plus récente d'abord.
+export function enRetard(plan, auj) {
+  const vivantes = new Set(plan.tâches.filter(vivante).map(t => t.id))
+  return plan.placements.filter(p => p.date < auj && attendue(p, auj) && vivantes.has(p.tâcheId)).sort((a, b) => b.date.localeCompare(a.date))
+}
+// Ces tâches viennent d'être reposées. S'il ne leur reste rien à poser, leurs séances en retard sont rattrapées : elles
+// quittent la liste et comptent comme manquées, comme quand Mon plan replanifie.
+export function rattraper(plan, tâcheIds, auj) {
+  const réal = réalisés(plan.sessions), soldées = new Set(plan.tâches.filter(t => tâcheIds.includes(t.id) && !resteÀPoser(plan, t, auj, réal)).map(t => t.id))
+  const retards = new Set(enRetard(plan, auj).filter(p => soldées.has(p.tâcheId)).map(p => p.id))
+  return retards.size ? { ...plan, placements: plan.placements.map(p => (retards.has(p.id) ? { ...p, état: 'manqué' } : p)) } : plan
+}
+
+// ---------- un jour, une semaine type ----------
 export function réglerJour(plan, date, minutes) {
   const { [date]: _ancien, ...reste } = plan.dispo.exceptions
   void _ancien
@@ -196,14 +223,4 @@ export function posableLe(plan, t, date, auj) {
   const gêne = t.prérequis.map(p => idx.get(p)).filter(p => p && vivante(p))
     .find(p => resteÀPoser(plan, p, auj, réal) > 0 || plan.placements.some(x => x.tâcheId === p.id && àVenir(x, auj) && x.date > date))
   return gêne ? `« ${gêne.titre} » doit être finie avant.` : ''
-}
-
-// Cocher une séance : le temps est enregistré ; la tâche se termine toute seule quand il ne reste rien à faire.
-export function cocher(plan, placementId, auj) {
-  const p = plan.placements.find(x => x.id === placementId)
-  if (!p || p.fait) return plan
-  const d = faireSéance(plan, placementId, p.minutes, auj)
-  const t = d.tâches.find(x => x.id === p.tâcheId)
-  if (t && vivante(t) && !t.validation && restantDe(t, réalisés(d.sessions)) === 0) { const r = terminer(d, t.id, { auj }); if (r.ok) return r.data }
-  return d
 }

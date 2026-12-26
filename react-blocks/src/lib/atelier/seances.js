@@ -1,98 +1,84 @@
-// Atelier — poser une séance de la durée voulue, la répéter chaque semaine, la décaler, repartir de zéro.
-// Fonctions pures sur le plan. Une répétition est une suite de séances ordinaires (même `série`) : chacune se coche,
-// se décale ou se retire seule, ou avec les suivantes. Le temps déjà fait n'est jamais touché.
-import { nouvelleTâche, uid, ajouter, écart, jour, lundi, heures, dateCourte, réaliséDe, DISPO_DÉFAUT } from '../plan/moteur.js'
-import { libre, àVenir } from './calendrier.js'
+// Atelier — poser une séance d'un toucher ou d'un trait, vider des jours, supprimer une tâche ou un objectif, repartir de zéro.
+// Fonctions pures sur le plan. Le temps déjà fait n'est jamais touché. La répétition est dans series.js.
+import { nouvelleTâche, réaliséDe, réalisés, restantDe, supprimerTâche, faireSéance, terminer, capacité, DISPO_DÉFAUT } from '../plan/moteur.js'
+import { libre, occupé, resteÀPoser, posableLe, enPlacement, rattraper, attendue, àVenir } from './calendrier.js'
 
-const pad = n => String(n).padStart(2, '0')
 const enMinutes = h => { const [a, b] = h.split(':').map(Number); return a * 60 + b }
-const enHeure = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
 
 // ---------- la tâche suit ses séances ----------
-// Poser plus de temps que prévu agrandit la tâche ; retirer ces séances lui rend sa durée d'origine. Si sa durée a été
-// changée à la main entre-temps (Mon plan, carte de tri), c'est cette nouvelle durée qui devient l'origine.
-function ajuster(plan, ids) {
+const CLOSES = ['terminée', 'abandonnée'], total = l => l.reduce((n, p) => n + Number(p.minutes), 0)
+
+// La durée. Poser plus de temps que prévu agrandit la tâche ; retirer ces séances lui rend sa durée d'origine. Si sa durée a
+// été changée à la main entre-temps (Mon plan, carte de tri), c'est cette nouvelle durée qui devient l'origine. Une séance en
+// retard reste comptée si elle l'était, mais n'agrandit jamais la tâche : reposer son temps ailleurs ne le compte pas deux fois.
+// Une tâche écrite dans un jour n'a pas d'origine (0) : elle dure ce que durent ses séances, ou une seule (`une`) s'il n'en
+// reste pas.
+// L'état. Une tâche close à qui l'on redonne une séance à venir redevient en cours ; répétée, une tâche d'un bloc se coupe.
+// `avant` retient ce qui a changé, pour le rendre quand il n'en reste rien.
+export function ajuster(plan, ids, auj) {
   const visées = new Set(ids)
   return {
     ...plan,
     tâches: plan.tâches.map(t => {
       if (!visées.has(t.id)) return t
-      const { agrandie, ...reste } = t
-      const origine = agrandie && agrandie.à === t.estimation ? agrandie.de : t.estimation
-      const besoin = réaliséDe(plan, t.id) + plan.placements.filter(p => p.tâcheId === t.id && p.épinglé && !p.fait && p.état !== 'manqué').reduce((n, p) => n + Number(p.minutes), 0)
-      return besoin > origine ? { ...reste, estimation: besoin, agrandie: { de: origine, à: besoin } } : { ...reste, estimation: origine }
+      const { agrandie, avant: noté, ...r } = t, fait = réaliséDe(plan, t.id)
+      const posées = plan.placements.filter(p => p.tâcheId === t.id && p.épinglé && attendue(p, auj)).sort((a, b) => a.date.localeCompare(b.date)), futures = posées.filter(p => p.date >= auj)
+      const suivie = !!agrandie && agrandie.à === t.estimation, origine = suivie ? agrandie.de : t.estimation
+      const besoin = suivie || futures.length ? Math.max(fait + total(futures), Math.min(t.estimation, fait + total(posées))) : 0
+      const une = origine ? 0 : posées.at(-1)?.minutes || agrandie?.une || t.estimation
+      r.estimation = Math.max(besoin, origine) || une
+      if (r.estimation > origine) r.agrandie = { de: origine, à: r.estimation, ...(une ? { une } : {}) }
+
+      const avant = { ...noté }
+      if (CLOSES.includes(t.statut) && futures.length && t.source?.type !== 'certification') { Object.assign(avant, { statut: t.statut, terminéeLe: t.terminéeLe || '', fait }); r.statut = 'en cours'; delete r.terminéeLe }
+      if (avant.bloc && !posées.some(p => p.série)) { r.fractionnable = false; delete avant.bloc }
+      if (avant.statut && !posées.length) {
+        // travaillée depuis, elle ne redevient pas ce qu'elle était
+        if (fait === avant.fait) { r.statut = avant.statut; if (avant.terminéeLe) r.terminéeLe = avant.terminéeLe }
+        for (const c of ['statut', 'terminéeLe', 'fait']) delete avant[c]
+      }
+      return Object.keys(avant).length ? { ...r, avant } : r
     }),
   }
 }
 
-// ---------- répétition ----------
-// Dates d'une répétition : les jours choisis (0 = dimanche), toutes les `toutes` semaines, de `du` à `au` inclus.
-export function occurrences({ du, jours, toutes = 1, au }) {
-  if (!jours?.length || !au || au < du) return []
-  const dates = [], choisis = new Set(jours)
-  for (let s = lundi(du); s <= au && dates.length < 400; s = ajouter(s, 7 * toutes)) {
-    for (let k = 0; k < 7; k++) { const d = ajouter(s, k); if (d >= du && d <= au && choisis.has(jour(d).getDay())) dates.push(d) }
+// Une tâche est finie quand tout son temps est fait et qu'aucune séance n'est attendue ; sa date est celle de la dernière
+// séance faite. Écrite dans un jour, elle n'existe que par ses séances : si la dernière est supprimée sans que rien n'ait été
+// fait, elle part aussi (rangée si d'anciennes séances comptent comme manquées), sinon elle reviendrait « à poser ».
+export function clore(plan, tâcheIds, auj) {
+  let p = plan
+  const closes = []
+  for (const id of new Set(tâcheIds)) {
+    const t = p.tâches.find(x => x.id === id), siennes = p.placements.filter(x => x.tâcheId === id), faites = p.sessions.filter(x => x.tâcheId === id).map(x => x.date).sort()
+    if (!t || CLOSES.includes(t.statut) || siennes.some(x => attendue(x, auj))) continue
+    if (faites.length) {
+      const r = restantDe(t, réalisés(p.sessions)) || t.validation ? null : terminer(p, id, { auj: faites.at(-1) })
+      if (r?.ok) { p = r.data; closes.push({ id, finie: true }) }
+    } else if (t.source?.directe) {
+      p = siennes.length ? { ...p, tâches: p.tâches.map(x => (x.id === id ? { ...x, statut: 'abandonnée' } : x)), placements: p.placements.map(x => (x.tâcheId === id ? { ...x, état: 'manqué' } : x)) } : supprimerTâche(p, id).data
+      closes.push({ id, finie: false })
+    }
   }
-  return dates
+  return { plan: p, closes }
 }
 
-// Jours où la séance ne tient pas dans le temps libre.
-export const débordements = (plan, dates, minutes) => dates.filter(d => libre(plan, d) < minutes)
-
-// Pose la même séance à toutes ces dates, pour une tâche existante ou une nouvelle (titre + objectif).
-export function poserSéances(plan, { tâcheId, titre, objectifId = '', minutes, heure = '', dates, auj = '' }) {
-  if (!dates.length || !(minutes > 0)) return { plan, tâcheId: null, ids: [] }
-  let p = plan, t = plan.tâches.find(x => x.id === tâcheId)
-  if (!t) {
-    const o = plan.objectifs.find(x => x.id === objectifId)
-    t = nouvelleTâche({ titre: titre.trim(), objectifId: o ? o.id : '', estimation: minutes, fractionnable: minutes > 45, horizon: o?.horizon || 'court', source: { type: 'atelier' } })
-    p = { ...p, tâches: [...p.tâches, t] }
-  }
-  const série = dates.length > 1 ? uid() : null
-  const neuves = dates.map(date => ({ id: uid(), tâcheId: t.id, date, minutes, état: 'confirmé', épinglé: true, fait: false, ...(heure ? { heure } : {}), ...(série ? { série } : {}) }))
-  p = {
-    ...p,
-    // posée à la main : les séances que Mon plan avait prévues pour cette tâche sont remplacées
-    placements: [...p.placements.filter(x => x.tâcheId !== t.id || x.épinglé || x.fait || x.date < auj), ...neuves],
-    tâches: série ? p.tâches.map(x => (x.id === t.id ? { ...x, fractionnable: true } : x)) : p.tâches,
-  }
-  return { plan: ajuster(p, [t.id]), tâcheId: t.id, ids: neuves.map(x => x.id) }
-}
-
-// ---------- une séance, ou celle-ci et les suivantes ----------
-export function suite(plan, id, portée = 'une') {
+// Cocher une séance. Une séance en retard a été faite le jour où elle était prévue : c'est là que son temps est enregistré.
+export function cocher(plan, id, auj) {
   const p = plan.placements.find(x => x.id === id)
-  if (!p) return []
-  if (portée !== 'suite' || !p.série) return [p]
-  return plan.placements.filter(x => x.série === p.série && !x.fait && x.état !== 'manqué' && x.date >= p.date).sort((a, b) => a.date.localeCompare(b.date))
-}
-export function rangDans(plan, p) {
-  if (!p.série) return null
-  const s = plan.placements.filter(x => x.série === p.série).sort((a, b) => a.date.localeCompare(b.date))
-  return s.length > 1 ? { rang: s.findIndex(x => x.id === p.id) + 1, sur: s.length, suivantes: suite(plan, p.id, 'suite').length } : null
+  if (!p || p.fait) return plan
+  return clore(ajuster(faireSéance(plan, id, p.minutes, p.date < auj ? p.date : auj), [p.tâcheId], auj), [p.tâcheId], auj).plan
 }
 
-const modifier = (plan, séances, fn) => { const ids = new Set(séances.map(x => x.id)); return { ...plan, placements: plan.placements.map(x => (ids.has(x.id) ? { ...x, ...fn(x), épinglé: true } : x)) } }
+// De combien ce jour dépasse-t-il le temps qu'on lui a donné ?
+export const débordeDe = (plan, date) => Math.max(0, occupé(plan, date) - capacité(plan.dispo, date))
 
-// Décaler : d'un nombre de jours (dans la semaine, ou de semaine en semaine) et/ou de minutes dans la journée.
-export function décaler(plan, id, { jours = 0, minutes = 0 }, portée, auj) {
-  const s = suite(plan, id, portée)
-  if (!s.length) return { plan, raison: 'Séance introuvable.' }
-  if (ajouter(s[0].date, jours) < auj) return { plan, raison: 'Ce serait dans le passé.' }
-  const début = x => enMinutes(x.heure || plan.dispo.heure || DISPO_DÉFAUT.heure) + minutes
-  if (minutes && s.some(x => début(x) < 0 || début(x) + Number(x.minutes) > 1440)) return { plan, raison: 'La séance sortirait de la journée.' }
-  return { plan: modifier(plan, s, x => ({ date: ajouter(x.date, jours), ...(minutes ? { heure: enHeure(début(x)) } : {}) })), nombre: s.length }
-}
-export const décalerAu = (plan, id, date, portée, auj) => { const p = plan.placements.find(x => x.id === id); return p ? décaler(plan, id, { jours: écart(p.date, date) }, portée, auj) : { plan, raison: 'Séance introuvable.' } }
-
-// Changer l'heure ou la durée.
-export function régler(plan, id, champs, portée) {
-  const s = suite(plan, id, portée), p = modifier(plan, s, () => champs)
-  return champs.minutes ? ajuster(p, s.map(x => x.tâcheId)) : p
-}
-export function retirer(plan, id, portée) {
-  const s = suite(plan, id, portée), ids = new Set(s.map(x => x.id))
-  return { plan: ajuster({ ...plan, placements: plan.placements.filter(x => !ids.has(x.id)) }, s.map(x => x.tâcheId)), nombre: s.length }
+// ---------- poser une tâche nouvelle ----------
+// Écrite dans un jour du calendrier : la tâche est créée avec sa séance, et marquée `directe` (elle partira avec la dernière).
+export function poserNouvelle(plan, { titre, objectifId = '', minutes, heure = '', date }) {
+  const o = plan.objectifs.find(x => x.id === objectifId), t = nouvelleTâche({ titre: titre.trim(), objectifId: o ? o.id : '', estimation: minutes, fractionnable: minutes > 45, horizon: o?.horizon || 'court', source: { type: 'atelier', directe: true }, agrandie: { de: 0, à: minutes, une: minutes } })
+  const p = enPlacement({ tâcheId: t.id, date, minutes, heure })
+  const suivant = { ...plan, tâches: [...plan.tâches, t], placements: [...plan.placements, p] }
+  return { plan: suivant, id: p.id, minutes, déborde: débordeDe(suivant, date) }
 }
 
 // Une autre séance à la même heure ce jour-là ? (seulement entre séances qui ont une heure)
@@ -103,6 +89,57 @@ export function chevauche(plan, p) {
   return autre ? plan.tâches.find(t => t.id === autre.tâcheId)?.titre || null : null
 }
 
+// ---------- poser d'un toucher ----------
+// Ce qui reste à poser de la tâche, limité à la place libre si elle peut se couper. S'il ne reste rien, c'est une séance de
+// plus : la tâche s'agrandit d'autant. Un jour trop plein n'est pas refusé : `déborde` le dit.
+export function poserIci(plan, tâcheId, date, { heure, minutes, auj }) {
+  const t = plan.tâches.find(x => x.id === tâcheId)
+  if (!t) return { plan, raison: 'Tâche introuvable.' }
+  if (date < auj) return { plan, raison: 'Ce jour est passé.' }
+  const place = libre(plan, date), reste = resteÀPoser(plan, t, auj), dernière = plan.placements.filter(p => p.tâcheId === t.id).sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+  const voulu = minutes || reste || dernière?.minutes || Math.min(t.estimation, plan.dispo.séanceMax)
+  let m = voulu
+  if (!minutes && reste && t.fractionnable) {
+    m = Math.min(voulu, 240, place >= 15 ? place : plan.dispo.séanceMax)
+    if (voulu - m > 0 && voulu - m < 15 && m >= 30) m = voulu - 15      // pas de miette à poser ensuite
+  }
+  const p = enPlacement({ tâcheId, date, minutes: m, heure }), gêne = posableLe(plan, t, date, auj)
+  const posée = ajuster({ ...plan, placements: [...plan.placements, p] }, [tâcheId], auj), suivant = reste ? rattraper(posée, [tâcheId], auj) : posée
+  return { plan: suivant, id: p.id, minutes: m, déborde: débordeDe(suivant, date), reste: resteÀPoser(suivant, suivant.tâches.find(x => x.id === tâcheId), auj), gêne }
+}
+
+// ---------- supprimer ----------
+// Vide ces jours de leurs séances à venir. Celles que Mon plan a calculées (non épinglées) restent : il les replacerait.
+export function viderJours(plan, dates, auj) {
+  const d = new Set(dates), idx = new Set(plan.tâches.map(t => t.id)), là = plan.placements.filter(p => d.has(p.date) && àVenir(p, auj) && idx.has(p.tâcheId))
+  const parties = là.filter(p => p.épinglé), ids = new Set(parties.map(p => p.id)), tâches = parties.map(p => p.tâcheId)
+  const r = clore(ajuster({ ...plan, placements: plan.placements.filter(p => !ids.has(p.id)) }, tâches, auj), tâches, auj)
+  return { plan: r.plan, nombre: parties.length, restent: là.length - parties.length }
+}
+
+// Une tâche : ses séances à venir partent avec elle. Si du temps y est enregistré, elle est rangée (« abandonnée ») pour
+// garder l'historique, et ses séances passées non cochées sont comptées comme manquées ; sinon elle disparaît.
+export function enleverTâche(plan, id, auj) {
+  const r = supprimerTâche(plan, id)
+  if (r.ok) return { plan: r.data, gardée: false }
+  if (!plan.tâches.some(t => t.id === id)) return { plan, raison: r.raison }
+  const placements = plan.placements.filter(p => p.tâcheId !== id || !àVenir(p, auj)).map(p => (p.tâcheId === id && !p.fait && p.état !== 'manqué' ? { ...p, état: 'manqué' } : p))
+  const p = ajuster({ ...plan, placements }, [id], auj)
+  return { plan: { ...p, tâches: p.tâches.map(t => (t.id === id ? { ...t, statut: 'abandonnée' } : t)) }, gardée: true }
+}
+
+// Un objectif et ses tâches. Celles où du temps est enregistré sont rangées sans objectif : le temps fait reste dans les
+// bilans. Côté Atelier, le sujet et ses idées redeviennent libres, et les jours réservés à cet objectif aussi.
+export function enleverObjectif(plan, atelier, id, auj) {
+  let p = plan, gardées = 0
+  const siennes = plan.tâches.filter(t => t.objectifId === id)
+  for (const t of siennes) { const r = enleverTâche(p, t.id, auj); p = r.plan; if (r.gardée) gardées++ }
+  p = { ...p, objectifs: p.objectifs.filter(o => o.id !== id), tâches: p.tâches.map(t => (t.objectifId === id ? { ...t, objectifId: '' } : t)) }
+  const rythme = Object.fromEntries(Object.entries(atelier.rythme).map(([j, r]) => [j, r?.objectifId === id ? { ...r, objectifId: '' } : r]))
+  const ids = new Set(siennes.map(t => t.id)), idées = atelier.idées.map(i => (ids.has(i.tâcheId) ? { ...i, tâcheId: null } : i))
+  return { plan: p, atelier: { ...atelier, rythme, idées, sujets: atelier.sujets.map(s => (s.objectifId === id ? { ...s, objectifId: null } : s)) }, tâches: siennes.length, gardées }
+}
+
 // ---------- repartir de zéro ----------
 // Retire les séances à venir (de tout, ou d'un objectif). Les séances passées non cochées quittent le calendrier mais
 // restent comptées comme manquées dans les bilans. Objectifs, tâches et temps fait restent.
@@ -111,7 +148,9 @@ export function réinitialiser(plan, atelier, { objectifId = '*', jours = false,
   const visée = p => siennes.has(p.tâcheId) && !p.fait && p.état !== 'manqué'
   const futures = plan.placements.filter(p => visée(p) && p.date >= auj)
   const placements = plan.placements.filter(p => !(visée(p) && p.date >= auj)).map(p => (visée(p) ? { ...p, état: 'manqué' } : p))
-  let p = ajuster({ ...plan, placements }, [...siennes]), a = atelier
+  // la durée suit ; une tâche dont tout est fait est finie. Les autres restent, « à poser »
+  const suivies = ajuster({ ...plan, placements }, [...siennes], auj), faites = new Set(plan.sessions.map(x => x.tâcheId))
+  let p = clore(suivies, [...siennes].filter(id => faites.has(id)), auj).plan, a = atelier
   if (jours) { p = { ...p, dispo: { ...p.dispo, exceptions: Object.fromEntries(Object.entries(p.dispo.exceptions).filter(([d]) => d < auj)) } }; a = { ...a, jours: {} } }
   if (rythme) { p = { ...p, dispo: { ...p.dispo, semaine: [...DISPO_DÉFAUT.semaine] } }; a = { ...a, rythme: {} } }
   return { plan: p, atelier: a, retirées: futures.length }
@@ -127,9 +166,3 @@ const NOMS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'sa
 export const heureFr = h => { const [a, b] = h.split(':'); return `${+a} h${b === '00' ? '' : ` ${b}`}` }   // 18:00 → 18 h
 const enListe = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`)
 export const joursEnMots = jours => enListe([1, 2, 3, 4, 5, 6, 0].filter(j => jours.includes(j)).map(j => NOMS[j]))
-export function décrireSéances({ dates, minutes, heure, jours, toutes }) {
-  const h = heure ? ` à ${heureFr(heure)}` : ''
-  if (!dates.length) return ''
-  if (!jours) return `${heures(minutes)}, ${dateCourte(dates[0])}${h}`
-  return `${dates.length} séance${dates.length > 1 ? 's' : ''} de ${heures(minutes)}, ${toutes === 2 ? 'une semaine sur deux : ' : ''}chaque ${joursEnMots(jours)}${h}, ${dates.length > 1 ? `du ${dateCourte(dates[0])} au ${dateCourte(dates.at(-1))} (${heures(dates.length * minutes)} en tout)` : `le ${dateCourte(dates[0])}`}`
-}
