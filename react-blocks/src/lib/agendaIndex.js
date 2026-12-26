@@ -33,7 +33,7 @@ export function construireIndex(lire, foyer, auj) {
       const c = (t.cartes || []).find(x => x.id === ev.carteId)
       if (c?.archivé) return
       if (c?.récurrence && ev.date === auj) quotidiennesDuJour.add(c.id)
-      ajouter(ev.date, { type: c?.récurrence ? 'quotidienne' : 'planifiée', espace: étiquette, titre: ev.texte || c?.texte || 'Tâche', fait: faiteLe(c, ev.date), lien: `/taches/${espace}${ev.carteId ? `?carte=${ev.carteId}` : ''}` })
+      ajouter(ev.date, { type: c?.récurrence ? 'quotidienne' : 'planifiée', espace: étiquette, évId: c?.récurrence ? null : ev.id, espaceId: espace, titre: ev.texte || c?.texte || 'Tâche', fait: faiteLe(c, ev.date), lien: `/taches/${espace}${ev.carteId ? `?carte=${ev.carteId}` : ''}` })
     })
     // Tâches quotidiennes (et hebdomadaires du jour) pas encore recopiées
     // dans la timeline : elles comptent aussi pour aujourd'hui.

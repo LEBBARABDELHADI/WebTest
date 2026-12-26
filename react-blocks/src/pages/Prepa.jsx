@@ -84,7 +84,7 @@ export default function Prépa() {
     prépa.id === 'aws' && { emoji: '📅', titre: 'Plan 1 h par jour', détail: 'Séances du jour, révisions, examens blancs', lien: `/certification/${espace}` },
     prépa.id === 'aws' && { emoji: '📚', titre: 'Set SOA-C03', détail: '197 questions : réponse, explication, console, discussion', lien: `/set/soa-c03/${espace}` },
     { emoji: '🃏', titre: 'Réviser mes cartes', détail: `${cartes.length} cartes · ${dues.length} à revoir`, lien: `${M}?action=reviser&${modèles(prépa.paquets)}` },
-    objectif && { emoji: '📝', titre: 'Examen blanc', détail: `${objectif.questions} q. · ${objectif.minutes} min · pondéré`, lien: `${M}?action=examen&objectif=${objectif.id}` },
+    objectif && { emoji: '📝', titre: 'Examen de mes cartes', détail: `${objectif.questions} q. · ${objectif.minutes} min · pondéré`, lien: `${M}?action=examen&objectif=${objectif.id}` },
     { emoji: '📕', titre: 'Carnet d\'erreurs', détail: `${cartes.filter(c => c.carnet).length} dedans · ${carnet.length} aujourd'hui`, lien: `${M}?action=carnet` },
     { emoji: '📊', titre: 'Progrès et plan', détail: 'Domaines, courbe, plan de révision', lien: `${M}?action=objectifs` },
     prépa.labo && { emoji: '🧪', titre: 'Labos pratiques', détail: 'Tâches chronométrées + vérification', lien: `${M}?action=labo&modele=${prépa.labo}` },

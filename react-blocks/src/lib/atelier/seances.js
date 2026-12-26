@@ -62,11 +62,21 @@ export function clore(plan, tâcheIds, auj) {
   return { plan: p, closes }
 }
 
+// Temps déjà chronométré ce jour-là pour cette tâche et pas encore attribué à une séance de ce jour : cocher ne le compte pas
+// deux fois. (Une séance cochée en avance s'ajoute, elle.)
+function déjàChronométré(plan, tâcheId, date) {
+  const duJour = plan.sessions.filter(s => s.tâcheId === tâcheId && s.date === date), libre = duJour.filter(s => !s.placementId).reduce((n, s) => n + Number(s.minutes), 0)
+  const attribué = plan.placements.filter(p => p.tâcheId === tâcheId && p.date === date && p.fait).reduce((n, p) => n + Math.max(0, Number(p.minutes) - duJour.filter(s => s.placementId === p.id).reduce((m, s) => m + Number(s.minutes), 0)), 0)
+  return Math.max(0, libre - attribué)
+}
+
 // Cocher une séance. Une séance en retard a été faite le jour où elle était prévue : c'est là que son temps est enregistré.
 export function cocher(plan, id, auj) {
   const p = plan.placements.find(x => x.id === id)
   if (!p || p.fait) return plan
-  return clore(ajuster(faireSéance(plan, id, p.minutes, p.date < auj ? p.date : auj), [p.tâcheId], auj), [p.tâcheId], auj).plan
+  const le = p.date < auj ? p.date : auj, d = faireSéance(plan, id, p.date === le ? Math.max(0, p.minutes - déjàChronométré(plan, p.tâcheId, le)) : p.minutes, le)
+  const commencée = { ...d, tâches: d.tâches.map(t => (t.id === p.tâcheId && t.statut === 'à faire' ? { ...t, statut: 'en cours' } : t)) }
+  return clore(ajuster(commencée, [p.tâcheId], auj), [p.tâcheId], auj).plan
 }
 
 // De combien ce jour dépasse-t-il le temps qu'on lui a donné ?

@@ -89,7 +89,7 @@ export default function Objectifs({ T, data, espace, onAjouter, onModifier, onSu
               </div>
               <p style={{ fontSize: '12.5px', color: T.textMuted, margin: '2px 0 10px' }}>{dateFr(o.date)} · {o.questions} questions · {o.minutes} min · réussite {pourcent(o.seuil)}</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <button onClick={() => onExamen(o)} style={bouton}>📝 Examen blanc</button>
+                <button onClick={() => onExamen(o)} style={bouton}>📝 Examen de mes cartes</button>
                 <button onClick={() => setPlanDe(planDe === o.id ? null : o.id)} style={bouton} aria-expanded={planDe === o.id}>🗓️ Plan de révision</button>
                 <button onClick={() => setDomainesDe(domainesDe === o.id ? null : o.id)} style={bouton} aria-expanded={domainesDe === o.id}>🧩 Domaines et paquets</button>
                 <button onClick={() => { if (window.confirm(`Supprimer l'objectif « ${o.nom} » ?`)) onSupprimer(o.id) }} style={{ ...bouton, color: T.danger }}>Supprimer</button>

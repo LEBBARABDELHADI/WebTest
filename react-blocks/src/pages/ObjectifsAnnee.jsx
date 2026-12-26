@@ -9,7 +9,7 @@ import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import { useDonnéesFoyer } from '../lib/donneesFoyer'
 import { aujourdhuiLocal } from '../lib/habitudes'
 import {
-  usePilotage, uid, avancement, rythme, partÉcoulée, trimestreDe, MODÈLES, depuisModèle, SOURCES,
+  usePilotage, uid, planLocal, avancement, rythme, partÉcoulée, trimestreDe, MODÈLES, depuisModèle, SOURCES,
   TYPES_ÉCHÉANCE, prochainesÉchéances, compte, urgence, dateCourte,
 } from '../lib/pilotage'
 
@@ -43,6 +43,8 @@ export default function ObjectifsAnnee() {
   const sourceDevinée = m => {
     const s = { ...m.source }
     if (s.type === 'examen') {
+      const duPlan = espaces.flatMap(({ espace: e }) => planLocal(e).objectifs.map(o => ({ ...o, e }))).find(o => /aws|cloudops|soa/i.test(o.titre))
+      if (duPlan) return { type: 'plan', espace: duPlan.e, id: duPlan.id }
       const trouvé = espaces.flatMap(({ espace: e }) => (lire('memoriser', e).objectifs || []).map(o => ({ ...o, e }))).find(o => o.préset === 'aws-cloudops' || /aws|cloudops|soa/i.test(o.nom))
       return trouvé ? { type: 'examen', espace: trouvé.e, id: trouvé.id } : { type: 'étapes' }
     }
@@ -54,7 +56,7 @@ export default function ObjectifsAnnee() {
     return s
   }
   const ajouterObjectif = m => {
-    const o = m ? { ...depuisModèle(m, année), source: sourceDevinée(m) } : { id: uid(), année, emoji: '🎯', titre: 'Nouvel objectif', pourquoi: '', source: { type: 'étapes' }, étapes: [] }
+    const o = m?.duPlan ? { id: uid(), année, emoji: m.type === 'certification' ? '🎓' : '🎯', titre: m.titre, pourquoi: '', source: { type: 'plan', espace: m.duPlan, id: m.id }, étapes: [] } : m ? { ...depuisModèle(m, année), source: sourceDevinée(m) } : { id: uid(), année, emoji: '🎯', titre: 'Nouvel objectif', pourquoi: '', source: { type: 'étapes' }, étapes: [] }
     setPilotage(d => ({ ...d, objectifs: [...d.objectifs, o] }))
     setAjout(false)
     if (!m) setÉdition(o.id)
@@ -103,6 +105,13 @@ export default function ObjectifsAnnee() {
           <section style={{ ...S.carte, borderColor: T.accent }} aria-labelledby="t-modeles">
             <h2 id="t-modeles" style={S.titre}>Choisis un modèle (tu pourras tout modifier) <button onClick={() => setAjout(false)} style={{ marginLeft: 'auto', border: 'none', background: 'transparent', color: T.textMuted, cursor: 'pointer', fontSize: 13 }}>Fermer</button></h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 8 }}>
+              {espaces.flatMap(({ espace: e }) => planLocal(e).objectifs.map(x => ({ ...x, duPlan: e }))).filter(x => !objectifs.some(o => o.source?.type === 'plan' && o.source.id === x.id)).map(x => (
+                <button key={`${x.duPlan}-${x.id}`} onClick={() => ajouterObjectif(x)} style={{ textAlign: 'left', padding: 12, borderRadius: 12, border: `1px solid ${T.accent}`, background: T.bg, color: T.text, cursor: 'pointer' }}>
+                  <span style={{ fontSize: 22 }}>🧭</span>
+                  <strong style={{ display: 'block', fontSize: 14.5, margin: '4px 0 2px' }}>{x.titre}</strong>
+                  <span style={{ fontSize: 12.5, color: T.textMuted }}>Depuis Planification : suivi tout seul{x.échéance ? `, pour le ${dateCourte(x.échéance)}` : ''}</span>
+                </button>
+              ))}
               {MODÈLES.map(m => {
                 const déjà = objectifs.some(o => o.titre === m.titre)
                 return (
@@ -202,8 +211,9 @@ function AjoutÉtape({ S, q, onAjouter }) {
 
 function EditeurObjectif({ T, S, o, lire, espaces, onModifier, onSupprimer, onFermer }) {
   const s = o.source || { type: 'étapes' }
-  const choix = { examen: [], paquet: [], habitude: [], étiquette: [] }
+  const choix = { plan: [], examen: [], paquet: [], habitude: [], étiquette: [] }
   espaces.forEach(({ espace: e, nom }) => {
+    planLocal(e).objectifs.forEach(x => choix.plan.push({ espace: e, id: x.id, nom: `${x.titre} (${nom})` }))
     const m = lire('memoriser', e)
     ;(m.objectifs || []).forEach(x => choix.examen.push({ espace: e, id: x.id, nom: `${x.nom} (${nom})` }))
     ;(m.paquets || []).forEach(x => choix.paquet.push({ espace: e, id: x.id, nom: `${x.nom} (${nom})` }))
@@ -284,14 +294,14 @@ function DatesImportantes({ T, S, pilotage, setPilotage, lire, foyer, auj }) {
   return (
     <section id="dates" style={{ ...S.carte, marginTop: 20, scrollMarginTop: 16 }} aria-labelledby="t-dates">
       <h2 id="t-dates" style={S.titre}>📌 Dates à ne pas manquer</h2>
-      <p style={{ ...S.discret, marginBottom: 10 }}>Passeport, titre de séjour, rendez-vous en préfecture… La plus proche s'affiche dans « Ma journée ». Les examens de Mémoriser sont ajoutés tout seuls.</p>
+      <p style={{ ...S.discret, marginBottom: 10 }}>Passeport, titre de séjour, rendez-vous en préfecture… La plus proche s'affiche dans « Aujourd'hui ». Les examens de Mémoriser et les objectifs de Planification sont ajoutés tout seuls.</p>
       {toutes.map(e => {
         const u = urgence(e.date, auj)
         const couleur = u === 'forte' ? T.danger : u === 'moyenne' ? '#c98a00' : T.textMuted
         return (
           <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: `1px solid ${T.border}` }}>
             <span style={{ fontSize: 20 }}>{TYPES_ÉCHÉANCE[e.type]?.emoji || '📌'}</span>
-            <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: 14.5 }}>{e.titre}</strong><span style={{ fontSize: 12.5, color: T.textMuted }}>{dateCourte(e.date)} {e.date.slice(0, 4)} · {TYPES_ÉCHÉANCE[e.type]?.nom}{e.lien ? ' · depuis Mémoriser' : ''}</span></span>
+            <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: 14.5 }}>{e.titre}</strong><span style={{ fontSize: 12.5, color: T.textMuted }}>{dateCourte(e.date)} {e.date.slice(0, 4)} · {TYPES_ÉCHÉANCE[e.type]?.nom || 'Objectif'}{e.lien ? ` · depuis ${e.lien.startsWith('/plan/') ? 'Planification' : 'Mémoriser'}` : ''}</span></span>
             <strong style={{ fontFamily: grotesk, color: couleur }}>{compte(e.date, auj)}</strong>
             {!e.lien && <BoutonIcone icon="corbeille" title="Supprimer" couleur={T.danger} taille={14} onClick={() => retirer(e.id)} />}
           </div>

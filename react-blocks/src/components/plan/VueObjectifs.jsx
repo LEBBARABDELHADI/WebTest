@@ -220,7 +220,7 @@ export default function VueObjectifs({ ctx, tâcheOuverte, setTâcheOuverte, anc
               <div style={{ ...S.méta, margin: '2px 0 6px' }}>{tâches.length} tâche{tâches.length > 1 ? 's' : ''} · {heures(fait)} / {heures(tot)}{o?.échéance ? ` · échéance ${dateCourte(o.échéance)}` : ''}</div>
               <Barre T={T} valeur={fait} max={tot} couleur="#2e9e6b" label={`Avancement ${o?.titre || ''}`} />
             </button>
-            {alerte && <p style={{ fontSize: 13, color: '#e2574c', margin: '8px 0 0' }}>🔴 {alerte.texte} Arbitrages dans Aujourd'hui ou Certifications.</p>}
+            {alerte && <p style={{ fontSize: 13, color: '#e2574c', margin: '8px 0 0' }}>🔴 {alerte.texte} Tes choix sont en haut de la page.</p>}
             {!replié && ordreAffiché(tâches).map(t => <LigneTâche key={t.id} ctx={ctx} t={t} ouverte={tâcheOuverte === t.id} basculer={() => basculer(t.id)} />)}
             {!replié && <button onClick={() => ctx.nouvelleTâche(o?.id || '')} style={{ ...S.petit, marginTop: 8, width: '100%', borderStyle: 'dashed' }}>＋ Ajouter une tâche {o ? 'à cet objectif' : 'perso'}</button>}
           </section>

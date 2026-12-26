@@ -322,6 +322,21 @@ function NouvelleSection({ T, onCréer }) {
   )
 }
 
+// Poser une carte sur un jour, sans lui donner d'échéance. Le jour se voit dans l'Agenda et dans « Aujourd'hui ».
+function PlanifierJour({ T, auj, jours, ajouter, retirer }) {
+  const [date, setDate] = useState(auj)
+  const dit = d => new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <div role="group" aria-label="Planifier un jour" style={{ marginTop: '8px', padding: '10px', borderRadius: '10px', background: T.surface2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
+        <input type="date" aria-label="Jour" min={auj} value={date} onChange={e => setDate(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, minHeight: '44px', padding: '0 10px', borderRadius: '10px', border: `1px solid ${T.border}`, background: T.bg, color: T.text, fontSize: '16px' }} />
+        <button onClick={() => ajouter(date)} disabled={!date || jours.some(ev => ev.date === date)} style={{ minHeight: '44px', padding: '0 14px', borderRadius: '10px', border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 700, cursor: 'pointer', opacity: !date || jours.some(ev => ev.date === date) ? 0.5 : 1 }}>Planifier</button>
+      </div>
+      {jours.map(ev => <button key={ev.id} onClick={() => retirer(ev.id)} aria-label={`Retirer du ${dit(ev.date)}`} style={{ minHeight: '44px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 12px', borderRadius: '10px', border: `1px solid ${T.border}`, background: T.surface, color: T.text, fontSize: '14px', cursor: 'pointer' }}><span>📅 {dit(ev.date)}</span><span aria-hidden="true">✕</span></button>)}
+    </div>
+  )
+}
+
 export default function Taches() {
   const { espace: espaceParam } = useParams()
   const config = ESPACES[espaceParam] || ESPACES.perso
@@ -338,7 +353,7 @@ export default function Taches() {
   const [colonneÉditionId, setColonneÉditionId] = useState(null)
   const [titreÉdition, setTitreÉdition] = useState('')
   const [messageImport, setMessageImport] = useState('')
-  const [jourSélectionné, setJourSélectionné] = useState(() => new Date().toISOString().slice(0, 10))
+  const [planifierId, setPlanifierId] = useState(null)      // carte dont on choisit le jour
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '')
   const [tokenSaisi, setTokenSaisi] = useState('')
   const [statutSync, setStatutSync] = useState(token ? 'chargement' : 'lecture')
@@ -367,10 +382,6 @@ export default function Taches() {
       const raw = localStorage.getItem('react-blocs-sections-masquees')
       return raw ? JSON.parse(raw) : []
     } catch { return [] }
-  })
-  const [moisAffiché, setMoisAffiché] = useState(() => {
-    const d = new Date()
-    return { année: d.getFullYear(), mois: d.getMonth() }
   })
   const [peutAnnuler, setPeutAnnuler] = useState(false)
   const dragCarte = useRef(null)
@@ -729,13 +740,6 @@ export default function Taches() {
     setData(d => ({ ...d, timeline: d.timeline.filter(ev => ev.id !== id) }))
   }
 
-  const onDropTimeline = date => {
-    if (dragCarte.current) {
-      ajouterÉvénementTimeline(dragCarte.current, date)
-      dragCarte.current = null
-    }
-  }
-
   const ajouterColonne = (titre, couleur) => {
     const nom = titre.trim()
     if (!nom) return
@@ -966,29 +970,6 @@ export default function Taches() {
 
   const aujourdhuiISO = new Date().toISOString().slice(0, 10)
   const vertLivraison = mode === 'light' ? '#15803d' : '#4ade80'
-  const jours = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() + i)
-    return {
-      iso: d.toISOString().slice(0, 10),
-      label: d.toLocaleDateString('fr-FR', { weekday: 'short' }),
-      num: d.getDate(),
-    }
-  })
-
-  const premierJourMois = new Date(moisAffiché.année, moisAffiché.mois, 1)
-  const nbJoursMois = new Date(moisAffiché.année, moisAffiché.mois + 1, 0).getDate()
-  const décalageDébut = (premierJourMois.getDay() + 6) % 7 // lundi = 0
-  const grilleMois = [
-    ...Array.from({ length: décalageDébut }, () => null),
-    ...Array.from({ length: nbJoursMois }, (_, j) => {
-      const d = new Date(moisAffiché.année, moisAffiché.mois, j + 1)
-      return { iso: d.toISOString().slice(0, 10), num: j + 1 }
-    }),
-  ]
-  const nomMois = new Date(moisAffiché.année, moisAffiché.mois, 1)
-    .toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-
   // Même définition que l'accueil (lib/aujourdhui.js).
   const {
     enRetard: cartesEnRetard, échéance: cartesÉchéanceAujourdhui, colonne: cartesColonneAujourdhui,
@@ -1195,7 +1176,7 @@ export default function Taches() {
                   {colonneTerminée && (
                     <BoutonIcone icon="checklist" title="Déplacer vers Terminé" couleur={colonneTerminée.couleur} taille={12} onClick={() => déplacerCarte(ev.carteId, colonneTerminée.id)} />
                   )}
-                  <BoutonIcone icon="x" title="Retirer de la timeline" taille={11} onClick={() => supprimerÉvénementTimeline(ev.id)} />
+                  <BoutonIcone icon="x" title="Retirer d'aujourd'hui" taille={11} onClick={() => supprimerÉvénementTimeline(ev.id)} />
                 </div>
               ))}
             </div>
@@ -1584,7 +1565,7 @@ export default function Taches() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
                             <BoutonIcone icon="crayon" title="Modifier" onClick={() => démarrerÉdition(carte)} taille={14} />
                             <BoutonIcone icon="archive" title="Archiver" couleur={T.danger} onClick={() => archiverCarte(carte.id)} taille={14} />
-                            <BoutonIcone icon="calendrier" title="Ajouter au jour sélectionné" couleur={T.accent} onClick={() => ajouterÉvénementTimeline(carte.id, jourSélectionné)} taille={14} />
+                            <BoutonIcone icon="calendrier" title="Planifier un jour" couleur={T.accent} onClick={() => setPlanifierId(x => (x === carte.id ? null : carte.id))} taille={14} />
                             <BoutonIcone icon="chevronHaut" title="Monter" taille={14} onClick={() => réordonnerCarte(carte.id, -1)} />
                             <BoutonIcone icon="chevronBas" title="Descendre" taille={14} onClick={() => réordonnerCarte(carte.id, 1)} />
                             <button
@@ -1598,6 +1579,7 @@ export default function Taches() {
                               <Icon nom="chevronBas" taille={12} style={{ transform: détailsId === carte.id ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />
                             </button>
                           </div>
+                          {planifierId === carte.id && <PlanifierJour T={T} auj={aujourdhuiISO} jours={data.timeline.filter(ev => ev.carteId === carte.id && ev.date >= aujourdhuiISO)} ajouter={date => ajouterÉvénementTimeline(carte.id, date)} retirer={supprimerÉvénementTimeline} />}
 
                           {détailsId === carte.id && (
                             <div style={{ marginTop: '4px', paddingTop: '10px', borderTop: `1px solid ${T.border}`, display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1697,7 +1679,7 @@ export default function Taches() {
                                 </select>
                                 {carte.récurrence && (
                                   <p style={{ fontSize: '10px', color: T.textMuted, margin: '5px 0 0' }}>
-                                    Se replanifie automatiquement dans la timeline à chaque ouverture.
+                                    Se replanifie automatiquement dans l'Agenda à chaque ouverture.
                                   </p>
                                 )}
                               </div>
@@ -1749,151 +1731,6 @@ export default function Taches() {
           )
         })}
         <NouvelleSection T={T} onCréer={ajouterColonne} />
-      </div>
-
-      <div style={{ maxWidth: '560px', margin: '30px auto 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 4px' }}>
-          <Icon nom="calendrier" taille={16} style={{ color: T.accent }} />
-          <h2 style={{ fontFamily: grotesk, fontSize: '14px', fontWeight: 600, color: T.text, margin: 0 }}>Timeline</h2>
-        </div>
-        <p style={{ color: T.textMuted, fontSize: '12px', margin: '0 0 14px', lineHeight: '1.5' }}>
-          Sélectionne un jour, puis touche l'icône calendrier d'une carte (ou glisse-la ici sur ordinateur).
-        </p>
-
-        <div style={{
-          display: 'flex', gap: '7px', overflowX: 'auto', padding: '2px 2px 12px',
-          scrollSnapType: 'x proximity', WebkitOverflowScrolling: 'touch',
-        }}>
-          {jours.map(jour => {
-            const nbÉvénements = data.timeline.filter(ev => ev.date === jour.iso).length
-            const estAujourdhui = jour.iso === aujourdhuiISO
-            const estSélectionné = jour.iso === jourSélectionné
-            return (
-              <button
-                key={jour.iso}
-                onClick={() => setJourSélectionné(jour.iso)}
-                style={{
-                  minWidth: '50px', flexShrink: 0, scrollSnapAlign: 'start',
-                  background: estSélectionné ? T.accent : T.surface,
-                  border: estSélectionné ? `1px solid ${T.accent}` : estAujourdhui ? `1px dashed ${T.accent}` : `1px solid ${T.border}`,
-                  borderRadius: '10px', padding: '8px 4px', cursor: 'pointer',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
-                }}
-              >
-                <span style={{ fontSize: '10px', color: estSélectionné ? T.accentText : T.textMuted, textTransform: 'capitalize', fontFamily: grotesk }}>
-                  {jour.label}
-                </span>
-                <span style={{ fontSize: '15px', fontWeight: 700, color: estSélectionné ? T.accentText : T.text, fontFamily: grotesk }}>
-                  {jour.num}
-                </span>
-                <span style={{
-                  width: '4px', height: '4px', borderRadius: '50%',
-                  background: nbÉvénements > 0 ? (estSélectionné ? T.accentText : T.accent) : 'transparent',
-                }} />
-              </button>
-            )
-          })}
-        </div>
-
-        <div
-          onDragOver={e => e.preventDefault()}
-          onDrop={() => onDropTimeline(jourSélectionné)}
-          style={{
-            background: T.surface, border: `1px solid ${T.border}`, borderRadius: '12px',
-            padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px', minHeight: '84px',
-          }}
-        >
-          <strong style={{ color: T.text, fontSize: '15px', textTransform: 'capitalize', fontFamily: serif, fontStyle: 'italic', fontWeight: 500 }}>
-            {jourSélectionné === aujourdhuiISO ? "Aujourd'hui" : new Date(jourSélectionné).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </strong>
-          {data.timeline.filter(ev => ev.date === jourSélectionné).length === 0 && (
-            <p style={{ color: T.textMuted, fontSize: '12px', margin: 0 }}>Rien de planifié pour ce jour</p>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {data.timeline.filter(ev => ev.date === jourSélectionné).map(ev => {
-              const colOrigine = data.colonnes.find(c => c.id === ev.colonneId)
-              return (
-                <div key={ev.id} style={{
-                  display: 'flex', alignItems: 'stretch', background: T.surface2,
-                  borderRadius: '8px', border: `1px solid ${T.border}`, overflow: 'hidden',
-                }}>
-                  <span style={{ width: '3px', background: colOrigine?.couleur || T.accent, flexShrink: 0 }} />
-                  <p style={{ margin: 0, fontSize: '13px', color: T.text, lineHeight: '1.4', flex: 1, wordBreak: 'break-word', padding: '9px 10px' }}>
-                    {ev.texte}
-                  </p>
-                  <BoutonIcone icon="corbeille" title="Retirer" couleur={T.danger} taille={13} onClick={() => supprimerÉvénementTimeline(ev.id)} />
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ maxWidth: '560px', margin: '30px auto 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <strong style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: '17px', color: T.text, textTransform: 'capitalize' }}>
-            {nomMois}
-          </strong>
-          <div style={{ display: 'flex', gap: '2px' }}>
-            <button
-              title="Mois précédent" aria-label="Mois précédent"
-              onClick={() => setMoisAffiché(m => {
-                const d = new Date(m.année, m.mois - 1, 1)
-                return { année: d.getFullYear(), mois: d.getMonth() }
-              })}
-              style={{
-                width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'transparent', border: 'none', borderRadius: '7px', color: T.textMuted, cursor: 'pointer',
-              }}
-            ><Icon nom="fleche" taille={13} style={{ transform: 'rotate(180deg)' }} /></button>
-            <button
-              title="Mois suivant" aria-label="Mois suivant"
-              onClick={() => setMoisAffiché(m => {
-                const d = new Date(m.année, m.mois + 1, 1)
-                return { année: d.getFullYear(), mois: d.getMonth() }
-              })}
-              style={{
-                width: '30px', height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'transparent', border: 'none', borderRadius: '7px', color: T.textMuted, cursor: 'pointer',
-              }}
-            ><Icon nom="fleche" taille={13} /></button>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '4px' }}>
-          {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(j => (
-            <div key={j} style={{ textAlign: 'center', fontSize: '10px', color: T.textMuted, fontFamily: grotesk }}>{j}</div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
-          {grilleMois.map((jour, i) => {
-            if (!jour) return <div key={`vide-${i}`} />
-            const nbÉvénements = data.timeline.filter(ev => ev.date === jour.iso).length
-            const estAujourdhui = jour.iso === aujourdhuiISO
-            const estSélectionné = jour.iso === jourSélectionné
-            return (
-              <button
-                key={jour.iso}
-                onClick={() => setJourSélectionné(jour.iso)}
-                style={{
-                  aspectRatio: '1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px',
-                  background: estSélectionné ? T.accent : T.surface,
-                  border: estSélectionné ? `1px solid ${T.accent}` : estAujourdhui ? `1px dashed ${T.accent}` : `1px solid ${T.border}`,
-                  borderRadius: '8px', cursor: 'pointer',
-                }}
-              >
-                <span style={{ fontSize: '12px', fontWeight: 600, color: estSélectionné ? T.accentText : T.text, fontFamily: grotesk }}>{jour.num}</span>
-                <span style={{
-                  width: '4px', height: '4px', borderRadius: '50%',
-                  background: nbÉvénements > 0 ? (estSélectionné ? T.accentText : T.accent) : 'transparent',
-                }} />
-              </button>
-            )
-          })}
-        </div>
-        <p style={{ color: T.textMuted, fontSize: '11px', margin: '10px 0 0', lineHeight: '1.5' }}>
-          Touche un jour pour l'ouvrir dans la timeline ci-dessus.
-        </p>
       </div>
 
       <p style={{ textAlign: 'center', color: T.textMuted, fontSize: '11.5px', maxWidth: '440px', margin: '26px auto 0', lineHeight: '1.7' }}>

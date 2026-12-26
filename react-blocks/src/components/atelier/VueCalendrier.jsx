@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FOYERS, foyerDeLEspace } from '../../lib/foyers'
 import { lireLocal } from '../../lib/donneesFoyer'
 import { construireIndex } from '../../lib/agendaIndex'
-import { ajouter, capacité, dateCourte, écart, heures, jour, lundi, nouvelleTâche } from '../../lib/plan/moteur'
+import { ajouter, capacité, dateCourte, écart, heures, jour, lundi, nouvelleTâche, réaliséDe } from '../../lib/plan/moteur'
 import { libre, météo, poser, poserDevant, réglerJour, répartir, resteÀPoser, séancesLe } from '../../lib/atelier/calendrier'
 import { chevauche, cocher, débordeDe, enleverObjectif, enleverTâche, heureFr, poserIci, poserNouvelle, viderJours } from '../../lib/atelier/seances'
 import { changerRythme, décalerAu, estRépétée, finirLe, jourHabituel, prolonger, prolongerJusquà, poserSautés, raccourcir, ramener, régler, répéter, répétitionDe, rythmeEnMots, suite as suivantes, suitesDe, supprimerSéance, voisine } from '../../lib/atelier/series'
@@ -174,7 +174,7 @@ export default function VueCalendrier({ ctx }) {
     // écrit dans un jour : une tâche du même nom reçoit une séance de plus, sinon la tâche est créée avec sa séance
     ajouter: v => poserAu(v.date, p => { const même = tâcheNommée(p, v.titre); return même ? poserIci(p, même.id, v.date, { minutes: v.minutes, heure: v.heure, auj }) : poserNouvelle(p, v) }),
     // dans la liste des retards, la ligne s'en va et la suivante remonte sous le doigt
-    cocher: p => { agir(cur => ({ plan: cocher(cur, p.id, auj) }), () => `${avecAccord(p.minutes, 'enregistrée')}.`); if (p.date !== choisi) figer(400); àFaire.current = {} },
+    cocher: p => { agir(cur => { const x = cocher(cur, p.id, auj); return { plan: x, m: réaliséDe(x, p.tâcheId) - réaliséDe(cur, p.tâcheId) } }, x => (x.m ? `${avecAccord(x.m, 'enregistrée')}.` : 'Séance faite : ton temps était déjà compté.')); if (p.date !== choisi) figer(400); àFaire.current = {} },
     changerHeure: (p, heure) => { changer(p, { heure }, x => { const g = heure && chevauche(x.plan, x.plan.placements.find(y => y.id === p.id)); return heure ? `${phrase(`Le ${dateCourte(p.date)} à ${heureFr(heure)}`)}${g ? ` En même temps que « ${g} ».` : ''}` : 'Heure enlevée.' }) },
     changerDurée: (p, minutes) => changer(p, { minutes }, () => `Durée : ${heures(minutes)}.`),
     déplacer: () => { setPanneau(q => ({ ...q, type: 'déplacer', id: séance.id })); setSuite(null); àFaire.current = { voir: 'panneau' } },

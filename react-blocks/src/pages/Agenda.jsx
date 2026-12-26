@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
-import { useDonnéesFoyer, ajouterRapidement } from '../lib/donneesFoyer'
+import { useDonnéesFoyer, ajouterRapidement, modifierOutil } from '../lib/donneesFoyer'
 import { aujourdhuiLocal, décaler, dateDe, iso } from '../lib/habitudes'
 import { construireIndex, habitudesDuJour } from '../lib/agendaIndex'
 
@@ -138,6 +138,13 @@ function JourDétail({ T, jour, auj, évènements, foyer, naviguer, onAjouté })
       setTimeout(() => setMessage(''), 2000)
     } catch (err) { setMessage(err.message) }
   }
+  // une tâche planifiée quitte ce jour ; elle reste dans Programme
+  const retirer = async e => {
+    try {
+      const r = await modifierOutil('taches', e.espaceId, d => ({ ...d, timeline: (d.timeline || []).filter(x => x.id !== e.évId) }))
+      onAjouté('taches', e.espaceId, r.données)
+    } catch (err) { setMessage(err.message) }
+  }
   const groupes = [['tâches', évènements.filter(e => ['tâche', 'planifiée', 'livraison', 'quotidienne'].includes(e.type))], ['révisions', évènements.filter(e => e.type === 'révision')], ['habitudes', évènements.filter(e => e.type === 'habitude')]]
   return (
     <section style={{ background: T.surface, border: `1px solid ${jour === auj ? T.accent : T.border}`, borderRadius: '14px', padding: '12px 14px', marginBottom: '10px' }}>
@@ -148,8 +155,9 @@ function JourDétail({ T, jour, auj, évènements, foyer, naviguer, onAjouté })
       {groupes.filter(([, l]) => l.length).map(([nom, liste]) => (
         <div key={nom} style={{ marginBottom: '8px' }}>
           {liste.map((e, i) => (
-            <button key={i} onClick={() => naviguer(e.lien)} style={{
-              width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 6px', borderRadius: '9px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', color: T.text,
+            <div key={i} style={{ display: 'flex', alignItems: 'center' }}>
+            <button onClick={() => naviguer(e.lien)} style={{
+              flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 6px', borderRadius: '9px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', color: T.text,
             }}>
               <span style={{ width: '9px', height: '9px', borderRadius: e.type === 'habitude' ? '50%' : '3px', flexShrink: 0, background: e.retard ? COULEUR.retard : e.couleur || COULEUR[e.type] || T.accent, opacity: e.fait ? 0.4 : 1 }} />
               <span style={{ flex: 1, minWidth: 0, fontSize: '14px', textDecoration: e.fait ? 'line-through' : 'none', color: e.fait ? T.textMuted : T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -160,6 +168,8 @@ function JourDétail({ T, jour, auj, évènements, foyer, naviguer, onAjouté })
                 {e.retard ? 'en retard · ' : e.type === 'planifiée' ? 'planifiée · ' : e.type === 'livraison' ? 'livraison · ' : e.type === 'quotidienne' ? 'chaque jour · ' : ''}{e.espace}
               </span>
             </button>
+            {e.évId && <button onClick={() => retirer(e)} aria-label={`Retirer « ${e.titre} » de ce jour`} style={{ width: '44px', height: '44px', flexShrink: 0, border: 'none', background: 'transparent', color: T.textMuted, cursor: 'pointer', fontSize: '15px' }}>✕</button>}
+            </div>
           ))}
         </div>
       ))}

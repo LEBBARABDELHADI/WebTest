@@ -102,7 +102,7 @@ export default function ExamenBlanc({ T, data, préchoix, objectif, onTerminer, 
 
   if (phase === 'réglages') {
     return (
-      <FenêtreMémo T={T} titre={objectif ? `📝 Examen blanc · ${objectif.nom}` : '📝 Examen blanc'} onFermer={onFermer}>
+      <FenêtreMémo T={T} titre={objectif ? `📝 Examen de mes cartes · ${objectif.nom}` : '📝 Examen de mes cartes'} onFermer={onFermer}>
         <p style={{ fontSize: '12.5px', color: T.textMuted, margin: '0 0 12px', lineHeight: 1.5 }}>
           Un QCM chronométré, sans correction pendant l'épreuve. À la fin : ta note, ton score {objectif ? 'par domaine' : 'par thème (un paquet = un thème)'} et tes erreurs. Objectif : {Math.round(S * 100)} %.
         </p>
@@ -166,7 +166,7 @@ export default function ExamenBlanc({ T, data, préchoix, objectif, onTerminer, 
   if (phase === 'examen') {
     const q = questions[index]
     return (
-      <FenêtreMémo T={T} titre="📝 Examen blanc" onFermer={() => { if (window.confirm('Arrêter l\'examen ? Il ne sera pas noté.')) onFermer() }}>
+      <FenêtreMémo T={T} titre="📝 Examen de mes cartes" onFermer={() => { if (window.confirm('Arrêter l\'examen ? Il ne sera pas noté.')) onFermer() }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', fontFamily: grotesk }}>
           <span style={{ fontSize: '13px', color: T.textMuted }}>Question {index + 1}/{questions.length}</span>
           <span style={{ flex: 1, height: 6, borderRadius: 3, background: T.surface2, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pourcent(index, questions.length)}%`, background: T.accent }} /></span>

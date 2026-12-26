@@ -1,8 +1,7 @@
-// Vue « Aujourd'hui » : le planning accepté du jour, le minuteur, la replanification à valider et les alertes.
+// Planning à valider, séance du jour et tâches à terminer : partagés par « Aujourd'hui », la page Certification et Mon plan.
 import { useState } from 'react'
-import { grotesk } from '../../lib/theme'
-import { parId, réalisés, restantDe, statutEffectif, faireSéance, ajouterSession, démarrer, valider, ajouter, heures, dateCourte, raisons, terminer, peutTerminer, priorité } from '../../lib/plan/moteur'
-import { Alertes, Minuteur, AjoutTemps, Pastille } from './commun'
+import { réalisés, restantDe, démarrer, valider, heures, raisons, terminer, peutTerminer, priorité } from '../../lib/plan/moteur'
+import { cocher } from '../../lib/atelier/seances'
 import { horizon } from './outils'
 
 export function Replanification({ ctx }) {
@@ -48,13 +47,8 @@ export function CarteSeance({ ctx, p, t, aujourdhui = false }) {
         <div style={{ display: 'flex', gap: 6, flex: 'none', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {!enCours && <button onClick={() => maj(d => démarrer(d, t.id, new Date().toISOString()))} aria-label={`Démarrer ${t.titre}`} title="Démarrer le minuteur" style={S.petit}>▶</button>}
           <button onClick={() => {
-            maj(d => {
-              const d2 = faireSéance(d, p.id, p.minutes, auj)
-              const x = d2.tâches.find(y => y.id === t.id)
-              if (x && !x.validation && restantDe(x, réalisés(d2.sessions)) === 0) { const r = terminer(d2, t.id, { auj }); if (r.ok) return r.data }
-              return d2
-            })
-            annoncer(`✓ ${heures(p.minutes)} enregistrées`)
+            maj(d => cocher(d, p.id, auj))
+            annoncer('✓ Séance faite')
           }} aria-label={`Séance faite : ${t.titre}`} title="Séance faite" style={{ ...S.petit, background: '#2e9e6b', borderColor: '#2e9e6b', color: '#fff' }}>✓</button>
         </div>
       )}
@@ -63,7 +57,7 @@ export function CarteSeance({ ctx, p, t, aujourdhui = false }) {
 }
 
 // Tâches dont le temps prévu est épuisé, à terminer (avec score si l'examen l'exige) ou à prolonger.
-function ATerminer({ ctx }) {
+export function ATerminer({ ctx }) {
   const { T, S, data, maj, annoncer, auj } = ctx
   const réal = réalisés(data.sessions)
   const l = data.tâches.filter(t => restantDe(t, réal) === 0 && !['terminée', 'abandonnée'].includes(t.statut) && (réal.get(t.id) || 0) > 0)
@@ -87,49 +81,5 @@ function ATerminer({ ctx }) {
         )
       })}
     </section>
-  )
-}
-
-export default function VueAujourdhui({ ctx }) {
-  const { T, S, data, prop, auj, prios, maj, annoncer } = ctx
-  const idx = parId(data.tâches), réal = réalisés(data.sessions)
-  const duJour = data.placements.filter(p => p.date === auj && idx.has(p.tâcheId))
-  const demain = data.placements.filter(p => p.date === ajouter(auj, 1) && idx.has(p.tâcheId))
-  const minutes = duJour.filter(p => !p.fait).reduce((n, p) => n + p.minutes, 0)
-  const faitAuj = data.sessions.filter(s => s.date === auj).reduce((n, s) => n + s.minutes, 0)
-  const proposéesAuj = prop.placements.filter(p => p.date === auj)
-  const prochaine = prios.find(p => ['à faire', 'en cours'].includes(statutEffectif(p.t, idx, réal)) && p.restant > 0)
-  return (
-    <>
-      <Minuteur ctx={ctx} />
-      <Replanification ctx={ctx} />
-      <Alertes ctx={ctx} alertes={prop.alertes} />
-      <section aria-label="Aujourd'hui" style={S.carte}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <p style={{ ...S.étiquette, margin: 0 }}>Aujourd'hui · {dateCourte(auj)}</p>
-          <span style={{ ...S.méta, fontFamily: grotesk, fontWeight: 700 }}>{minutes ? `${heures(minutes)} prévues` : ''}{faitAuj ? ` · ${heures(faitAuj)} faites` : ''}</span>
-        </div>
-        {!duJour.length && (
-          <p style={{ fontSize: 14, color: T.textMuted, margin: '10px 0 0', lineHeight: 1.5 }}>
-            {!data.placements.some(p => !p.épinglé) && proposéesAuj.length ? 'Valide le planning ci-dessus pour voir tes séances du jour.' : 'Rien de prévu aujourd\'hui.'}
-          </p>
-        )}
-        {duJour.map(p => <CarteSeance key={p.id} ctx={ctx} p={p} t={idx.get(p.tâcheId)} aujourdhui />)}
-        {prochaine && !data.enCours && (
-          <div style={{ marginTop: 10, padding: 10, borderRadius: 12, background: T.surface2, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ flex: '1 1 200px', fontSize: 13.5, lineHeight: 1.4 }}>⚡ Du temps en plus ? <b>{prochaine.t.titre}</b> <span style={S.méta}>· {raisons(prochaine).join(' · ')}</span></span>
-            <button onClick={() => maj(d => démarrer(d, prochaine.t.id, new Date().toISOString()))} style={S.bouton()}>▶ Commencer</button>
-            <AjoutTemps ctx={ctx} onAjouter={m => { maj(d => ajouterSession(d, prochaine.t.id, m, { date: auj })); annoncer(`✓ ${heures(m)} ajoutées`) }} />
-          </div>
-        )}
-      </section>
-      <ATerminer ctx={ctx} />
-      {demain.length > 0 && (
-        <section aria-label="Demain" style={S.carte}>
-          <p style={S.étiquette}>Demain · {dateCourte(ajouter(auj, 1))}</p>
-          {demain.map(p => <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 14, padding: '3px 0' }}><Pastille couleur={horizon(idx.get(p.tâcheId).horizon).couleur} /><span style={{ flex: 1 }}>{idx.get(p.tâcheId).titre}</span><span style={S.méta}>{heures(p.minutes)}</span></div>)}
-        </section>
-      )}
-    </>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import PanneauSync from '../components/PanneauSync'
+import BilanPlan from '../components/BilanPlan'
 import EnTetePilotage, { Barre } from '../components/EnTetePilotage'
 import { stylesPilotage } from '../lib/stylesPilotage'
 import { grotesk, serif, useTheme } from '../lib/theme'
@@ -117,9 +118,11 @@ export default function RevueSemaine() {
             {tuile('🧠', b.vues, 'Cartes révisées', b.vues ? `${Math.round((b.sues / b.vues) * 100)} % sues` : null)}
             {tuile('⏱️', b.minutes ? formatMinutes(b.minutes) : '—', 'Temps chronométré', 'Timer → habitudes')}
             {tuile('📚', b.lectures.length, 'Lectures finies', null)}
-            {tuile('⭐', joursPrio.length ? `${prioFaites}/${joursPrio.length}` : '—', 'Priorités du jour', joursPrio.length ? `${Math.round((prioFaites / joursPrio.length) * 100)} % faites` : 'Ma journée')}
+            {tuile('⭐', joursPrio.length ? `${prioFaites}/${joursPrio.length}` : '—', 'Priorités du jour', joursPrio.length ? `${Math.round((prioFaites / joursPrio.length) * 100)} % faites` : 'Aujourd\'hui')}
           </div>
         </section>
+
+        <BilanPlan key={token} T={T} S={S} foyer={foyer} lundi={lundi} />
 
         {(revue.priorités || []).length > 0 && (
           <section style={S.carte} aria-labelledby="t-prio-semaine">
@@ -224,7 +227,7 @@ export default function RevueSemaine() {
         {/* Semaine suivante */}
         <section style={{ ...S.carte, borderColor: T.accent }} aria-labelledby="t-suivante">
           <h2 id="t-suivante" style={S.titre}>🚀 Priorités de la semaine du {dateCourte(suivante)}</h2>
-          <p style={{ ...S.discret, marginBottom: 8 }}>Jusqu'à {MAX} choses qui comptent vraiment. Elles apparaîtront dans « Ma journée » toute la semaine.</p>
+          <p style={{ ...S.discret, marginBottom: 8 }}>Jusqu'à {MAX} choses qui comptent vraiment. Elles apparaîtront dans « Aujourd'hui » toute la semaine.</p>
           {(prochaine.priorités || []).map((p, i) => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: `1px solid ${T.border}` }}>
               <span style={{ width: 26, height: 26, borderRadius: 13, background: T.accent, color: T.accentText, fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</span>

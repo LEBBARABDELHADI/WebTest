@@ -1,5 +1,6 @@
 // Plan unifié (/plan) : une seule source de vérité pour les objectifs, les tâches, le temps passé et le planning.
-// Cinq vues : Aujourd'hui, Semaine (et mois), Objectifs, Certifications, Pilotage. Logique : lib/plan/moteur.js.
+// Deux vues : les objectifs et leurs tâches, le suivi et les réglages. La journée est dans « Aujourd'hui », le calendrier dans
+// l'Atelier, la revue dans « Ma semaine », les certifications dans leur page. Logique : lib/plan/moteur.js.
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
@@ -11,14 +12,13 @@ import { useDonnéesSynchronisées } from '../lib/synchro'
 import { compléterPlan, proposition, priorités, aujourdhui, parId } from '../lib/plan/moteur'
 import { configPlan } from '../lib/plan/stockage'
 import { styles } from '../components/plan/outils'
-import VueAujourdhui from '../components/plan/VueAujourdhui'
-import VueSemaine from '../components/plan/VueSemaine'
+import { Replanification } from '../components/plan/VueAujourdhui'
+import { Alertes } from '../components/plan/commun'
 import VueObjectifs from '../components/plan/VueObjectifs'
-import VueCertifications from '../components/plan/VueCertifications'
 import VuePilotage from '../components/plan/VuePilotage'
 import FormTache from '../components/plan/FormTache'
 
-const ONGLETS = [['aujourdhui', '☀️ Aujourd\'hui'], ['semaine', '🗓️ Semaine'], ['objectifs', '🎯 Objectifs'], ['certifs', '🎓 Certifications'], ['pilotage', '🧭 Pilotage']]
+const ONGLETS = [['objectifs', '🎯 Objectifs et tâches'], ['pilotage', '⚙️ Suivi et réglages']]
 const lireAncienne = clé => { try { return (JSON.parse(localStorage.getItem(clé) || '{}').tâches || []).filter(t => t && t.id && t.titre).length } catch { return 0 } }
 
 export default function Planification() {
@@ -28,7 +28,7 @@ export default function Planification() {
   const { mode, basculer } = useThemeMode()
   const config = useMemo(() => configPlan(espace), [espace])
   const { data, setData, token, statut, erreur, connecter, déconnecter } = useDonnéesSynchronisées(config, compléterPlan)
-  const [onglet, setOnglet] = useState(() => { try { return sessionStorage.getItem('react-blocs-plan-onglet') || 'aujourdhui' } catch { return 'aujourdhui' } })
+  const [onglet, setOnglet] = useState(() => { try { return sessionStorage.getItem('react-blocs-plan-onglet') === 'pilotage' ? 'pilotage' : 'objectifs' } catch { return 'objectifs' } })
   const [tâcheOuverte, setTâcheOuverte] = useState(null)
   const [auj, setAuj] = useState(aujourdhui)
   const [message, setMessage] = useState('')
@@ -50,7 +50,6 @@ export default function Planification() {
   const S = ctx.S
   const autre = espace.endsWith('pro') ? espace.replace(/pro$/, 'perso') : espace.replace(/perso$/, 'pro')
   const idx = parId(data.tâches)
-  const àArbitrer = prop.alertes.filter(a => a.gravité === 'erreur').length
   return (
     <div style={{ background: T.bg, minHeight: '100dvh', color: T.text, padding: 'max(18px, env(safe-area-inset-top)) 16px 96px', overflowWrap: 'anywhere' }}>
       <BandeBarreEtat T={T} />
@@ -72,30 +71,25 @@ export default function Planification() {
         <div role="tablist" aria-label="Vue" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 12, position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 5, background: T.bg, paddingTop: 6 }}>
           {ONGLETS.map(([id, nom]) => (
             <button key={id} role="tab" aria-selected={onglet === id} onClick={() => choisir(id)} style={S.puce(onglet === id)}>
-              {nom}{id === 'aujourdhui' && (!prop.àJour || àArbitrer) ? ' •' : ''}
+              {nom}
             </button>
           ))}
         </div>
-        {!data.tâches.length && onglet !== 'certifs' && onglet !== 'objectifs' && (
+        {!data.tâches.length && (
           <div style={S.carte}>
             <h2 style={{ fontFamily: grotesk, fontSize: 18, margin: '0 0 6px' }}>Ton plan est vide</h2>
             <p style={{ fontSize: 14, color: T.textMuted, lineHeight: 1.55, margin: '0 0 12px' }}>Commence par importer ta certification : ses formations deviennent des tâches avec leurs prérequis, et ta date d'examen devient l'échéance. Tu peux aussi ajouter tes propres tâches : libellé, durée, date de fin et priorité.</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button onClick={() => choisir('certifs')} style={S.bouton(true)}>🎓 Importer ma certification</button>
+<Link to={`/certification/${espace}`} style={{ ...S.bouton(true), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>🎓 Importer ma certification</Link>
               <button onClick={() => setFormulaire({ objectifId: '' })} style={S.bouton()}>＋ Ajouter une tâche</button>
-              <button onClick={() => choisir('objectifs')} style={S.bouton()}>🎯 Créer un objectif</button>
             </div>
           </div>
         )}
-        {(data.tâches.length > 0 || ['certifs', 'objectifs'].includes(onglet)) && (
-          <>
-            {onglet === 'aujourdhui' && <VueAujourdhui ctx={ctx} />}
-            {onglet === 'semaine' && <VueSemaine ctx={ctx} />}
-            {onglet === 'objectifs' && <VueObjectifs ctx={ctx} tâcheOuverte={idx.has(tâcheOuverte) ? tâcheOuverte : null} setTâcheOuverte={setTâcheOuverte} ancienne={ancienne} />}
-            {onglet === 'certifs' && <VueCertifications ctx={ctx} />}
-            {onglet === 'pilotage' && <VuePilotage ctx={ctx} />}
-          </>
-        )}
+        {data.tâches.length > 0 && <><Replanification ctx={ctx} /><Alertes ctx={ctx} alertes={prop.alertes} /></>}
+        {onglet === 'pilotage' ? <VuePilotage ctx={ctx} /> : <VueObjectifs ctx={ctx} tâcheOuverte={idx.has(tâcheOuverte) ? tâcheOuverte : null} setTâcheOuverte={setTâcheOuverte} ancienne={ancienne} />}
+        <nav aria-label="Ailleurs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+          {[[`/journee/${foyer.préfixe}perso`, '🌅 Aujourd\'hui'], [`/atelier/${espace}`, '🗓️ Calendrier'], [`/semaine/${foyer.préfixe}perso`, '📝 Ma semaine'], [`/certification/${espace}`, '🎓 Certification']].map(([to, nom]) => <Link key={to} to={to} style={{ ...S.bouton(), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>{nom}</Link>)}
+        </nav>
       </div>
       {!formulaire && (
         <button onClick={() => setFormulaire({ objectifId: '' })} aria-label="Ajouter une tâche" style={{ position: 'fixed', right: 16, bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 30, minHeight: 54, padding: '0 20px', borderRadius: 27, border: 'none', background: T.accent, color: T.accentText, fontFamily: grotesk, fontWeight: 800, fontSize: 15, cursor: 'pointer', boxShadow: '0 6px 20px rgba(0,0,0,.35)' }}>＋ Tâche</button>

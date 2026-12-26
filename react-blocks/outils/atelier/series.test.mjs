@@ -7,7 +7,7 @@ import { enRetard, libre, météo, poser, répartir, resteÀPoser } from '../../
 import { compléterAtelier } from '../../src/lib/atelier/idees.js'
 import { poserSéances, occurrences, décaler } from './aides.mjs'
 import { fusionner } from '../../src/lib/fusion.js'
-import { compléterPlan, nouvelObjectif, nouvelleTâche, planifier, déplacer, ajouter, jour } from '../../src/lib/plan/moteur.js'
+import { compléterPlan, nouvelObjectif, nouvelleTâche, ajouterSession, planifier, déplacer, ajouter, jour } from '../../src/lib/plan/moteur.js'
 
 const AUJ = '2026-12-25' // vendredi
 const base = (tâches = [nouvelleTâche({ id: 'lab', titre: 'Lab', objectifId: 'o', estimation: 60 })], champs = {}) => compléterPlan({ objectifs: [nouvelObjectif({ id: 'o', titre: 'Certif', échéance: '2027-02-28' })], tâches, dispo: { semaine: Array(7).fill(120) }, ...champs })
@@ -348,4 +348,14 @@ test('changer la date de fin : prolonge ou raccourcit, et garde toujours une sé
   const moins = finirLe(plus.plan, s, '2026-12-30', AUJ); assert.equal(jj(dates(moins.plan)), '28/12 29/12 30/12'); assert.equal(tâche(moins.plan).estimation, 180); assert.equal(répétitionDe(moins.plan, s, AUJ).fin, '2026-12-30')
   assert.equal(dates(finirLe(r.plan, s, '2026-12-28', AUJ).plan).length, 1); assert.match(finirLe(r.plan, s, '2026-12-27', AUJ).raison, /après/)
   const h = série(); assert.equal(jj(finirLe(h.plan, h.s, '2027-02-03', AUJ).ajoutées), '25/01 01/02'); const nul = finirLe(h.plan, h.s, '2027-01-20', AUJ); assert.match(nul.raison, /Rien à ajouter/); assert.equal(nul.plan, h.plan)
+})
+
+test('minuteur puis séance cochée : le temps n\'est pas compté deux fois', () => {
+  const { plan } = une(60, AUJ), chrono = m => ajouterSession(plan, 'lab', m, { date: AUJ, origine: 'minuteur' }), total = p => p.sessions.reduce((n, s) => n + s.minutes, 0)
+  assert.equal(total(cocher(chrono(45), plan.placements[0].id, AUJ)), 60); assert.equal(tâche(cocher(chrono(45), plan.placements[0].id, AUJ)).statut, 'terminée')
+  const trop = cocher(chrono(75), plan.placements[0].id, AUJ); assert.equal(total(trop), 75); assert.equal(trop.placements[0].fait, true)
+  // deux séances le même jour : 45 min chronométrées ne servent qu'une fois
+  const deux = poserIci(chrono(45), 'lab', AUJ, { minutes: 60, auj: AUJ }).plan, [a, b] = deux.placements.map(x => x.id); assert.equal(total(cocher(cocher(deux, a, AUJ), b, AUJ)), 120)
+  // le chrono d'un autre jour ne compte pas
+  assert.equal(total(cocher(ajouterSession(plan, 'lab', 45, { date: '2026-12-24' }), plan.placements[0].id, AUJ)), 105)
 })

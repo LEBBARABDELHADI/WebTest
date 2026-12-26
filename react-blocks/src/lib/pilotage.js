@@ -5,6 +5,8 @@
 //   semaines: { '<lundi>': { priorités, bien, coincé, changer, humeur, terminée } },
 //   objectifs: [{ id, année, emoji, titre, pourquoi, source, étapes: [{ id, trimestre, texte, fait, faitLe }] }],
 //   échéances: [{ id, titre, date, type }] }
+import { compléterPlan, heures } from './plan/moteur'
+import { météo } from './atelier/calendrier'
 import { useMemo } from 'react'
 import { useDonnéesSynchronisées } from './synchro'
 import { aujourdhuiLocal, décaler, dateDe } from './habitudes'
@@ -55,13 +57,18 @@ export const TYPES_ÉCHÉANCE = {
   examen: { emoji: '🎯', nom: 'Examen' },
   autre: { emoji: '📌', nom: 'Autre' },
 }
-// Échéances à venir : celles du pilotage + les examens de Mémoriser (perso + pro).
+// Le plan d'un espace, tel qu'il est sur l'appareil.
+export const planLocal = espace => { try { return compléterPlan(JSON.parse(localStorage.getItem(`react-blocs-plan-${espace}`) || '{}')) } catch { return compléterPlan({}) } }
+
+// Dates à venir : celles de Mon année, des examens de Mémoriser et des objectifs du plan. Un même examen n'apparaît qu'une fois.
 export function prochainesÉchéances(pilotage, lire, foyer, auj = aujourdhuiLocal()) {
   const examens = ['perso', 'pro'].flatMap(t => {
     const espace = `${foyer.préfixe}${t}`
     return liste(lire('memoriser', espace).objectifs).filter(o => o.date).map(o => ({ id: `exam-${o.id}`, titre: o.nom, date: o.date, type: 'examen', lien: `/memoriser/${espace}` }))
   })
-  return [...pilotage.échéances, ...examens].filter(e => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date))
+  const duPlan = ['perso', 'pro'].flatMap(t => planLocal(`${foyer.préfixe}${t}`).objectifs.filter(o => o.échéance).map(o => ({ id: `plan-${o.id}`, titre: o.titre, date: o.échéance, type: o.type === 'certification' ? 'examen' : 'objectif', lien: `/plan/${foyer.préfixe}${t}` })))
+  const vus = new Set()
+  return [...pilotage.échéances, ...duPlan, ...examens].filter(e => { if (e.type !== 'examen') return true; if (vus.has(e.date)) return false; vus.add(e.date); return true }).filter(e => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date))
 }
 export const urgence = (date, auj) => { const j = joursRestants(date, auj); return j <= 7 ? 'forte' : j <= 30 ? 'moyenne' : 'faible' }
 
@@ -104,6 +111,7 @@ export function bilanSemaine(lire, lireLectures, foyer, lundi) {
 
 // ---------- Objectifs de l'année ----------
 export const SOURCES = {
+  plan: 'Un objectif de Planification (temps fait)',
   étapes: 'Étapes cochées',
   examen: 'Préparation d\'un examen (Mémoriser)',
   paquet: 'Cartes maîtrisées d\'un paquet',
@@ -122,6 +130,12 @@ export function avancement(o, lire, lireLectures) {
   const cible = Math.max(1, Number(s.cible) || 1)
   const début = `${o.année}-01-01`, fin = `${o.année}-12-31`
   const dansAnnée = j => j && j >= début && j <= fin
+  if (s.type === 'plan') {
+    const p = planLocal(s.espace), obj = p.objectifs.find(x => x.id === s.id)
+    if (!obj) return { ...parÉtapes, manquant: 'Objectif introuvable dans Planification' }
+    const m = météo(p, s.id, { auj: aujourdhuiLocal() })
+    return { taux: m.total ? m.fait / m.total : 0, texte: `${heures(m.fait)} faites sur ${heures(m.total)}${obj.échéance ? ` · le ${dateCourte(obj.échéance)}` : ''}`, lien: `/plan/${s.espace}` }
+  }
   if (s.type === 'examen') {
     const m = lire('memoriser', s.espace)
     const obj = liste(m.objectifs).find(x => x.id === s.id)

@@ -54,7 +54,7 @@ export default function Sauvegarde({ T, foyer, onFermer, onRestauré }) {
           <button onClick={onFermer} aria-label="Fermer" style={{ background: 'transparent', border: 'none', color: T.textMuted, fontSize: '17px', cursor: 'pointer' }}>✕</button>
         </div>
         <p style={{ margin: 0, fontSize: '13px', color: T.textMuted, lineHeight: 1.5 }}>
-          Tout ce qui est dans {foyer.nom} (Programme, Notes, Mémoriser, Graph, Habitudes — perso et pro) dans un seul fichier, à garder où tu veux. Les images ne sont pas incluses.
+          Tout ce qui est dans {foyer.nom} (Programme, plan et Atelier, certifications, Notes, Mémoriser, graphes, Habitudes, objectifs — perso et pro) dans un seul fichier, à garder où tu veux. Les images ne sont pas incluses.
         </p>
         <button onClick={télécharger} disabled={!!état?.travail} style={bouton(true)}>⬇️ Télécharger la sauvegarde</button>
         <button onClick={() => entrée.current?.click()} disabled={!!état?.travail} style={bouton(false)}>⬆️ Restaurer depuis un fichier…</button>

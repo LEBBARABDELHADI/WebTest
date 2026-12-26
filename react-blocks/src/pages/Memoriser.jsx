@@ -838,7 +838,7 @@ export default function Memoriser() {
                   <button onClick={() => setOutilMémo({ type: 'examen' })} style={{
                     background: T.surface2, color: T.text, border: `1px solid ${T.border}`, fontWeight: 600,
                     borderRadius: '8px', padding: '9px 14px', fontSize: '13px', cursor: 'pointer', fontFamily: grotesk,
-                  }}>📝 Examen blanc</button>
+                  }}>📝 Examen de mes cartes</button>
                 )}
               </div>
             </div>
@@ -1005,7 +1005,7 @@ export default function Memoriser() {
                               display: 'flex', alignItems: 'center', gap: '5px', background: T.surface2, color: T.text,
                               border: `1px solid ${T.border}`, borderRadius: '20px', padding: '5px 12px', fontSize: '11.5px',
                               fontWeight: 600, cursor: 'pointer', fontFamily: grotesk,
-                            }}>📝 Examen blanc</button>
+                            }}>📝 Examen de mes cartes</button>
                           )}
                           <button onClick={() => setPdfPaquet(paquet.id)} style={{
                             display: 'flex', alignItems: 'center', gap: '5px', background: T.surface2, color: T.text,
