@@ -1,13 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { BoutonIcone } from '../components/UI'
 import { grotesk, serif, useTheme, useThemeMode } from '../lib/theme'
 import { FOYERS, foyerDeLEspace } from '../lib/foyers'
 import PanneauSync from '../components/PanneauSync'
-import { TOKEN_KEY, lireFichierBinaire } from '../lib/githubSync'
 import { useDonnéesSynchronisées } from '../lib/synchro'
-import { lireBase, écrireBase } from '../lib/fusion'
+import { CONFIG_PROGRÈS, DOMAINES, compléterProgrès, lireSet, préparerBase, setEnCache } from '../lib/setSoa'
 import ExamenSet from '../components/ExamenSet'
 import { ajouterErreurs, idCarte } from '../lib/examenBlanc'
 import { lireLocal, modifierOutil } from '../lib/donneesFoyer'
@@ -19,24 +18,6 @@ import { aujourdhuiISO } from '../lib/revisionCarte'
 // question : répondre → correction → explication → simulation console →
 // discussion d'origine.
 
-const CHEMIN = 'react-blocks/src/data/aws-soa-c03.json'
-const CACHE = 'react-blocs-set-soa'
-const CLÉ_PROGRÈS = 'react-blocs-set-soa-progres'
-// Progression (réponses, ⭐ à revoir, étapes console) : sur l'appareil ET dans le dépôt privé, comme les autres pages.
-// Ancien format (avant la synchro) : la carte { n° : {...} } directement ; elle est reprise telle quelle.
-const compléterProgrès = d => {
-  const o = d && typeof d === 'object' && !Array.isArray(d) ? d : {}
-  const brut = o.progrès && typeof o.progrès === 'object' && !Array.isArray(o.progrès) ? o.progrès : (o.version ? {} : o)
-  const progrès = {}
-  for (const [k, v] of Object.entries(brut)) if (/^\d+$/.test(k) && v && typeof v === 'object' && !Array.isArray(v)) progrès[k] = v
-  return { version: 1, progrès, ...(Array.isArray(o.examens) ? { examens: o.examens } : {}) }
-}
-const CONFIG_PROGRÈS = { id: 'set-soa-c03', stockage: CLÉ_PROGRÈS, chemin: 'react-blocks/src/data/set-soa-c03-progres.json', données: {}, créerSiAbsent: true }
-// Première ouverture depuis la synchro : la progression déjà sur l'appareil compte comme « à envoyer »
-// (base vide), pour être fusionnée avec celle du dépôt au lieu d'être remplacée.
-const préparerBase = () => { if (lireBase(CLÉ_PROGRÈS) == null) écrireBase(CLÉ_PROGRÈS, JSON.stringify(compléterProgrès({}))) }
-const DOMAINES = { surveillance: '📈 Surveillance', fiabilite: '🛟 Fiabilité', deploiement: '🚀 Déploiement', securite: '🔐 Sécurité', reseau: '🌐 Réseau' }
-const lire = (k, défaut) => { try { return JSON.parse(localStorage.getItem(k)) ?? défaut } catch { return défaut } }
 const gras = t => (t || '').split(/(\*\*[^*]+\*\*)/g).map((m, i) => (m.startsWith('**') ? <strong key={i}>{m.slice(2, -2)}</strong> : m))
 const égal = (a, b) => a.length === b.length && [...a].sort().join('') === [...b].sort().join('')
 
@@ -46,19 +27,20 @@ export default function SetQuestions() {
   const espace = espaceParam || `${foyer.préfixe}perso`
   const T = useTheme()
   const { mode, basculer } = useThemeMode()
-  const [set, setSet] = useState(() => lire(CACHE, null))
+  const [set, setSet] = useState(setEnCache)
   const [erreur, setErreur] = useState('')
   const [chargement, setChargement] = useState(false)
   useState(préparerBase)
   const { data: suivi, setData: setSuivi, token, statut, erreur: erreurSync, connecter, déconnecter } = useDonnéesSynchronisées(CONFIG_PROGRÈS, compléterProgrès)
   const progrès = suivi.progrès
-  const [filtre, setFiltre] = useState('toutes')
-  const [domaine, setDomaine] = useState('')
+  const [paramètres] = useSearchParams()   // liens de « Suis-je prêt ? » : ?domaine=…&filtre=… ou ?vue=examen
+  const [filtre, setFiltre] = useState(() => (['nonfaites', 'ratees'].includes(paramètres.get('filtre')) ? paramètres.get('filtre') : 'toutes'))
+  const [domaine, setDomaine] = useState(() => (DOMAINES[paramètres.get('domaine')] ? paramètres.get('domaine') : ''))
   const [recherche, setRecherche] = useState('')
   const [n, setN] = useState(null)
   const haut = useRef(null)
   const [grille, setGrille] = useState(false)
-  const [vue, setVue] = useState(() => (localStorage.getItem('react-blocs-examen-soa') ? 'examen' : 'questions'))
+  const [vue, setVue] = useState(() => (localStorage.getItem('react-blocs-examen-soa') || paramètres.get('vue') === 'examen' ? 'examen' : 'questions'))
   // Erreurs → cartes à réviser dans Mémoriser (paquet « Erreurs SOA-C03 »)
   const [enCartes, setEnCartes] = useState(() => new Set((lireLocal('memoriser', espace).cartes || []).map(c => c.id))), [infoCartes, setInfoCartes] = useState('')
   const versCartes = async l => {
@@ -71,14 +53,8 @@ export default function SetQuestions() {
   }
 
   const charger = async () => {
-    const token = localStorage.getItem(TOKEN_KEY) || ''
-    if (!token) { setErreur('Ces questions sont dans ton dépôt privé : connecte ton token GitHub (dans la Prépa AWS ou Mémoriser) pour les lire.'); return }
     setChargement(true); setErreur('')
-    try {
-      const d = JSON.parse(await (await lireFichierBinaire(CHEMIN, token)).text())
-      setSet(d)
-      try { localStorage.setItem(CACHE, JSON.stringify(d)) } catch { /* trop gros : pas de cache */ }
-    } catch (e) { if (!set) setErreur(`Lecture impossible : ${e.message}`) }
+    try { setSet(await lireSet()) } catch (e) { if (!set || !localStorage.getItem('react-blocs-github-token')) setErreur(e.message) }
     setChargement(false)
   }
   useEffect(() => { charger() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,7 +92,7 @@ export default function SetQuestions() {
   const ouvrir = num => { setN(num); setGrille(false); setTimeout(() => haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30) }
   const idx = liste.findIndex(x => x.n === n)
   // Au chargement : ouvrir la première question pas encore faite.
-  useEffect(() => { if (set && n === null && questions.length) setN((questions.find(x => !progrès[x.n]?.choix) || questions[0]).n) }, [set]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (set && n === null && questions.length) setN(((filtre !== 'toutes' || domaine ? liste[0] : questions.find(x => !progrès[x.n]?.choix)) || questions[0]).n) }, [set]) // eslint-disable-line react-hooks/exhaustive-deps
   const courante = questions.find(x => x.n === n)
 
   const puce = actif => ({ minHeight: 36, padding: '0 12px', borderRadius: 18, border: `1px solid ${actif ? T.accent : T.border}`, background: actif ? T.accent : T.surface, color: actif ? T.accentText : T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' })
@@ -130,6 +106,7 @@ export default function SetQuestions() {
         </div>
         <p style={{ fontFamily: grotesk, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', color: T.accent, margin: '0 0 4px', fontWeight: 600 }}>AWS Certified CloudOps Engineer – Associate (SOA-C03)</p>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 30, margin: '0 0 10px', lineHeight: 1.1 }}>📚 Set de questions</h1>
+        <Link to={`/pret/${espace}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 14px', marginBottom: 12, borderRadius: 12, border: `1px solid ${T.accent}`, background: T.surface, color: T.text, fontFamily: grotesk, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>📊 Suis-je prêt ?</Link>
 
         <PanneauSync statut={statut} erreur={erreurSync} token={token} connecter={connecter} déconnecter={déconnecter} nomFichier="set-soa-c03-progres.json" marginBottom="12px" />
         {!set && (

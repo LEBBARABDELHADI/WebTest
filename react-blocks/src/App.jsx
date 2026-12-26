@@ -50,6 +50,7 @@ const PAGES = {
   Atelier: () => import('./pages/Atelier'),
   Courses: () => import('./pages/Courses'),
   Papiers: () => import('./pages/Papiers'),
+  SuisJePret: () => import('./pages/SuisJePret'),
   Jeux: () => import('./pages/Jeux'),
   SuperPlombier: () => import('./pages/SuperPlombier'),
   Tarzan: () => import('./pages/Tarzan'),
@@ -85,6 +86,7 @@ const Planification = charger(PAGES.Planification)
 const Atelier = charger(PAGES.Atelier)
 const Courses = charger(PAGES.Courses)
 const Papiers = charger(PAGES.Papiers)
+const SuisJePret = charger(PAGES.SuisJePret)
 const Jeux = charger(PAGES.Jeux)
 const SuperPlombier = charger(PAGES.SuperPlombier)
 const Tarzan = charger(PAGES.Tarzan)
@@ -227,6 +229,8 @@ function App() {
       <Route path="/courses/:espace" element={<EspaceRoute Page={Courses} />} />
       <Route path="/papiers" element={<Navigate to="/papiers/perso" replace />} />
       <Route path="/papiers/:espace" element={<EspaceRoute Page={Papiers} />} />
+      <Route path="/pret" element={<Navigate to="/pret/perso" replace />} />
+      <Route path="/pret/:espace" element={<EspaceRoute Page={SuisJePret} />} />
       <Route path="/plan" element={<Navigate to="/plan/perso" replace />} />
       <Route path="/plan/:espace" element={<EspaceRoute Page={Planification} />} />
       <Route path="/jeux" element={<Navigate to="/jeux/perso" replace />} />

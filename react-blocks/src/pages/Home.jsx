@@ -91,6 +91,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
   if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
   if (outil === 'certification') return { titre: 'Préparation certification', icône: 'cible' }
+  if (outil === 'pret') return { titre: 'Suis-je prêt ?', icône: 'graphique' }
   if (outil === 'courses') return { titre: 'Courses', icône: 'checklist' }
   if (outil === 'papiers') return { titre: 'Papiers et échéances', icône: 'calendrier' }
   if (outil === 'plan') return { titre: 'Planification', icône: 'cible' }
@@ -252,6 +253,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/lire/${espace}`, emoji: '📚', titre: 'À lire', chiffre: àLire || '', unité: àLire ? 'en attente' : '', détail: lectures.length ? `${lectures.filter(l => l.statut === 'lu').length} lus · ${type === 'pro' ? 'Pro' : 'Perso'}` : 'Articles, vidéos, docs' },
   ]
 
+  const niveauPrêt = (() => { try { return JSON.parse(localStorage.getItem(`react-blocs-pret-${espace}`)) } catch { return null } })()
   const tuiles = [
     {
       to: `/taches/${espace}`, icône: 'checklist', titre: 'Programme',
@@ -290,6 +292,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
     { to: `/certification/${espace}`, icône: 'cible', titre: 'Préparation certification', chiffre: certif ? (certif.j > 0 ? `J-${certif.j}` : '🎯') : '🎓', unité: certif ? 'avant l\'examen' : '', détail: certif ? (certif.faites ? `${certif.faites} séance${certif.faites > 1 ? 's' : ''} faite${certif.faites > 1 ? 's' : ''} aujourd'hui` : 'Voir les séances du jour') : 'Plan CloudOps, DevOps Pro, CKA, Terraform' },
+    { to: `/pret/${espace}`, icône: 'graphique', titre: 'Suis-je prêt ?', chiffre: niveauPrêt ? `${niveauPrêt.niveau} %` : '📊', unité: niveauPrêt ? 'estimé' : '', détail: niveauPrêt ? 'AWS CloudOps · quoi réviser' : 'Niveau par domaine AWS' },
     { to: `/plan/${espace}`, icône: 'cible', titre: 'Planification', chiffre: planif.séances ? `${planif.séances - planif.restantes}/${planif.séances}` : planif.tâches, unité: planif.séances ? 'séances aujourd\'hui' : 'tâches', détail: planif.premier ? `Ensuite : ${planif.premier}` : planif.tâches ? 'Rien de prévu aujourd\'hui' : 'Importer ma certification' },
     { to: `/lab-jenkins-ansible/${espace}`, icône: 'code', titre: 'Lab Jenkins + Ansible', chiffre: `${labFaites}/15`, unité: 'étapes', détail: labFaites ? 'Reprendre le lab' : 'Docker, Gitea, pipeline, Ansible' },
     { to: `/pipelines/${espace}`, icône: 'code', titre: 'Pipelines CI/CD', chiffre: `${pipelinesFaits}/13`, unité: 'étapes', détail: pipelinesFaits ? 'Reprendre les projets' : '8 projets Jenkins + GitLab' },
@@ -299,7 +302,7 @@ export default function Home({ foyerId = 'lebbar' }) {
 
   // Trois catégories : Learning (apprendre, certifier), Perso (mon quotidien), Tools (outils)
   const CATÉGORIES = {
-    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification', 'Planification'],
+    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification', 'Suis-je prêt ?', 'Planification'],
     Perso: ['Programme', 'Notes', 'Habitudes', 'Agenda', 'Jeux'],
     Tools: ['Graph', 'Graphe amélioré', 'Timer', 'Outils DevOps'],
   }

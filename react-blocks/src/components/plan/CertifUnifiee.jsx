@@ -62,6 +62,7 @@ export default function CertifUnifiee({ T, espace, cert, plan, setPlan, brut, im
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end', marginTop: 10 }}>
           <label style={S.label}>Date d'examen<input type="date" value={obj.échéance} onChange={e => setPlan(d => ({ ...d, objectifs: d.objectifs.map(o => (o.id === obj.id ? { ...o, échéance: e.target.value } : o)) }))} style={S.champ} /></label>
           <Link to={`/plan/${espace}`} style={{ ...S.bouton(), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Ouvrir Mon plan</Link>
+          {cert === 'aws-cloudops' && <Link to={`/pret/${espace}`} style={{ ...S.bouton(true), display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>📊 Suis-je prêt ?</Link>}
         </div>
       </section>
       <Replanification ctx={ctx} />
