@@ -1,0 +1,1 @@
+var e=e=>({id:`plan-${e}`,stockage:`react-blocs-plan-${e}`,chemin:`react-blocks/src/data/plan-${e}.json`,données:{},créerSiAbsent:!0});export{e as t};

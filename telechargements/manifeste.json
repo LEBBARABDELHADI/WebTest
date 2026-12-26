@@ -1,5 +1,5 @@
 {
-  "généré": "2026-12-26T10:48:05.243Z",
+  "généré": "2026-12-26T16:17:28.997Z",
   "outils": [
     {
       "id": "k8s",
@@ -8,11 +8,11 @@
       "but": "Relire un manifeste Kubernetes avant de faire kubectl apply : chaque champ est expliqué et les oublis classiques sont signalés.",
       "zip": {
         "fichier": "yaml-kubernetes.zip",
-        "taille": 22300
+        "taille": 22298
       },
       "html": {
         "fichier": "yaml-kubernetes.html",
-        "taille": 258068
+        "taille": 259846
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -31,11 +31,11 @@
       "but": "Voir le YAML final produit par un chart Helm (comme helm template), sans installer Helm ni toucher au cluster, puis le vérifier comme un manifeste Kubernetes.",
       "zip": {
         "fichier": "helm.zip",
-        "taille": 36063
+        "taille": 36060
       },
       "html": {
         "fichier": "helm.html",
-        "taille": 282023
+        "taille": 283576
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -54,11 +54,11 @@
       "but": "Comprendre en un coup d'œil ce que va faire un terraform plan, et surtout repérer ce qui sera détruit.",
       "zip": {
         "fichier": "plan-terraform.zip",
-        "taille": 13502
+        "taille": 13500
       },
       "html": {
         "fichier": "plan-terraform.html",
-        "taille": 207571
+        "taille": 205850
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -76,7 +76,7 @@
       "but": "Valider un projet Terraform avant terraform plan, sans rien installer : schéma des providers, règles TFLint AWS, cohérence et sécurité.",
       "zip": {
         "fichier": "terraform-tflint.zip",
-        "taille": 466877
+        "taille": 466875
       },
       "html": null,
       "raisonSansHtml": "données à charger au démarrage : il faut un petit serveur web",
@@ -99,7 +99,7 @@
       },
       "html": {
         "fichier": "query-generator.html",
-        "taille": 3095903
+        "taille": 3089103
       },
       "raisonSansHtml": null,
       "tests": "npm test (2 fichiers)",
@@ -120,7 +120,7 @@
       "but": "Écrire une politique IAM AWS à partir d'une phrase, la vérifier, la tester sur des requêtes et l'exporter.",
       "zip": {
         "fichier": "regle-iam.zip",
-        "taille": 856280
+        "taille": 856277
       },
       "html": null,
       "raisonSansHtml": "données à charger au démarrage : il faut un petit serveur web",
@@ -140,11 +140,11 @@
       "but": "Vérifier les groupes de sécurité d'un VPC sans console : ports ouverts à tout Internet, groupes inutilisés, groupe default trop permissif, et simulation « est-ce que A peut joindre B sur ce port ? » à travers groupes de sécurité, routes et NACL.",
       "zip": {
         "fichier": "reseau-aws.zip",
-        "taille": 33241
+        "taille": 33240
       },
       "html": {
         "fichier": "reseau-aws.html",
-        "taille": 260847
+        "taille": 258816
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -162,11 +162,11 @@
       "but": "Relire un Dockerfile : chaque instruction est expliquée, et les mauvaises pratiques (sécurité, taille d'image, cache) sont signalées avec leur ligne.",
       "zip": {
         "fichier": "dockerfile.zip",
-        "taille": 15304
+        "taille": 15302
       },
       "html": {
         "fichier": "dockerfile.html",
-        "taille": 208975
+        "taille": 207294
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -184,11 +184,11 @@
       "but": "Visualiser un pipeline GitLab CI (étapes, jobs, dépendances) et repérer les erreurs de configuration.",
       "zip": {
         "fichier": "gitlab-ci.zip",
-        "taille": 15578
+        "taille": 15576
       },
       "html": {
         "fichier": "gitlab-ci.html",
-        "taille": 249660
+        "taille": 251426
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -207,11 +207,11 @@
       "but": "Comprendre un fichier de logs sans le lire ligne à ligne : l'outil reconnaît le format, regroupe les messages semblables, repère les pics d'erreurs et leur cause probable, reconnaît les problèmes classiques (base injoignable, mémoire, DNS, certificat…) et propose quoi faire.",
       "zip": {
         "fichier": "analyse-de-logs.zip",
-        "taille": 83511
+        "taille": 83508
       },
       "html": {
         "fichier": "analyse-de-logs.html",
-        "taille": 472819
+        "taille": 469869
       },
       "raisonSansHtml": null,
       "tests": "npm test (2 fichiers)",
@@ -229,11 +229,11 @@
       "but": "Écrire des requêtes CloudWatch Logs Insights sans connaître la syntaxe : tu décris en français, l'outil écrit la requête et explique chaque ligne. Avec des recettes prêtes (Lambda, VPC Flow Logs, CloudTrail, API Gateway) et la commande AWS CLI pour la lancer.",
       "zip": {
         "fichier": "logs-insights.zip",
-        "taille": 27863
+        "taille": 27861
       },
       "html": {
         "fichier": "logs-insights.html",
-        "taille": 234672
+        "taille": 232795
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -251,11 +251,11 @@
       "but": "Mettre au point une règle de parsing (grok Datadog ou regex) et voir les champs extraits de chaque ligne de log.",
       "zip": {
         "fichier": "logs-regex-grok.zip",
-        "taille": 13196
+        "taille": 13194
       },
       "html": {
         "fichier": "logs-regex-grok.html",
-        "taille": 205149
+        "taille": 203505
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -273,11 +273,11 @@
       "but": "Comprendre la réponse d'une commande dig : statut, drapeaux, chemin de résolution (alias CNAME puis adresses), chaque enregistrement expliqué en français et les pièges détectés.",
       "zip": {
         "fichier": "dns-dig.zip",
-        "taille": 19107
+        "taille": 19105
       },
       "html": {
         "fichier": "dns-dig.html",
-        "taille": 217160
+        "taille": 215264
       },
       "raisonSansHtml": null,
       "tests": "npm test (1 fichier)",
@@ -295,11 +295,11 @@
       "but": "Calculer un réseau IP : masque, plage, nombre d'adresses, adresses réservées AWS et découpage en sous-réseaux.",
       "zip": {
         "fichier": "cidr.zip",
-        "taille": 15849
+        "taille": 15847
       },
       "html": {
         "fichier": "cidr.html",
-        "taille": 201740
+        "taille": 200055
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -317,11 +317,11 @@
       "but": "Traduire une expression cron en français et voir ses prochaines exécutions (format Unix ou AWS EventBridge).",
       "zip": {
         "fichier": "cron.zip",
-        "taille": 14089
+        "taille": 14087
       },
       "html": {
         "fichier": "cron.html",
-        "taille": 201029
+        "taille": 199409
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -339,11 +339,11 @@
       "but": "Passer des droits Unix en chiffres (640) à leur forme lisible (rw-r-----) et inversement, avec la commande prête à copier.",
       "zip": {
         "fichier": "chmod.zip",
-        "taille": 15234
+        "taille": 15232
       },
       "html": {
         "fichier": "chmod.html",
-        "taille": 198699
+        "taille": 197083
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -361,11 +361,11 @@
       "but": "Encoder ou décoder du Base64, par exemple pour un en-tête d'authentification ou une valeur de Secret Kubernetes.",
       "zip": {
         "fichier": "base64.zip",
-        "taille": 18824
+        "taille": 18822
       },
       "html": {
         "fichier": "base64.html",
-        "taille": 205901
+        "taille": 204225
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -383,11 +383,11 @@
       "but": "Lire le contenu d'un jeton JWT (en-tête, informations, dates de validité) pour comprendre un problème d'authentification.",
       "zip": {
         "fichier": "jwt.zip",
-        "taille": 20381
+        "taille": 20379
       },
       "html": {
         "fichier": "jwt.html",
-        "taille": 207598
+        "taille": 205908
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -405,11 +405,11 @@
       "but": "Convertir un horodatage Unix (epoch) en date lisible et inversement, en UTC et en heure locale.",
       "zip": {
         "fichier": "horodatage.zip",
-        "taille": 15071
+        "taille": 15069
       },
       "html": {
         "fichier": "horodatage.html",
-        "taille": 198400
+        "taille": 196801
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -427,11 +427,11 @@
       "but": "Valider et convertir du JSON ou du YAML : formaté, compacté sur une ligne, ou converti dans l'autre format.",
       "zip": {
         "fichier": "json-yaml.zip",
-        "taille": 13972
+        "taille": 13970
       },
       "html": {
         "fichier": "json-yaml.html",
-        "taille": 245592
+        "taille": 247380
       },
       "raisonSansHtml": null,
       "tests": null,
@@ -446,6 +446,6 @@
   ],
   "tout": {
     "fichier": "outils-devops.zip",
-    "taille": 1931386
+    "taille": 1931346
   }
 }
