@@ -3,9 +3,16 @@
 import { atténuer, courbe, cransPour, estMp3 } from './volumeMp3.js'
 
 const mémoire = new Map() // fichier → octets : revenir à un son déjà entendu est immédiat (les derniers, jusqu'à 24 Mo)
-export async function télécharger(fichier) {
-  if (mémoire.has(fichier)) { const o = mémoire.get(fichier); mémoire.delete(fichier); mémoire.set(fichier, o); return o }
-  const r = await fetch(`${import.meta.env.BASE_URL}sons/${fichier}.mp3`)
+const enRoute = new Map() // fichier → { promesse, contrôle } : demandé deux fois, il n'est téléchargé qu'une fois
+export function télécharger(fichier) {
+  if (mémoire.has(fichier)) { const o = mémoire.get(fichier); mémoire.delete(fichier); mémoire.set(fichier, o); return Promise.resolve(o) }
+  if (!enRoute.has(fichier)) { const contrôle = new AbortController(), promesse = chercher(fichier, contrôle.signal).finally(() => { if (enRoute.get(fichier)?.contrôle === contrôle) enRoute.delete(fichier) }); enRoute.set(fichier, { promesse, contrôle }) }
+  return enRoute.get(fichier).promesse
+}
+// On a changé d'avis : ce qui se chargeait pour rien laisse toute la place au son qu'on attend.
+const abandonner = fichiers => { for (const f of fichiers) { enRoute.get(f)?.contrôle.abort(); enRoute.delete(f) } }
+async function chercher(fichier, signal) {
+  const r = await fetch(`${import.meta.env.BASE_URL}sons/${fichier}.mp3`, { signal })
   if (!r.ok) throw new Error('introuvable')
   const o = new Uint8Array(await r.arrayBuffer())
   if (!estMp3(o)) throw new Error('illisible') // hors ligne, une page peut arriver à la place du son
@@ -18,7 +25,7 @@ export const jouer = a => { try { return a.play() || Promise.resolve() } catch (
 
 // `relais` : secondes pendant lesquelles deux fichiers se chevauchent (les ambiances ont un fondu aux deux bouts).
 export function créerCanal(lecteurs, { volumeDirect, relais = 0 }) {
-  let voulu = null, fichiers = [], prêt = false, rang = 0, actif = 0, volume = .5, jeton = 0, volumeChangé = false, sort = null
+  let voulu = null, fichiers = [], prêt = false, rang = 0, actif = 0, volume = .5, jeton = 0, volumeChangé = false, sort = null, suite = null, départ = null
   const autre = () => 1 - actif, suivant = () => (rang + 1) % fichiers.length
   function mettre(k, octets, fichier) {
     const l = lecteurs[k], vieux = l.src
@@ -35,10 +42,11 @@ export function créerCanal(lecteurs, { volumeDirect, relais = 0 }) {
   async function lancer(départ = 0) {
     const moi = jeton, o = await télécharger(fichiers[rang])
     if (moi !== jeton) return
-    lecteurs[autre()].pause(); clearTimeout(sort); mettre(actif, o, fichiers[rang]); volumeChangé = false; prêt = true
+    lecteurs[autre()].pause(); clearTimeout(sort); clearTimeout(suite); mettre(actif, o, fichiers[rang]); volumeChangé = false; prêt = true
     const l = lecteurs[actif]
     if (départ > 0) l.addEventListener('loadedmetadata', () => { try { l.currentTime = départ } catch { /* début du morceau */ } }, { once: true })
-    préparerSuite(moi)
+    // le morceau suivant attend un peu : on essaie peut-être plusieurs musiques
+    if (fichiers.length > 1) suite = setTimeout(préparerSuite, 6000, moi); else préparerSuite(moi)
     await jouer(l)
   }
   function passer() {
@@ -53,7 +61,7 @@ export function créerCanal(lecteurs, { volumeDirect, relais = 0 }) {
     l.addEventListener('timeupdate', () => { if (prêt && k === actif && !l.paused && l.duration > 0 && l.currentTime > l.duration - relais - .25 && lecteurs[autre()].paused) passer() })
     l.addEventListener('ended', () => { if (prêt && k === actif) passer() }) // page endormie : le relais ci-dessus n'a pas eu lieu
   })
-  const couper = () => { jeton++; clearTimeout(sort); lecteurs.forEach(l => l.pause()) }
+  const couper = () => { jeton++; clearTimeout(sort); clearTimeout(suite); abandonner(fichiers); lecteurs.forEach(l => l.pause()) }
   const arrêter = () => { couper(); voulu = null; prêt = false; rang = 0 }
   return {
     arrêter,
@@ -67,15 +75,16 @@ export function créerCanal(lecteurs, { volumeDirect, relais = 0 }) {
         if (l.paused) { if (volumeChangé) await lancer(l.currentTime).catch(() => {}); else { const moi = jeton; jouer(l).catch(() => {}); if (lecteurs[autre()].fichier !== liste[suivant()]) préparerSuite(moi) } }
         return true
       }
-      if (voulu === nom) return true // déjà en route
+      if (voulu === nom) return départ // déjà en route
       arrêter(); voulu = nom; fichiers = liste; rang = Math.floor(Math.random() * liste.length) // pas toujours le même début
       const moi = jeton
-      try { await lancer(); return true } catch (e) {
+      départ = lancer().then(() => true, e => {
         if (moi !== jeton) return true // autre choix, pause ou arrêt entre-temps
         if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return true // il manque un toucher : on réessaiera
         voulu = null; prêt = false
         return false
-      }
+      })
+      return départ
     },
     volume(v, fini = true) {
       volume = v

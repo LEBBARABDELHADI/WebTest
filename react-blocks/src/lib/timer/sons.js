@@ -28,9 +28,15 @@ export function déverrouiller() {
 
 // ---------- pendant la séance ----------
 const musique = audio && créerCanal([lecteurs.m1, lecteurs.m2], { volumeDirect }), ambiance = audio && créerCanal([lecteurs.a1, lecteurs.a2], { volumeDirect, relais: 3 })
+let demande = 0, surAttente = () => {}
+export const suivreAttente = f => { surAttente = f } // appelée avec vrai quand un son tarde à venir, puis avec faux
 // La musique et l'ambiance choisies, ensemble. Rend faux si l'une des deux n'a pas pu être chargée.
 export async function accompagner(s) {
   if (!audio) return true
+  const moi = ++demande, minuterie = setTimeout(() => { if (moi === demande) surAttente(true) }, 350)
+  try { return await lancerLesDeux(s) } finally { clearTimeout(minuterie); if (moi === demande) surAttente(false) }
+}
+async function lancerLesDeux(s) {
   return (await Promise.all([musique.jouer(s.musique, pistesDe(s.musique), s.volumeMusique), ambiance.jouer(s.ambiance, s.ambiance === 'silence' ? [] : [`ambiances/${s.ambiance}`], s.volume)])).every(Boolean)
 }
 export function suspendre() { if (audio) { musique.suspendre(); ambiance.suspendre() } }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Feuille from './Feuille'
 import { accompagner, annoncer, arrêter, déverrouiller, seTaire, sonner } from '../../lib/timer/sons'
 import { AMBIANCES, FINS, MUSIQUES } from '../../lib/timer/catalogue'
@@ -18,19 +18,21 @@ const Interrupteur = ({ titre, détail, oui, changer }) => <button role="switch"
 const Tuiles = ({ nom, liste, choisi, choisir }) => <div className="bo-ambiances" role="radiogroup" aria-label={nom}>{liste.map(x => <button key={x.id} role="radio" aria-checked={choisi === x.id} onClick={() => choisir(x.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={DESSINS[x.id]} /></svg>{x.nom}</button>)}</div>
 const Volume = ({ clé, valeur, nom }) => <label className="bo-volume"><span>Volume</span><input type="range" min="0.05" max="1" step="0.05" value={valeur} aria-label={nom} style={{ '--v': `${(valeur - .05) / .95 * 100}%` }} onChange={e => réglerSons({ [clé]: +e.target.value }, false)} onPointerUp={e => réglerSons({ [clé]: +e.currentTarget.value })} onKeyUp={e => réglerSons({ [clé]: +e.currentTarget.value })} /></label>
 
-export default function FeuilleSons({ sons, joue, manquant, fermer }) {
+export default function FeuilleSons({ sons, joue, manquant, attendu, fermer }) {
   // hors séance, ce qu'on choisit s'écoute le temps que la feuille est ouverte
-  const choisir = (clé, id) => { déverrouiller(); réglerSons({ [clé]: id }); if (!joue) accompagner({ ...sons, [clé]: id }) }
+  const [dernier, setDernier] = useState('')
+  const choisir = (clé, id) => { setDernier(clé); déverrouiller(); réglerSons({ [clé]: id }); if (!joue) accompagner({ ...sons, [clé]: id }) }
   const parler = (clé, oui) => { déverrouiller(); réglerSons({ [clé]: oui }); if (oui) annoncer([clé]); else seTaire() }
+  const attente = clé => attendu && dernier === clé && <span className="bo-attente" role="status"> chargement…</span>
   const jeu = useRef(joue)
   useEffect(() => { jeu.current = joue })
   useEffect(() => () => { if (!jeu.current) { arrêter(); seTaire() } }, []) // fermée, ou page quittée d'un geste : l'écoute s'arrête
   return (
     <Feuille titre="Sons" fermer={fermer}>
-      <h3>Musique</h3>
+      <h3>Musique{attente('musique')}</h3>
       <Tuiles nom="Musique" liste={MUSIQUES} choisi={sons.musique} choisir={id => choisir('musique', id)} />
       {sons.musique !== 'aucune' && <Volume clé="volumeMusique" valeur={sons.volumeMusique} nom="Volume de la musique" />}
-      <h3>Ambiance, seule ou avec la musique</h3>
+      <h3>Ambiance, seule ou avec la musique{attente('ambiance')}</h3>
       <Tuiles nom="Ambiance" liste={AMBIANCES} choisi={sons.ambiance} choisir={id => choisir('ambiance', id)} />
       {sons.ambiance !== 'silence' && <Volume clé="volume" valeur={sons.volume} nom="Volume de l'ambiance" />}
       {manquant && <p className="bo-note" role="status">Un son n'a pas pu être chargé. Réessaie avec du réseau : il restera ensuite sur ton téléphone.</p>}

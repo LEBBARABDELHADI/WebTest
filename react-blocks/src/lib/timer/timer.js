@@ -20,13 +20,15 @@ const chargerSons = () => lireRéglages(lire(CLÉ_SONS))
 
 // ---------- état partagé ----------
 let enregistré = lire(CLÉ) // ce que cet onglet a lu ou écrit en dernier
-let état = { t: M.charger(enregistré), sons: chargerSons(), maintenant: Date.now(), sonManquant: false, sonne: false }
+let état = { t: M.charger(enregistré), sons: chargerSons(), maintenant: Date.now(), sonManquant: false, sonAttendu: false, sonne: false }
 const abonnés = new Set()
 const publier = changement => { état = { ...état, ...changement }; for (const f of abonnés) f() }
 const abonner = f => { abonnés.add(f); return () => abonnés.delete(f) }
 export const useTimer = () => useSyncExternalStore(abonner, () => état)
 const occupé = () => ['en cours', 'pause'].includes(état.t.état)
 export const useTimerOccupé = () => useSyncExternalStore(abonner, occupé) // ne se réveille pas à chaque seconde
+
+Sons.suivreAttente(sonAttendu => { if (état.sonAttendu !== sonAttendu) publier({ sonAttendu }) })
 
 function poser(t) {
   écrire(CLÉ, JSON.stringify(t)); enregistré = lire(CLÉ)

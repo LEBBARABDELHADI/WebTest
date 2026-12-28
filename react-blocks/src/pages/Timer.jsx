@@ -33,7 +33,7 @@ const D = {
 
 export default function Timer() {
   const navigate = useNavigate(), [paramètres, setParamètres] = useSearchParams()
-  const { t, sons, maintenant, sonManquant, sonne } = useTimer(), choisis = sonsChoisis(sons)
+  const { t, sons, maintenant, sonManquant, sonAttendu, sonne } = useTimer(), choisis = sonsChoisis(sons)
   const [vue, setVue] = useState(lireVue), [feuille, setFeuille] = useState(null), [plein, setPlein] = useState(false), [tourné, setTourné] = useState(false), [visibles, setVisibles] = useState(true), [avis, setAvis] = useState('')
   const [zone, taille] = useTaille(), [large, haut] = useFenêtre(), masquage = useRef(null), [ici, setIci] = useState(() => Date.now())
   // une séance qui se termine passe devant l'horloge : il faut pouvoir arrêter la sonnerie
@@ -143,7 +143,7 @@ export default function Timer() {
 
       {feuille === 'durée' && <FeuilleDuree durée={t.durée} régler={régler} fermer={() => setFeuille(null)} />}
       {feuille === 'travail' && <FeuilleTravail t={t} minutes={faites} fermer={() => setFeuille(null)} />}
-      {feuille === 'sons' && <FeuilleSons sons={sons} joue={enCours} manquant={sonManquant} fermer={() => setFeuille(null)} />}
+      {feuille === 'sons' && <FeuilleSons sons={sons} joue={enCours} manquant={sonManquant} attendu={sonAttendu} fermer={() => setFeuille(null)} />}
     </div>
   )
 }
