@@ -1,12 +1,36 @@
-Ambiances du Timer (outils/sons/assembler.mjs les fabrique)
+Sons du Timer : d'où ils viennent, et leurs licences
 
-pluie.mp3   « Rain (loopable) » de Ylmir, CC0 (domaine public), https://opengameart.org/content/rain-loopable
-foret.mp3   « Ambient Bird Sounds » de isaiah658, CC0 (domaine public), https://opengameart.org/content/ambient-bird-sounds
-            avec un vent dans les feuilles fabriqué par le calcul (outils/sons/ambiances.mjs)
-cafe.mp3    Personne n'a été enregistré : des voix de synthèse lisent des phrases banales et se couvrent les unes les autres
-            (outils/sons/cafe.py). Voix Piper « fr_FR-mls-medium », apprises sur Multilingual LibriSpeech, CC BY 4.0,
-            http://openslr.org/94/
-vagues.mp3  fabriqué par le calcul (outils/sons/ambiances.mjs)
-feu.mp3     fabriqué par le calcul (outils/sons/ambiances.mjs)
+MUSIQUES (dossier musiques)
+piano-1, piano-2       Composées pour le Timer et jouées note par note (outils/sons/musique.py). Notes du « Salamander Grand Piano »
+                       d'Alexander Holm, CC BY 3.0, https://archive.org/details/SalamanderGrandPianoV3
+classique-1, 2, 4, 5   Chopin : nocturnes op. 9 n° 2, op. 48 n° 2, op. 55 n° 1, op. 72 n° 1. Musopen, « The Complete Chopin
+                       Collection », CC0, https://archive.org/details/musopen-chopin
+classique-3            Bach : aria des Variations Goldberg, par Kimiko Ishizaka. « Open Goldberg Variations », CC0,
+                       https://archive.org/details/OpenGoldbergVariations
+guitare-1 à 4          « Poing Dauphin », « Juillet », « Improvisation n°807713 », « Improvisation n°5077153 », de Monplaisir.
+                       « Bonjour from Paris, Nantes and Montreal », CC0,
+                       https://archive.org/details/MonplaisirBonjourFromParisNantesAndMontreal
+lofi-1 à 3             Fabriquées par un modèle de musique, ACE-Step 1.5 (licence MIT).
+voix-1 à 3             Le fond vient du même modèle ; la voix est de synthèse (ci-dessous). Personne n'a été enregistré.
+Le volume des passages forts et faibles a été rapproché (outils/sons/enregistrements.py).
 
-Les sonneries (gong, cloche, oiseaux, bip) sont calculées dans l'app : src/lib/timer/sonneries.js
+AMBIANCES (dossier ambiances)
+cheminee   « Colonel's House (fireplace), Kłodzko » de Piotrek Zyla, domaine public, https://archive.org/details/aporee_60408_69385
+           (souffle réduit)
+pluie      « Rain (loopable) » de Ylmir, CC0, https://opengameart.org/content/rain-loopable
+foret      « Ambient Bird Sounds » de isaiah658, CC0, https://opengameart.org/content/ambient-bird-sounds
+           avec un vent dans les feuilles fabriqué par le calcul (outils/sons/ambiances.mjs)
+cafe       Personne n'a été enregistré : des voix de synthèse lisent des phrases banales et se couvrent les unes les autres
+           (outils/sons/cafe.py). Voix Piper « fr_FR-mls-medium », apprises sur Multilingual LibriSpeech, CC BY 4.0,
+           http://openslr.org/94/
+vagues     fabriqué par le calcul (outils/sons/ambiances.mjs)
+
+VOIX (dossier voix, fins/voix et musiques/voix-*)
+Voix de synthèse Supertonic 3, « F5 » (Supertone, OpenRAIL-M), https://huggingface.co/Supertone/supertonic-3
+(outils/sons/voix.py)
+
+FINS DE SÉANCE (dossier fins)
+Jouées note par note (outils/sons/musique.py, outils/sons/voix.py). Piano : Salamander, ci-dessus. Guitare, harpe, boîte à musique :
+FluidR3 GM de Frank Wen, licence MIT, https://github.com/gleitz/midi-js-soundfonts
+« Frère Jacques » (boîte à musique) : air traditionnel.
+Gong, cloche, oiseaux, bip : calculés dans l'app, src/lib/timer/sonneries.js
