@@ -9,7 +9,7 @@ import FeuilleTravail from '../components/timer/FeuilleTravail'
 import { useÉcranAllumé } from '../lib/ecoute'
 import { heures } from '../lib/plan/moteur'
 import * as M from '../lib/timer/moteur'
-import { NOMS } from '../lib/timer/sons'
+import { sonsChoisis } from '../lib/timer/catalogue'
 import { allumer, annuler, changerMode, cocher, effacer, finirIci, lireVue, retenirVue, régler, souffler, taire, tour, useTimer } from '../lib/timer/timer'
 import '../components/timer/timer.css'
 
@@ -33,7 +33,7 @@ const D = {
 
 export default function Timer() {
   const navigate = useNavigate(), [paramètres, setParamètres] = useSearchParams()
-  const { t, sons, maintenant, sonManquant, sonne } = useTimer()
+  const { t, sons, maintenant, sonManquant, sonne } = useTimer(), choisis = sonsChoisis(sons)
   const [vue, setVue] = useState(lireVue), [feuille, setFeuille] = useState(null), [plein, setPlein] = useState(false), [tourné, setTourné] = useState(false), [visibles, setVisibles] = useState(true), [avis, setAvis] = useState('')
   const [zone, taille] = useTaille(), [large, haut] = useFenêtre(), masquage = useRef(null), [ici, setIci] = useState(() => Date.now())
   // une séance qui se termine passe devant l'horloge : il faut pouvoir arrêter la sonnerie
@@ -128,7 +128,7 @@ export default function Timer() {
         ) : (
           <div className="bo-puces">
             {enPause && faites > 0 ? <button className="choisi" onClick={finirIci}><Icone d={D.ok} /><span>{t.lien || t.habitude ? `Finir ici, compter ${heures(faites)}` : 'Finir ici'}</span></button> : <button onClick={() => setFeuille('travail')} className={t.lien ? 'choisi' : ''} aria-label={t.lien ? `Je travaille sur ${t.lien.titre}. Changer` : 'Choisir sur quoi je travaille'}><Icone d={D.cible} /><span>{t.lien?.titre || t.habitude?.nom || 'Je travaille sur…'}</span></button>}
-            <button onClick={() => setFeuille('sons')} className={sons.ambiance !== 'silence' ? 'choisi court' : 'court'} aria-label={`Sons : ${NOMS[sons.ambiance]}`}><Icone d={sons.ambiance === 'silence' ? D.muet : D.son} /><span>{sonManquant ? 'Son absent' : sons.ambiance === 'silence' ? 'Sons' : NOMS[sons.ambiance]}</span></button>
+            <button onClick={() => setFeuille('sons')} className={choisis.length ? 'choisi court' : 'court'} aria-label={`Sons : ${choisis.join(' et ') || 'aucun'}`}><Icone d={choisis.length ? D.son : D.muet} /><span>{sonManquant ? 'Son absent' : choisis.length > 1 ? `${choisis[0]} +` : choisis[0] || 'Sons'}</span></button>
           </div>
         )}
 

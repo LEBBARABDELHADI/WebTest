@@ -1,0 +1,18 @@
+{
+  "ambiances/cheminee": "cheminee.wav",
+  "musiques/classique-1": "chopin-Nocturne_Op_9_no_2_in_E_flat_major.mp3",
+  "musiques/classique-2": "chopin-Nocturne_Op_48_no_2_in_F_sharp_minor.mp3",
+  "musiques/classique-3": "bach-01.mp3",
+  "musiques/classique-4": "chopin-Nocturne_Op_55_no_1_in_F_minor.mp3",
+  "musiques/classique-5": "chopin-NocturneOp_72No_1InEMinor.mp3",
+  "musiques/guitare-1": "guitare-12.mp3",
+  "musiques/guitare-2": "guitare-06.mp3",
+  "musiques/guitare-3": "guitare-08.mp3",
+  "musiques/guitare-4": "guitare-13.mp3",
+  "musiques/lofi-1": [
+    "lofi4.wav",
+    104
+  ],
+  "musiques/lofi-2": "lofi3.wav",
+  "musiques/lofi-3": "lofi5.wav"
+}

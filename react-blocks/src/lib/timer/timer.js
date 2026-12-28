@@ -5,6 +5,7 @@ import { lireLocal } from '../donneesFoyer'
 import { aujourdhuiLocal } from '../habitudes'
 import * as M from './moteur.js'
 import * as Sons from './sons.js'
+import { lireRéglages, sonsChoisis } from './catalogue.js'
 import { cocherSéance, défaire, enregistrer, libérerPlan } from './enregistrer.js'
 import { enAttente, envoyer } from './envois.js'
 import { séanceFaite, àJour } from './lien.js'
@@ -15,12 +16,7 @@ const lire = clé => { try { return localStorage.getItem(clé) } catch { return 
 const écrire = (clé, v) => { try { localStorage.setItem(clé, v) } catch { /* stockage plein ou interdit : le minuteur marche quand même */ } }
 export const lireVue = () => (lire(CLÉ_VUE) === 'heure' ? 'heure' : 'minuteur')
 export const retenirVue = v => écrire(CLÉ_VUE, v)
-const RÉGLAGES = { ambiance: 'silence', volume: .5, cinq: true, moitié: false, sonnerie: 'gong' }
-function chargerSons() {
-  let o = {}
-  try { o = JSON.parse(lire(CLÉ_SONS)) || {} } catch { /* réglages d'origine */ }
-  return { ...RÉGLAGES, ...o, ambiance: Sons.AMBIANCES.includes(o.ambiance) ? o.ambiance : 'silence', sonnerie: Sons.SONNERIES.includes(o.sonnerie) ? o.sonnerie : 'gong', volume: o.volume >= 0 && o.volume <= 1 ? o.volume : .5 }
-}
+const chargerSons = () => lireRéglages(lire(CLÉ_SONS))
 
 // ---------- état partagé ----------
 let enregistré = lire(CLÉ) // ce que cet onglet a lu ou écrit en dernier
@@ -132,17 +128,18 @@ export function compter() {
 async function accompagner() {
   const { t, sons } = état
   afficherLecteur()
-  if (t.état !== 'en cours' || !ici) return t.état === 'pause' && ici ? Sons.suspendreAmbiance() : Sons.arrêterAmbiance()
-  const bon = await Sons.ambiance(sons.ambiance, sons.volume)
+  if (t.état !== 'en cours') Sons.seTaire()
+  if (t.état !== 'en cours' || !ici) return t.état === 'pause' && ici ? Sons.suspendre() : Sons.arrêter()
+  const bon = await Sons.accompagner(sons)
   if (état.sonManquant === bon) publier({ sonManquant: !bon })
 }
-// Écran verrouillé, écouteurs : quand une ambiance joue, le téléphone montre la séance et son bouton pause.
+// Écran verrouillé, écouteurs : quand une musique ou une ambiance joue, le téléphone montre la séance et son bouton pause.
 function afficherLecteur() {
   const s = navigator.mediaSession, { t, sons } = état
   if (!s || typeof MediaMetadata === 'undefined') return
-  const actif = ici && sons.ambiance !== 'silence' && ['en cours', 'pause'].includes(t.état)
+  const actif = ici && sonsChoisis(sons).length > 0 && ['en cours', 'pause'].includes(t.état)
   try {
-    s.metadata = actif ? new MediaMetadata({ title: t.lien?.titre || 'Timer', artist: t.mode === 'rebours' && t.fin ? `Fini à ${M.heure(t.fin)}` : 'Timer', album: Sons.NOMS[sons.ambiance] }) : null
+    s.metadata = actif ? new MediaMetadata({ title: t.lien?.titre || 'Timer', artist: t.mode === 'rebours' && t.fin ? `Fini à ${M.heure(t.fin)}` : 'Timer', album: sonsChoisis(sons).join(', ') }) : null
     s.setActionHandler('pause', actif ? souffler : null); s.setActionHandler('play', actif ? allumer : null)
   } catch { /* commande inconnue de ce navigateur */ }
 }
@@ -154,6 +151,13 @@ function lienDuJour(l) {
   const lien = àJour(l, aujourdhuiLocal())
   return lien?.placementId && séanceFaite(compléterPlan(lireLocal('plan', lien.espace)), lien.placementId) ? { ...lien, placementId: null, jour: null } : lien
 }
+// La fin et les phrases de la voix sont chargées d'avance : le réseau peut manquer le moment venu.
+function préparerFin() {
+  const { t, sons } = état
+  if (t.état !== 'en cours' || !ici) return
+  Sons.préparerSonnerie(sons.sonnerie)
+  if (t.mode === 'rebours') Sons.préparerVoix(['moitié', 'cinq'].filter(k => sons[k]))
+}
 // À appeler dans le toucher lui-même (règle de l'iPhone pour le son).
 export function allumer() {
   relire()
@@ -163,9 +167,10 @@ export function allumer() {
   if (t.état === 'arrêté') {
     const l = t.lien
     if (l?.type === 'plan' && lireLocal('plan', l.espace).enCours) libérerPlan(l.espace, maintenant)
-    setTimeout(() => Sons.préparerSonnerie(état.sons.sonnerie), 1200) // calculée d'avance, quand la flamme est lancée
+    if (état.sons.début) setTimeout(() => { if (état.t.état === 'en cours' && ici) Sons.annoncer(['début']) }, 900)
   }
   poser(suite)
+  setTimeout(préparerFin, 1200) // quand la flamme est lancée
 }
 export const souffler = () => { relire(); poser(M.pause(état.t, Date.now())) }
 export const effacer = () => { relire(); Sons.arrêterSonnerie(); const { t } = état; poser({ ...M.remettreÀZéro(t), ...(t.bilan?.faite ? { lien: null } : {}) }) }
@@ -213,8 +218,9 @@ export function réglerSons(changement, fini = true) {
   const sons = { ...état.sons, ...changement }
   if (fini) écrire(CLÉ_SONS, JSON.stringify(sons))
   publier({ sons })
-  if ('volume' in changement) Sons.réglerVolume(sons.volume, fini)
-  if ('ambiance' in changement) accompagner()
+  for (const k of ['volume', 'volumeMusique']) if (k in changement) Sons.réglerVolume(k, sons[k], fini)
+  if ('ambiance' in changement || 'musique' in changement) accompagner()
+  if (fini) préparerFin()
 }
 
 // ---------- branchement (une fois, au démarrage de l'app) ----------
@@ -225,7 +231,7 @@ export function brancher() {
   const auRetour = () => { if (document.visibilityState !== 'visible') return; relire(); tic(); if (état.t.état === 'en cours' && ici) accompagner(); envois() }
   const ailleurs = e => { if (e.key === CLÉ) relire(); else if (e.key === CLÉ_SONS) publier({ sons: chargerSons() }) }
   // l'app vient d'être rouverte pendant une séance : le premier toucher rend le son, sauf si un autre onglet l'a déjà
-  const réveil = () => { if (état.t.état !== 'en cours' || ici) return; Sons.déverrouiller(); prendreLeSon(false); accompagner() }
+  const réveil = () => { if (état.t.état !== 'en cours' || ici) return; Sons.déverrouiller(); prendreLeSon(false); accompagner(); préparerFin() }
   document.addEventListener('visibilitychange', auRetour); window.addEventListener('pageshow', auRetour); window.addEventListener('storage', ailleurs); window.addEventListener('online', envois); document.addEventListener('click', réveil, true)
   tic(); envois()
   return () => { clearInterval(horloge); métronome?.terminate(); horloge = métronome = null; document.removeEventListener('visibilitychange', auRetour); window.removeEventListener('pageshow', auRetour); window.removeEventListener('storage', ailleurs); window.removeEventListener('online', envois); document.removeEventListener('click', réveil, true) }
