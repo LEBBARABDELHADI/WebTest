@@ -1,0 +1,13 @@
+{
+  "configName": "shop security",
+  "policyId": "shop_1",
+  "ipGeo": { "blockIPs": ["203.0.113.66"], "blockCountries": [], "action": "alert" },
+  "ratePolicy": { "name": "Login and search rate", "path": "/search", "averageThreshold": 5, "burstThreshold": 10, "action": "alert" },
+  "attackGroups": {
+    "SQL":  { "action": "alert" },
+    "XSS":  { "action": "alert" },
+    "LFI":  { "action": "alert" },
+    "CMD":  { "action": "alert" },
+    "WAT":  { "action": "alert" }
+  }
+}

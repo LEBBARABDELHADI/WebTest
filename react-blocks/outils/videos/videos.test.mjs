@@ -5,8 +5,9 @@ import { VIDEO_BASICS } from '../../src/lib/videos/basicsComplete.js'
 import { VIDEO_LEARNING } from '../../src/lib/videos/learningComplete.js'
 import { VIDEO_PIPELINES } from '../../src/lib/videos/pipelinesComplete.js'
 import { VIDEO_ANSIBLE } from '../../src/lib/videos/ansibleComplete.js'
+import { VIDEO_AKAMAI } from '../../src/lib/videos/akamaiComplete.js'
 
-const VIDÉOS = { basics: VIDEO_BASICS, learning: VIDEO_LEARNING, pipelines: VIDEO_PIPELINES, ansible: VIDEO_ANSIBLE }
+const VIDÉOS = { basics: VIDEO_BASICS, learning: VIDEO_LEARNING, pipelines: VIDEO_PIPELINES, ansible: VIDEO_ANSIBLE, akamai: VIDEO_AKAMAI }
 
 test('chaque vidéo se compile : 12 à 35 min, au moins 12 chapitres dont 5 de production', () => {
   for (const [nom, v] of Object.entries(VIDÉOS)) {

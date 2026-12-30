@@ -18,4 +18,5 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  { files: ['labs/**/*.{js,mjs}'], languageOptions: { globals: globals.node } }, // programmes Node des labos
 ])

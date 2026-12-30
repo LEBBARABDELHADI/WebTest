@@ -1,0 +1,298 @@
+{
+  "propertyName": "www.shop.lab",
+  "propertyVersion": 6,
+  "note": "Version 4 plus an EdgeWorker.",
+  "hostnames": [
+    "www.shop.lab"
+  ],
+  "ruleFormat": "v2026-09-30",
+  "rules": {
+    "name": "default",
+    "comments": "Applies to every request, unless a rule below overrides it.",
+    "behaviors": [
+      {
+        "name": "origin",
+        "options": {
+          "cacheKeyHostname": "REQUEST_HOST_HEADER",
+          "enableTrueClientIp": true,
+          "forwardHostHeader": "REQUEST_HOST_HEADER",
+          "hostname": "origin-www.shop.lab",
+          "httpPort": 3000,
+          "originType": "CUSTOMER"
+        }
+      },
+      {
+        "name": "cpCode",
+        "options": {
+          "value": {
+            "id": 123456
+          }
+        }
+      },
+      {
+        "name": "caching",
+        "options": {
+          "behavior": "NO_STORE"
+        }
+      }
+    ],
+    "children": [
+      {
+        "name": "Offload",
+        "behaviors": [
+          {
+            "name": "tieredDistribution",
+            "options": {
+              "enabled": true
+            }
+          },
+          {
+            "name": "cacheError",
+            "options": {
+              "enabled": true,
+              "preserveStale": true,
+              "ttl": "10s"
+            }
+          }
+        ],
+        "children": [
+          {
+            "name": "HTML pages",
+            "criteria": [
+              {
+                "name": "path",
+                "options": {
+                  "matchCaseSensitive": false,
+                  "matchOperator": "MATCHES_ONE_OF",
+                  "values": [
+                    "/",
+                    "/product/*",
+                    "/search",
+                    "/legacy"
+                  ]
+                }
+              }
+            ],
+            "criteriaMustSatisfy": "any",
+            "behaviors": [
+              {
+                "name": "caching",
+                "options": {
+                  "behavior": "CACHE_CONTROL",
+                  "defaultTtl": "1m",
+                  "honorNoStore": true,
+                  "honorPrivate": true,
+                  "mustRevalidate": false
+                }
+              },
+              {
+                "name": "cacheKeyQueryParams",
+                "options": {
+                  "behavior": "INCLUDE",
+                  "exactMatch": true,
+                  "parameters": [
+                    "q",
+                    "page"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Static files",
+            "criteria": [
+              {
+                "name": "fileExtension",
+                "options": {
+                  "matchCaseSensitive": false,
+                  "matchOperator": "IS_ONE_OF",
+                  "values": [
+                    "css",
+                    "js",
+                    "svg",
+                    "png",
+                    "jpg",
+                    "webp",
+                    "woff2"
+                  ]
+                }
+              }
+            ],
+            "criteriaMustSatisfy": "all",
+            "behaviors": [
+              {
+                "name": "caching",
+                "options": {
+                  "behavior": "MAX_AGE",
+                  "mustRevalidate": false,
+                  "ttl": "7d"
+                }
+              },
+              {
+                "name": "prefreshCache",
+                "options": {
+                  "enabled": true,
+                  "prefreshval": 90
+                }
+              },
+              {
+                "name": "cacheKeyQueryParams",
+                "options": {
+                  "behavior": "IGNORE_ALL"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Never cached",
+            "criteria": [
+              {
+                "name": "path",
+                "options": {
+                  "matchCaseSensitive": false,
+                  "matchOperator": "MATCHES_ONE_OF",
+                  "values": [
+                    "/account*",
+                    "/api/*"
+                  ]
+                }
+              },
+              {
+                "name": "requestMethod",
+                "options": {
+                  "matchOperator": "IS_NOT",
+                  "value": "GET"
+                }
+              }
+            ],
+            "criteriaMustSatisfy": "any",
+            "behaviors": [
+              {
+                "name": "caching",
+                "options": {
+                  "behavior": "NO_STORE"
+                }
+              },
+              {
+                "name": "downstreamCache",
+                "options": {
+                  "behavior": "BUST"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Compress text",
+        "criteria": [
+          {
+            "name": "fileExtension",
+            "options": {
+              "matchCaseSensitive": false,
+              "matchOperator": "IS_ONE_OF",
+              "values": [
+                "css",
+                "js",
+                "svg",
+                "html",
+                "EMPTY_STRING"
+              ]
+            }
+          }
+        ],
+        "criteriaMustSatisfy": "all",
+        "behaviors": [
+          {
+            "name": "gzipResponse",
+            "options": {
+              "behavior": "ALWAYS"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Security headers",
+        "behaviors": [
+          {
+            "name": "modifyOutgoingResponseHeader",
+            "options": {
+              "action": "MODIFY",
+              "customHeaderName": "X-Content-Type-Options",
+              "newHeaderValue": "nosniff",
+              "standardModifyHeaderName": "OTHER"
+            }
+          },
+          {
+            "name": "modifyOutgoingResponseHeader",
+            "options": {
+              "action": "DELETE",
+              "customHeaderName": "X-Powered-By",
+              "standardDeleteHeaderName": "OTHER"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Old addresses",
+        "criteria": [
+          {
+            "name": "path",
+            "options": {
+              "matchCaseSensitive": false,
+              "matchOperator": "MATCHES_ONE_OF",
+              "values": [
+                "/shop",
+                "/shop/*"
+              ]
+            }
+          }
+        ],
+        "criteriaMustSatisfy": "all",
+        "behaviors": [
+          {
+            "name": "redirect",
+            "options": {
+              "destinationHostname": "SAME_AS_REQUEST",
+              "destinationPath": "OTHER",
+              "destinationPathOther": "/",
+              "destinationProtocol": "SAME_AS_REQUEST",
+              "mobileDefaultChoice": "DEFAULT",
+              "queryString": "IGNORE",
+              "responseCode": 301
+            }
+          }
+        ]
+      },
+      {
+        "name": "EdgeWorker: geo and product of the day",
+        "criteria": [
+          {
+            "name": "path",
+            "options": {
+              "matchCaseSensitive": false,
+              "matchOperator": "MATCHES_ONE_OF",
+              "values": [
+                "/geo",
+                "/today",
+                "/"
+              ]
+            }
+          }
+        ],
+        "criteriaMustSatisfy": "all",
+        "behaviors": [
+          {
+            "name": "edgeWorker",
+            "options": {
+              "createEdgeWorker": "",
+              "edgeWorkerId": "4242",
+              "enabled": true,
+              "resourceTier": ""
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

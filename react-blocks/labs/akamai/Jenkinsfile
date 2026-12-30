@@ -1,0 +1,45 @@
+// Delivery chain of a property. With the lab, "deploy" is activate.sh; with an account, it is terraform apply.
+pipeline {
+    agent { label 'linux' }
+    options {
+        disableConcurrentBuilds()          // never two activations at the same time
+        timeout(time: 1, unit: 'HOURS')
+        timestamps()
+    }
+    environment {
+        EDGERC = credentials('akamai-edgerc')   // secret file, removed at the end of the build
+    }
+    stages {
+        stage('Validate') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform init -input=false'
+                    sh 'terraform fmt -check && terraform validate'
+                    sh 'terraform plan -input=false -var edgerc="$EDGERC" -target=akamai_property_activation.staging -out=staging.tfplan'
+                }
+            }
+        }
+        stage('Staging') {
+            when { branch 'main' }
+            steps { dir('terraform') { sh 'terraform apply -input=false staging.tfplan' } }
+        }
+        stage('Test staging') {
+            when { branch 'main' }
+            steps { sh 'npm run test:staging' }
+        }
+        stage('Approval') {
+            when { branch 'main' }
+            steps { input message: 'Tests are green on staging. Activate on production?', submitter: 'cdn-team' }
+        }
+        stage('Production') {
+            when { branch 'main' }
+            steps {
+                dir('terraform') { sh 'terraform apply -input=false -auto-approve -var edgerc="$EDGERC"' }
+                sh 'npm run test:production'
+            }
+        }
+    }
+    post {
+        failure { echo 'Production still runs the previous version, unless the last stage had started.' }
+    }
+}

@@ -1,0 +1,53 @@
+# The part that needs an Akamai contract. Rename it to activation.tf when you have one.
+data "akamai_group" "shop" {
+  group_name  = "Shop"
+  contract_id = "C-0N7RAC7"
+}
+
+resource "akamai_cp_code" "shop" {
+  name        = "www.shop.example"
+  contract_id = "C-0N7RAC7"
+  group_id    = data.akamai_group.shop.id
+  product_id  = "prd_Fresca" # Ion Standard
+}
+
+resource "akamai_edge_hostname" "shop" {
+  product_id    = "prd_Fresca"
+  contract_id   = "C-0N7RAC7"
+  group_id      = data.akamai_group.shop.id
+  edge_hostname = "www.shop.example.edgekey.net"
+  ip_behavior   = "IPV6_COMPLIANCE"
+}
+
+resource "akamai_property" "shop" {
+  name        = "www.shop.example"
+  product_id  = "prd_Fresca"
+  contract_id = "C-0N7RAC7"
+  group_id    = data.akamai_group.shop.id
+  rule_format = data.akamai_property_rules_builder.default.rule_format
+  rules       = data.akamai_property_rules_builder.default.json
+  hostnames {
+    cname_from             = "www.shop.example"
+    cname_to               = akamai_edge_hostname.shop.edge_hostname
+    cert_provisioning_type = "DEFAULT"
+  }
+}
+
+resource "akamai_property_activation" "staging" {
+  property_id                    = akamai_property.shop.id
+  contact                        = ["cdn-team@shop.example"]
+  version                        = akamai_property.shop.latest_version
+  network                        = "STAGING"
+  note                           = "Deployed by Terraform"
+  auto_acknowledge_rule_warnings = true
+}
+
+resource "akamai_property_activation" "production" {
+  property_id                    = akamai_property.shop.id
+  contact                        = ["cdn-team@shop.example"]
+  version                        = akamai_property.shop.staging_version # only what staging already runs
+  network                        = "PRODUCTION"
+  note                           = "Deployed by Terraform"
+  auto_acknowledge_rule_warnings = false
+  depends_on                     = [akamai_property_activation.staging]
+}

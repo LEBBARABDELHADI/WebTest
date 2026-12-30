@@ -1,0 +1,9 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"edgeworker/**/*.test.js\"",
+    "test:staging": "NETWORK=staging node --test tests/property.test.mjs",
+    "test:production": "NETWORK=production node --test tests/property.test.mjs"
+  }
+}

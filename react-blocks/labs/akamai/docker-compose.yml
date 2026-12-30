@@ -1,0 +1,35 @@
+# A small CDN on your machine: one origin, two production edges, one parent, one staging edge.
+# The edges execute a REAL Property Manager rule tree (the JSON used by PAPI and Terraform).
+x-edge: &edge
+  image: node:24-alpine
+  command: node /app/edge.js
+  volumes:
+    - ./edge:/app:ro
+    - ./config:/config:ro            # what is "active" on each network
+    - ./edgeworker:/edgeworkers:ro
+  depends_on: [origin]
+  restart: unless-stopped
+
+services:
+  origin:                            # your own web server
+    image: node:24-alpine
+    command: node /app/server.js
+    volumes: ["./origin:/app:ro"]
+    networks: { default: { aliases: [origin-www.shop.lab] } }
+    ports: ["3000:3000"]             # only to look behind the scenes
+    restart: unless-stopped
+  edge-paris:                        # the edge server near a user in Paris
+    <<: *edge
+    environment: { NAME: edge-paris, NETWORK: production, COUNTRY: FR, PARENT: "parent:8080", PEERS: "edge-tokyo:8080,parent:8080" }
+    ports: ["8080:8080"]
+  edge-tokyo:                        # the edge server near a user in Tokyo
+    <<: *edge
+    environment: { NAME: edge-tokyo, NETWORK: production, COUNTRY: JP, PARENT: "parent:8080", PEERS: "edge-paris:8080,parent:8080" }
+    ports: ["8081:8080"]
+  parent:                            # a server close to the origin (tiered distribution)
+    <<: *edge
+    environment: { NAME: parent, NETWORK: production, COUNTRY: FR }
+  edge-staging:                      # the staging network: same software, no real users
+    <<: *edge
+    environment: { NAME: edge-staging, NETWORK: staging, COUNTRY: FR }
+    ports: ["8090:8080"]

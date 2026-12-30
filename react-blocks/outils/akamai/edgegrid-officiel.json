@@ -1,0 +1,14 @@
+{
+ "source": "edgegrid-python (Akamai), horodatage et nonce fixés",
+ "entrée": {
+  "method": "POST",
+  "scheme": "http",
+  "host": "localhost:8080",
+  "path": "/ccu/v3/invalidate/tag/production",
+  "body": "{\"objects\":[\"product-42\"]}",
+  "header": "EG1-HMAC-SHA256 client_token=lab-client-token;access_token=lab-access-token;timestamp=20261230T16:00:00+0000;nonce=nonce-of-the-test;",
+  "timestamp": "20261230T16:00:00+0000",
+  "secret": "bGFiLXNlY3JldC1ub3QtYS1yZWFsLW9uZS1hdC1hbGw="
+ },
+ "signature": "PHX4Ms0qwTSbLpMJ0CIWj1BtHYsBDKaLFc0d4wB2h7I="
+}

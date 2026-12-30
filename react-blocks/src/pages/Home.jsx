@@ -87,6 +87,7 @@ function libelléRécent(lire, chemin) {
   if (outil === 'lire') return { titre: `À lire ${type.toLowerCase()}`, icône: 'livre' }
   if (outil === 'ansible') return { titre: 'Learning Ansible', icône: 'code' }
   if (outil === 'jenkins') return { titre: 'Learning Jenkins', icône: 'code' }
+  if (outil === 'akamai') return { titre: 'Learning Akamai', icône: 'code' }
   if (outil === 'jenkins-basics') return { titre: 'Jenkins Basics', icône: 'code' }
   if (outil === 'pipelines') return { titre: 'Pipelines CI/CD', icône: 'code' }
   if (outil === 'lab-jenkins-ansible') return { titre: 'Lab Jenkins + Ansible', icône: 'code' }
@@ -231,6 +232,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     } catch { return null }
   })()
   const planif = (() => { try { return résuméPlan(JSON.parse(localStorage.getItem(`react-blocs-plan-${espace}`) || '{}')) } catch { return résuméPlan(null) } })()
+  const akamaiFaits = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-akamai') || '{}').faits || {}).filter(Boolean).length } catch { return 0 } })()
   const labFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-lab-jenkins-ansible') || '{}')).filter(Boolean).length } catch { return 0 } })()
   const basesFaites = (() => { try { return Object.values(JSON.parse(localStorage.getItem('react-blocs-jenkins-basics') || '{}').faites || {}).filter(Boolean).length } catch { return 0 } })()
   const livret = lireLocal('livret', espace)
@@ -290,6 +292,7 @@ export default function Home({ foyerId = 'lebbar' }) {
     { to: '/timer', icône: 'horloge', titre: 'Timer', chiffre: heure, unité: '', détail: 'Chrono · minuteur' },
     { to: `/ansible/${espace}`, icône: 'code', titre: 'Learning Ansible', chiffre: `${ansibleFaites}/6`, unité: 'étapes', détail: ansibleFaites ? 'Reprendre la formation' : 'Définitions, bases, simulateur…' },
     { to: `/jenkins/${espace}`, icône: 'code', titre: 'Learning Jenkins', chiffre: `${jenkinsFaits}/14`, unité: 'modules', détail: jenkinsFaits ? 'Reprendre la formation (EN)' : 'Jenkins réel, captures, TP (EN)' },
+    { to: `/akamai/${espace}`, icône: 'code', titre: 'Learning Akamai', chiffre: `${akamaiFaits}/14`, unité: 'modules', détail: akamaiFaits ? 'Reprendre la formation (EN)' : 'CDN, cache, sécurité, labo local (EN)' },
     { to: `/jenkins-basics/${espace}`, icône: 'code', titre: 'Jenkins Basics', chiffre: `${basesFaites}/9`, unité: 'étapes', détail: basesFaites ? 'Reprendre · 2 h (EN)' : 'Les bases en 2 h (EN)' },
     { to: `/certification/${espace}`, icône: 'cible', titre: 'Préparation certification', chiffre: certif ? (certif.j > 0 ? `J-${certif.j}` : '🎯') : '🎓', unité: certif ? 'avant l\'examen' : '', détail: certif ? (certif.faites ? `${certif.faites} séance${certif.faites > 1 ? 's' : ''} faite${certif.faites > 1 ? 's' : ''} aujourd'hui` : 'Voir les séances du jour') : 'Plan CloudOps, DevOps Pro, CKA, Terraform' },
     { to: `/pret/${espace}`, icône: 'graphique', titre: 'Suis-je prêt ?', chiffre: niveauPrêt ? `${niveauPrêt.niveau} %` : '📊', unité: niveauPrêt ? 'estimé' : '', détail: niveauPrêt ? 'AWS CloudOps · quoi réviser' : 'Niveau par domaine AWS' },
@@ -302,7 +305,7 @@ export default function Home({ foyerId = 'lebbar' }) {
 
   // Trois catégories : Learning (apprendre, certifier), Perso (mon quotidien), Tools (outils)
   const CATÉGORIES = {
-    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification', 'Suis-je prêt ?', 'Planification'],
+    Learning: ['Mémoriser', 'Learning Ansible', 'Learning Jenkins', 'Learning Akamai', 'Jenkins Basics', 'Pipelines CI/CD', 'Lab Jenkins + Ansible', 'Préparation certification', 'Suis-je prêt ?', 'Planification'],
     Perso: ['Programme', 'Notes', 'Habitudes', 'Agenda', 'Jeux'],
     Tools: ['Graph', 'Graphe amélioré', 'Timer', 'Outils DevOps'],
   }

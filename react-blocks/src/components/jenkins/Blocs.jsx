@@ -1,12 +1,13 @@
 // Rendu des blocs de la formation Jenkins : texte, tableaux, code commenté ligne par ligne,
 // commandes avec leur sortie réelle, captures réelles avec repères numérotés, schémas, TP avec
 // corrigé, exercices, erreurs fréquentes, quiz, checklist et récapitulatif.
-import { useState } from 'react'
+import { useState, useContext } from 'react'
 import { grotesk } from '../../lib/theme'
 import BlocCode from '../BlocCode'
 import CAPTURES from '../../lib/jenkins/captures.json'
 import { LAB } from '../../lib/jenkins/plan'
 import Schema from './Schemas'
+import { ContexteSchema } from './contexteSchema'
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 const BASE = import.meta.env.BASE_URL
@@ -103,7 +104,7 @@ function Commande({ b, T }) {
           {b.out && <div style={{ color: '#aab3c8', marginTop: b.cmd ? 6 : 0 }}>{b.out}</div>}
         </pre>
       </div>
-      {b.cmd && b.out && <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>Output recorded on the lab machine; IDs, times and passwords differ on yours.</p>}
+      {b.cmd && b.out && <p style={{ margin: '4px 0 0', fontSize: 12, color: T.textMuted }}>{b.doc ? '📖 Example from the Akamai documentation; not run by the course (it needs an Akamai contract).' : 'Output recorded on the lab machine; IDs, times and passwords differ on yours.'}</p>}
       {b.note && <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.55, color: T.textMuted }}><Texte texte={b.note} T={T} /></p>}
     </div>
   )
@@ -251,6 +252,7 @@ function Quiz({ b, T, état }) {
 }
 
 export default function Blocs({ blocs, T, état }) {
+  const Dessin = useContext(ContexteSchema) ?? Schema // chaque formation apporte ses propres schémas
   return blocs.map((b, i) => {
     switch (b.t) {
       case 'h': return <h2 key={i} id={b.id} style={{ fontFamily: grotesk, fontSize: 21, margin: '26px 0 8px', scrollMarginTop: 12 }}>{b.text}</h2>
@@ -268,7 +270,7 @@ export default function Blocs({ blocs, T, état }) {
       case 'code': return <Code key={i} b={b} T={T} />
       case 'cmd': return <Commande key={i} b={b} T={T} />
       case 'shot': return <Capture key={i} b={b} T={T} />
-      case 'diagram': return <Schema key={i} id={b.id} légende={b.caption} T={T} />
+      case 'diagram': return <Dessin key={i} id={b.id} légende={b.caption} T={T} />
       case 'callout': return <Encadré key={i} b={b} T={T} />
       case 'errors': return <Erreurs key={i} b={b} T={T} />
       case 'lab': return <Lab key={i} b={b} T={T} état={état} />

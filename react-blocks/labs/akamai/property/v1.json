@@ -1,0 +1,40 @@
+{
+  "propertyName": "www.shop.lab",
+  "propertyVersion": 1,
+  "note": "First version: everything goes to the origin, nothing is cached.",
+  "hostnames": [
+    "www.shop.lab"
+  ],
+  "ruleFormat": "v2026-09-30",
+  "rules": {
+    "name": "default",
+    "comments": "Applies to every request, unless a rule below overrides it.",
+    "behaviors": [
+      {
+        "name": "origin",
+        "options": {
+          "cacheKeyHostname": "REQUEST_HOST_HEADER",
+          "enableTrueClientIp": true,
+          "forwardHostHeader": "REQUEST_HOST_HEADER",
+          "hostname": "origin-www.shop.lab",
+          "httpPort": 3000,
+          "originType": "CUSTOMER"
+        }
+      },
+      {
+        "name": "cpCode",
+        "options": {
+          "value": {
+            "id": 123456
+          }
+        }
+      },
+      {
+        "name": "caching",
+        "options": {
+          "behavior": "NO_STORE"
+        }
+      }
+    ]
+  }
+}

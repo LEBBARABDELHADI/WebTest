@@ -1,5 +1,6 @@
 // Emballe les labs (dossier labs/) en zip téléchargeables, avec les droits Unix (scripts .sh exécutables) :
 //   dist/labs/lab-jenkins-ansible.zip   (un dossier lab-jenkins-ansible/ à la racine du zip)
+//   dist/labs/lab-akamai.zip
 // Usage : node outils/labs/generer.mjs [--sortie dossier]
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -9,7 +10,7 @@ import { deflateRawSync } from 'node:zlib'
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const i = process.argv.indexOf('--sortie')
 const SORTIE = resolve(RACINE, i > 0 ? process.argv[i + 1] : 'dist/labs')
-export const LABS = [{ dossier: 'labs/jenkins-ansible', nom: 'lab-jenkins-ansible' }]
+export const LABS = [{ dossier: 'labs/jenkins-ansible', nom: 'lab-jenkins-ansible' }, { dossier: 'labs/akamai', nom: 'lab-akamai' }]
 
 const TABLE = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
 const crc32 = b => { let c = 0xffffffff; for (let k = 0; k < b.length; k++) c = TABLE[(c ^ b[k]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
@@ -34,7 +35,7 @@ export function créerZip(entrées) { // [{ nom, données: Buffer, mode }]
 
 // Tous les fichiers du lab, fichiers cachés compris (.gitignore, .dockerignore), sans ce que le lab génère chez soi :
 // secrets/, .env, le dépôt git d'infra/, ses empreintes, le fichier Vault et les certificats ajoutés dans certs/.
-export const EXCLUS = /^(secrets(\/|$)|\.env$|infra\/\.git(\/|$)|infra\/known_hosts$|infra\/group_vars\/all\/vault\.yml$|certs\/.*\.(crt|pem)$)/
+export const EXCLUS = /^(secrets(\/|$)|\.env$|infra\/\.git(\/|$)|infra\/known_hosts$|infra\/group_vars\/all\/vault\.yml$|certs\/.*\.(crt|pem)$|config\/(staging|production|security)\.json$|config\/activations\.log$|terraform\/(\.terraform(\/|$)|terraform\.tfstate))/
 export function fichiersDuLab(dossier) {
   const racine = join(RACINE, dossier), liste = []
   const parcourir = d => {

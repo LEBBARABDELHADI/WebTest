@@ -1,0 +1,9 @@
+# Created while you follow the labs
+config/staging.json
+config/production.json
+config/security.json
+config/activations.log
+property/v[7-9].json
+terraform/.terraform/
+terraform/terraform.tfstate*
+terraform/*.tfplan

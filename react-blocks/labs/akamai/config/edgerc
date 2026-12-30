@@ -1,0 +1,6 @@
+; Lab credentials: they only work with the mini edge. Never commit the real file.
+[default]
+client_secret = bGFiLXNlY3JldC1ub3QtYS1yZWFsLW9uZS1hdC1hbGw=
+host = localhost:8080
+access_token = lab-access-token
+client_token = lab-client-token
