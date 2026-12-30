@@ -7,6 +7,13 @@ classique-1, 2, 4, 5   Chopin : nocturnes op. 9 n° 2, op. 48 n° 2, op. 55 n° 
                        Collection », CC0, https://archive.org/details/musopen-chopin
 classique-3            Bach : aria des Variations Goldberg, par Kimiko Ishizaka. « Open Goldberg Variations », CC0,
                        https://archive.org/details/OpenGoldbergVariations
+satie-1 à 3            Erik Satie, Gymnopédies n° 1, 2 et 3.
+celebre-1 à 6          Debussy, « Clair de lune » ; Schumann, « Rêverie » ; Bach, Prélude en do majeur BWV 846 ; Debussy, Arabesque n° 1 ;
+                       Schumann, « Gens et pays étrangers » ; Chopin, Prélude op. 28 n° 4.
+                       Ces neuf morceaux ne sont pas des enregistrements : les partitions sont jouées par le calcul (outils/sons/partitions.py)
+                       avec les notes du Salamander Grand Piano, ci-dessus. Partitions gravées par le projet Mutopia, CC0,
+                       https://github.com/MutopiaProject/MutopiaProject, dossier ftp : SatieE/gymnopedie_1 à 3 (la n° 1 avec ses reprises),
+                       DebussyC/L75, SchumannR/O15 (n° 7 et 1), BachJS/BWV846/wtk1-prelude1, DebussyC/L66 (n° 1), ChopinFF/O28/Chop-28-4.
 guitare-1 à 4          « Poing Dauphin », « Juillet », « Improvisation n°807713 », « Improvisation n°5077153 », de Monplaisir.
                        « Bonjour from Paris, Nantes and Montreal », CC0,
                        https://archive.org/details/MonplaisirBonjourFromParisNantesAndMontreal

@@ -35,6 +35,10 @@ test('chaque son proposé a son fichier, d\'un poids raisonnable ; et rien ne tr
   assert.deepEqual(là.sort(), [...new Set(attendus)].sort())
   for (const f of FINS.filter(f => !f.phrase)) assert.ok(SONNERIES.includes(f.id), f.id)
 })
+test('« Tous les pianos » joue chaque morceau de piano une fois', () => {
+  const tous = pistesDe('pianos'), séparés = ['piano', 'classique', 'satie', 'celebre'].flatMap(pistesDe)
+  assert.equal(tous.length, 16); assert.deepEqual([...tous].sort(), séparés.sort())
+})
 test('volume d\'un MP3 : seuls les gains changent, dans toutes les trames, et le fichier garde sa taille', () => {
   const gains = o => { const l = []; trames(o, (i, { mono }) => { for (let k = 0; k < (mono ? 2 : 4); k++) { const b = (i + 4) * 8 + (mono ? 18 : 20) + k * 59 + 21; let v = 0; for (let q = 0; q < 8; q++) v = v << 1 | (o[(b + q) >> 3] >> (7 - ((b + q) & 7)) & 1); l.push(v) } }); return l }
   for (const f of ['ambiances/pluie', 'fins/piano', 'voix/cinq-1']) {

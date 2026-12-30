@@ -1,8 +1,14 @@
 // Tout ce que le Timer sait jouer : musiques, ambiances, voix, fins de séance. Les fichiers sont dans public/sons.
+const DOUX = ['piano-1', 'piano-2'], CLASSIQUE = ['classique-1', 'classique-2', 'classique-3', 'classique-4', 'classique-5']
+const SATIE = ['satie-1', 'satie-2', 'satie-3'], CÉLÈBRE = ['celebre-1', 'celebre-2', 'celebre-3', 'celebre-4', 'celebre-5', 'celebre-6']
 export const MUSIQUES = [
   { id: 'aucune', nom: 'Aucune', pistes: [] },
-  { id: 'piano', nom: 'Piano doux', pistes: ['piano-1', 'piano-2'] },
-  { id: 'classique', nom: 'Piano classique', pistes: ['classique-1', 'classique-2', 'classique-3', 'classique-4', 'classique-5'] },
+  { id: 'piano', nom: 'Piano doux', pistes: DOUX },
+  { id: 'classique', nom: 'Piano classique', pistes: CLASSIQUE },
+  { id: 'satie', nom: 'Satie', pistes: SATIE },
+  { id: 'celebre', nom: 'Piano célèbre', pistes: CÉLÈBRE },
+  // les quatre d'avant à la suite, mélangés : une heure sans réentendre le même morceau
+  { id: 'pianos', nom: 'Tous les pianos', pistes: [0, 1, 2, 3, 4, 5].flatMap(n => [CÉLÈBRE[n], CLASSIQUE[n], SATIE[n], DOUX[n]].filter(Boolean)) },
   { id: 'guitare', nom: 'Guitare', pistes: ['guitare-1', 'guitare-2', 'guitare-3', 'guitare-4'] },
   { id: 'voix', nom: 'Voix douce', pistes: ['voix-1', 'voix-2', 'voix-3'] },
   { id: 'lofi', nom: 'Lo-fi', pistes: ['lofi-1', 'lofi-2', 'lofi-3'] },
