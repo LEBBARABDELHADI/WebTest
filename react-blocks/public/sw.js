@@ -24,6 +24,8 @@ self.addEventListener('fetch', e => {
   if (request.method !== 'GET') return
   // Les données (API GitHub) ne sont jamais mises en cache : toujours à jour.
   if (request.url.includes('api.github.com') || request.url.includes('githubusercontent.com')) return
+  // Le film se lit par morceaux (requêtes « Range ») et pèse lourd : le navigateur s'en charge seul, rien en cache.
+  if (request.headers.has('range') || request.url.endsWith('.mp4')) return
 
   e.respondWith(
     fetch(request)
