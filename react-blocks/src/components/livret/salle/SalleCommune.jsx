@@ -1,6 +1,6 @@
-// La salle de cinéma du Livret, commune aux deux films. Une vraie vidéo (format large 2,39), en une ou plusieurs parties
+// La salle de cinéma du Livret, commune aux trois films. Une vraie vidéo (format large 2,39), en une ou plusieurs parties
 // qui s'enchaînent ; plein écran, sur la télé (AirPlay, Chromecast), sous-titres, chapitres, reprise.
-// fiche : { titre, sousTitre, durée, dossier, parties, chapitres, chapitreÀ, temps, lireReprise, garderReprise, marque, genre, fin, àSavoir, Crédits }
+// fiche : { titre, sousTitre, durée, dossier, parties, chapitres, chapitreÀ, temps, lireReprise, garderReprise, marque, genre, fin, àSavoir, Crédits, Dates? }
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { horloge } from '../../../lib/livret2026/salle/film'
@@ -140,7 +140,7 @@ export default function SalleCommune({ fiche, onFermer, onImmersion }) {
           {!lu && !!reprise && <button type="button" className="sa-b" onClick={() => lire({ p: 0, t: 0 }, true)}>↺ Depuis le début</button>}
           {télé && <button type="button" className="sa-b" onClick={surLaTélé}>📺 Sur la télé</button>}
           <button type="button" className="sa-b" aria-pressed={sousTitres} onClick={basculerSousTitres}>💬 Sous-titres</button>
-          {fiche.parties.map(x => <a key={x.téléchargement} className="sa-b" href={base + x.fichiers[1].nom} download={x.téléchargement}>⬇️ Télécharger{x.nom ? ` la ${x.nom.toLowerCase()}` : ''} ({x.fichiers[1].taille})</a>)}
+          {fiche.parties.map(x => { const f = x.fichiers.find(y => y.télécharger) || x.fichiers[1]; return <a key={x.téléchargement} className="sa-b" href={base + f.nom} download={x.téléchargement}>⬇️ Télécharger{x.nom ? ` la ${x.nom.toLowerCase()}` : ''} ({f.taille})</a> })}
         </div>
         <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.55, opacity: .75 }}>Pour l’effet cinéma : écouteurs ou enceinte, lumière basse, téléphone à l’horizontale. Sur la télé, utilise le bouton AirPlay du lecteur.</p>
 
@@ -155,6 +155,8 @@ export default function SalleCommune({ fiche, onFermer, onImmersion }) {
             </li>
           ))}
         </ul>
+
+        {fiche.Dates && <fiche.Dates aller={où => { lire(où, false); zone.current?.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
 
         <h2 className="sa-h">À savoir</h2>
         <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.6, opacity: .85 }}>{fiche.àSavoir}</p>

@@ -1,0 +1,1440 @@
+{
+ "muets": [
+  {
+   "titre": "Joan the Woman",
+   "auteur": "Cecil B. DeMille",
+   "annee": "1916",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/jeanne-d-arc-joan-the-woman-1916-muet"
+  },
+  {
+   "titre": "Orphans of the Storm",
+   "auteur": "D. W. Griffith",
+   "annee": "1921",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/Orphans3"
+  },
+  {
+   "titre": "Scaramouche",
+   "auteur": "Rex Ingram",
+   "annee": "1923",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/scaramouche-1923-tmdb97716"
+  },
+  {
+   "titre": "Faust",
+   "auteur": "F. W. Murnau",
+   "annee": "1926",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/Faust1926_201706"
+  },
+  {
+   "titre": "The Viking",
+   "auteur": "Roy William Neill",
+   "annee": "1928",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/the-viking_1928_202505"
+  },
+  {
+   "titre": "The Iron Mask",
+   "auteur": "Allan Dwan",
+   "annee": "1929",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/1929-the-iron-mask_202506"
+  }
+ ],
+ "oeuvres": [
+  {
+   "titre": "Le Pont du Gard",
+   "auteur": "Hubert Robert",
+   "annee": "1787",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads5.wikiart.org/images/hubert-robert/the-pont-du-gard-1787.jpg"
+  },
+  {
+   "titre": "Nature morte aux raisins et à l’œillet",
+   "auteur": "Henri Fantin-Latour",
+   "annee": "vers 1880",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/136017"
+  },
+  {
+   "titre": "Un coq, des poules et des poussins",
+   "auteur": "École néerlandaise",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/SK_A_830"
+  },
+  {
+   "titre": "Les Romains de la décadence",
+   "auteur": "Thomas Couture",
+   "annee": "1844-1847",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads0.wikiart.org/images/thomas-couture/romans-in-the-decadence-of-the-empire-1847.jpg"
+  },
+  {
+   "titre": "Le Baptême de Clovis",
+   "auteur": "Maître de saint Gilles",
+   "annee": "vers 1500",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/41597"
+  },
+  {
+   "titre": "Le Mont-Saint-Michel",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001698478/"
+  },
+  {
+   "titre": "Avignon vu de la Barthelasse",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001698583/"
+  },
+  {
+   "titre": "Jeanne d’Arc",
+   "auteur": "Jules Bastien-Lepage",
+   "annee": "1879",
+   "source": "The Metropolitan Museum of Art, New York (CC0)",
+   "lien": "https://images.metmuseum.org/CRDImages/ep/original/DP-14201-049.jpg"
+  },
+  {
+   "titre": "François Ier",
+   "auteur": "Titien",
+   "annee": "1538-1539",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads3.wikiart.org/images/titian/portrait-of-francis-i-1539.jpg"
+  },
+  {
+   "titre": "L’Assassinat du duc de Guise",
+   "auteur": "Paul Delaroche",
+   "annee": "1834",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads6.wikiart.org/images/hippolyte-delaroche/assassination-of-henry-i-duke-of-guise-1834.jpg"
+  },
+  {
+   "titre": "Henri IV recevant l’ambassadeur d’Espagne",
+   "auteur": "Jean-Auguste-Dominique Ingres",
+   "annee": "1817",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/00381/images/jean-auguste-dominique-ingres/1280px-henriivenfantsfxd.jpg"
+  },
+  {
+   "titre": "Entrée d’Henri IV à Paris",
+   "auteur": "François Gérard",
+   "annee": "1817",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/00227/images/francois-gerard/entree-d-henri-iv-a-paris-mba-chartres-ville.jpg"
+  },
+  {
+   "titre": "Louis XIV et Molière",
+   "auteur": "Jean-Léon Gérôme",
+   "annee": "1862",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads8.wikiart.org/images/jean-leon-gerome/louis-xiv-and-moliere.jpg"
+  },
+  {
+   "titre": "Molière",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1906_3270"
+  },
+  {
+   "titre": "Louis XIV",
+   "auteur": "Hyacinthe Rigaud",
+   "annee": "1701",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00148/images/hyacinthe-rigaud/hyacinthe-rigaud-louis-xiv-roi-de-france-1638-1715-google-art-project.jpg"
+  },
+  {
+   "titre": "Le château de Versailles",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001698730/"
+  },
+  {
+   "titre": "Le Négrier",
+   "auteur": "William Turner",
+   "annee": "1840",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads8.wikiart.org/images/william-turner/the-slave-ship.jpg"
+  },
+  {
+   "titre": "La traite sur la côte d’Afrique",
+   "auteur": "gravure de Rollet, d’après George Morland",
+   "annee": "",
+   "source": "Wellcome Collection, Londres (domaine public)",
+   "lien": "https://wellcomecollection.org/works/qtmq57f9"
+  },
+  {
+   "titre": "Navires négriers",
+   "auteur": "gravure de Smyth",
+   "annee": "1858",
+   "source": "Wellcome Collection, Londres (domaine public)",
+   "lien": "https://wellcomecollection.org/works/cgusburb"
+  },
+  {
+   "titre": "Frontispice de l’Encyclopédie",
+   "auteur": "Benoît-Louis Prévost, d’après Charles-Nicolas Cochin",
+   "annee": "1772",
+   "source": "Wellcome Collection, Londres (domaine public)",
+   "lien": "https://wellcomecollection.org/works/zywv7dcc"
+  },
+  {
+   "titre": "Étude pour le portrait de Voltaire",
+   "auteur": "Maurice Quentin de La Tour",
+   "annee": "XVIIIe siècle",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/images/maurice-quentin-de-la-tour/preparation-to-the-portrait-of-voltaire-1.jpg"
+  },
+  {
+   "titre": "Jean-Jacques Rousseau",
+   "auteur": "Maurice Quentin de La Tour",
+   "annee": "XVIIIe siècle",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads0.wikiart.org/images/maurice-quentin-de-la-tour/jean-jacques-rousseau.jpg"
+  },
+  {
+   "titre": "Diderot",
+   "auteur": "Thomas Ryder",
+   "annee": "XVIIIe siècle",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/71520"
+  },
+  {
+   "titre": "Condorcet",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1937_1100"
+  },
+  {
+   "titre": "Jean Le Rond d’Alembert",
+   "auteur": "Maurice Quentin de La Tour",
+   "annee": "1753",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/images/maurice-quentin-de-la-tour/jean-le-rond-d-alembert.jpg"
+  },
+  {
+   "titre": "Montesquieu",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1967_931"
+  },
+  {
+   "titre": "Page de titre de l’Encyclopédie",
+   "auteur": "",
+   "annee": "",
+   "source": "Wellcome Collection, Londres (domaine public)",
+   "lien": "https://wellcomecollection.org/works/g369qk8r"
+  },
+  {
+   "titre": "Prise de la Bastille, le 14 juillet 1789",
+   "auteur": "Charles Thévenin",
+   "annee": "vers 1790",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/155864"
+  },
+  {
+   "titre": "La Fayette",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1908_4465"
+  },
+  {
+   "titre": "Fédération générale faite à Paris, le 14 juillet 1790",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2015646574/"
+  },
+  {
+   "titre": "Louis XVI",
+   "auteur": "Louis Legoux, d’après Joseph Boze",
+   "annee": "1793",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/2589"
+  },
+  {
+   "titre": "Arrestation de Louis Capet à Varennes",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2015646584/"
+  },
+  {
+   "titre": "La Bataille de Valmy",
+   "auteur": "Horace Vernet",
+   "annee": "1835",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/images/horace-vernet/the-battle-of-valmy-september-20th-1792-1835.jpg"
+  },
+  {
+   "titre": "Médaille de Rouget de Lisle",
+   "auteur": "Alfred Borrel",
+   "annee": "1911",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/1919.99.a"
+  },
+  {
+   "titre": "Dix août 1792, siège et prise du château des Tuileries",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2002721132/"
+  },
+  {
+   "titre": "Trompettes à cheval de la Garde impériale",
+   "auteur": "Théodore Géricault",
+   "annee": "1813-1814",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/53161"
+  },
+  {
+   "titre": "Mort de Louis XVI",
+   "auteur": "estampe anonyme",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001695230/"
+  },
+  {
+   "titre": "Les adieux de Louis XVI à sa famille",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_OB_73_024"
+  },
+  {
+   "titre": "Vue du Louvre",
+   "auteur": "Jacques Callot",
+   "annee": "1630-1635",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/14732"
+  },
+  {
+   "titre": "La Mort de Marat",
+   "auteur": "Jacques-Louis David",
+   "annee": "1793",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads5.wikiart.org/00381/images/jacques-louis-david/800px-death-of-marat-by-david.jpg"
+  },
+  {
+   "titre": "Robespierre",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_OB_65_661"
+  },
+  {
+   "titre": "Le drapeau français, visite d’État de François Hollande",
+   "auteur": "photographie",
+   "annee": "2014",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/176545456"
+  },
+  {
+   "titre": "Allégorie de la Liberté",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1954_204"
+  },
+  {
+   "titre": "Bonaparte au pont d’Arcole",
+   "auteur": "Antoine-Jean Gros",
+   "annee": "1796",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00118/images/antoine-jean-gros/bonaparte-at-the-pont-d-arcole-1796.jpg"
+  },
+  {
+   "titre": "Bonaparte franchissant le Grand-Saint-Bernard",
+   "auteur": "Jacques-Louis David",
+   "annee": "1800-1801",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads4.wikiart.org/00380/images/jacques-louis-david/napoleon-jacques-louis-david.jpg"
+  },
+  {
+   "titre": "Napoléon dans son cabinet de travail",
+   "auteur": "Jacques-Louis David",
+   "annee": "1812",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/46114"
+  },
+  {
+   "titre": "Le Sacre de Napoléon",
+   "auteur": "Jacques-Louis David",
+   "annee": "1807",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads4.wikiart.org/00475/images/jacques-louis-david/jacques-louis-david-the-coronation-of-napoleon-1805-1807.jpg"
+  },
+  {
+   "titre": "Napoléon Ier sur le trône impérial",
+   "auteur": "Jean-Auguste-Dominique Ingres",
+   "annee": "1806",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00180/images/jean-auguste-dominique-ingres/portrait-of-napol-on-on-the-imperial-throne.jpg"
+  },
+  {
+   "titre": "1814, campagne de France",
+   "auteur": "Ernest Meissonier",
+   "annee": "1860-1864",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads7.wikiart.org/00523/images/ernest-meissonier/jean-louis-ernest-meissonier-campagne-de-france.jpeg"
+  },
+  {
+   "titre": "Louis XVIII",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1920_1713"
+  },
+  {
+   "titre": "Sur la grand-route. La retraite",
+   "auteur": "Vassili Verechtchaguine",
+   "annee": "1887-1895",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads7.wikiart.org/images/vasily-vereshchagin/on-the-road-retreat-and-escape-1895.jpg"
+  },
+  {
+   "titre": "La Bataille de Waterloo",
+   "auteur": "Jan Willem Pieneman",
+   "annee": "1824",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/SK_A_1115"
+  },
+  {
+   "titre": "Le Dernier Grenadier de Waterloo",
+   "auteur": "Horace Vernet",
+   "annee": "1818",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00479/images/horace-vernet/vernet-the-soldier-on-the-field-of-battle.jpeg"
+  },
+  {
+   "titre": "Charles X",
+   "auteur": "gravure",
+   "annee": "",
+   "source": "Rijksmuseum, Amsterdam (domaine public)",
+   "lien": "https://www.europeana.eu/item/90402/RP_P_1910_2334"
+  },
+  {
+   "titre": "Charles X",
+   "auteur": "lithographie de Ducarme",
+   "annee": "1830",
+   "source": "Bibliothèque universitaire de Leipzig (domaine public)",
+   "lien": "https://www.europeana.eu/item/783/item_AQ4KBHOV2NBO7KVJOEQ4B4S3Y2AFFVPT"
+  },
+  {
+   "titre": "Scène de juillet 1830",
+   "auteur": "Léon Cogniet",
+   "annee": "1830",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00266/images/leon-cogniet/lar7-cogniet-001z.jpg"
+  },
+  {
+   "titre": "La Liberté guidant le peuple",
+   "auteur": "Eugène Delacroix",
+   "annee": "1830",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads0.wikiart.org/00458/images/eugene-delacroix/liberty-leading-the-people-delacroix-eug-ne-1830.JPG"
+  },
+  {
+   "titre": "Louis-Philippe",
+   "auteur": "Franz Xaver Winterhalter",
+   "annee": "1841",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads0.wikiart.org/images/franz-xaver-winterhalter/louis-philippe.jpg"
+  },
+  {
+   "titre": "La République",
+   "auteur": "Honoré Daumier",
+   "annee": "1848",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/images/honore-daumier/the-republic-1848.jpg"
+  },
+  {
+   "titre": "Barricade rue Soufflot, 25 juin 1848",
+   "auteur": "Horace Vernet",
+   "annee": "1848-1849",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads6.wikiart.org/00333/images/horace-vernet/efea47ff1c39f73951f1ceede0bd44d4.jpg"
+  },
+  {
+   "titre": "Proclamation de la République, 24 février 1848",
+   "auteur": "Jean-Paul Laurens",
+   "annee": "1902",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads4.wikiart.org/00329/images/jean-paul-laurens/jean-paul-laurens-proclamation-de-la-r-publique-le-24-f-vrier-1848-ppp80-mus-e-des-beaux-arts-de-la.jpg"
+  },
+  {
+   "titre": "L’Affranchi",
+   "auteur": "John Quincy Adams Ward",
+   "annee": "1862-1863",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/149776"
+  },
+  {
+   "titre": "Le Captif (Ira Aldridge)",
+   "auteur": "John Philip Simpson",
+   "annee": "1827",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/193664"
+  },
+  {
+   "titre": "Napoléon III",
+   "auteur": "Franz Xaver Winterhalter",
+   "annee": "1855",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads5.wikiart.org/images/franz-xaver-winterhalter/portrait-of-emperor-napoleon-iii-1855.jpg"
+  },
+  {
+   "titre": "Victor Hugo",
+   "auteur": "photographie",
+   "annee": "vers 1870",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/92509369/"
+  },
+  {
+   "titre": "Notre-Dame de Paris",
+   "auteur": "Robert William Vonnoh",
+   "annee": "vers 1890",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/195807"
+  },
+  {
+   "titre": "Le Siège de Paris",
+   "auteur": "Ernest Meissonier",
+   "annee": "1884",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/images/ernest-meissonier/the-siege-of-paris-in-1870-1884.jpg"
+  },
+  {
+   "titre": "Reddition de Napoléon III, 2 septembre 1870",
+   "auteur": "lithographie anonyme",
+   "annee": "1871",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2006680103/"
+  },
+  {
+   "titre": "Léon Gambetta",
+   "auteur": "photographie",
+   "annee": "vers 1870",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/99404692/"
+  },
+  {
+   "titre": "Le 14 Juillet à Montmartre",
+   "auteur": "Félix Buhot",
+   "annee": "1892",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/52690"
+  },
+  {
+   "titre": "La Petite Maîtresse d’école",
+   "auteur": "Jean Siméon Chardin",
+   "annee": "après 1740",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/98"
+  },
+  {
+   "titre": "Gamines sortant de l’école",
+   "auteur": "Théophile Alexandre Steinlen",
+   "annee": "1911",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/10518"
+  },
+  {
+   "titre": "Jules Ferry",
+   "auteur": "photographie",
+   "annee": "avant 1893",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2016651081/"
+  },
+  {
+   "titre": "Vendeur de journaux à la sortie du métro, Paris",
+   "auteur": "photographie",
+   "annee": "1924",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-6ef5-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le Marteleur",
+   "auteur": "Constantin Meunier",
+   "annee": "1884",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/77921"
+  },
+  {
+   "titre": "Haymarket Square, Chicago",
+   "auteur": "dessin de presse",
+   "annee": "1886",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://www.loc.gov/pictures/related/?&pk=2006677961"
+  },
+  {
+   "titre": "Brin de muguet",
+   "auteur": "Maison Fabergé",
+   "annee": "vers 1885-1915",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/1966.443"
+  },
+  {
+   "titre": "La tour Eiffel vue de la Seine",
+   "auteur": "photographie",
+   "annee": "1889",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://tile.loc.gov/storage-services/service/pnp/ds/18400/18464v.jpg"
+  },
+  {
+   "titre": "Exposition universelle",
+   "auteur": "photochrome",
+   "annee": "1900",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001698558/"
+  },
+  {
+   "titre": "Un dimanche après-midi à l’île de la Grande Jatte",
+   "auteur": "Georges Seurat",
+   "annee": "1884-1886",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/27992"
+  },
+  {
+   "titre": "Le premier Tour de France",
+   "auteur": "photographie",
+   "annee": "1903",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-c789-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Maurice Garin, vainqueur du Tour",
+   "auteur": "photographie",
+   "annee": "1903",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-de31-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Marie Curie",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-b11a-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Pierre et Marie Curie dans leur laboratoire",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-f4e9-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "La cathédrale de Reims",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://www.loc.gov/pictures/"
+  },
+  {
+   "titre": "Aristide Briand",
+   "auteur": "photographie Harris & Ewing",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2016866638/"
+  },
+  {
+   "titre": "Ouvrières dans une usine de munitions",
+   "auteur": "photographie",
+   "annee": "1915",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-49a8-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Georges Clemenceau",
+   "auteur": "Édouard Manet",
+   "annee": "1879",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/images/edouard-manet/portrait-of-georges-clemenceau-1879.jpg"
+  },
+  {
+   "titre": "La galerie des Glaces, Versailles",
+   "auteur": "carte postale",
+   "annee": "1919",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2025709128/"
+  },
+  {
+   "titre": "Les Jeux de Paris, stade de Colombes",
+   "auteur": "photographie",
+   "annee": "1924",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-af0e-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le maréchal Pétain passe des troupes en revue",
+   "auteur": "photographie",
+   "annee": "Occupation",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-434b-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le général de Gaulle à Tunis",
+   "auteur": "photographie",
+   "annee": "1943",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://tile.loc.gov/storage-services/service/pnp/fsa/8d32000/8d32400/8d32421v.jpg"
+  },
+  {
+   "titre": "Les rails d’Auschwitz-Birkenau",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-f21f-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "La foule à l’Arc de triomphe, libération de Paris",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/315833802"
+  },
+  {
+   "titre": "Notre-Dame",
+   "auteur": "Maximilien Luce",
+   "annee": "1900",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/00328/images/maximilien-luce/notre-dame-by-maximilien-luce-san-diego-museum-of-art.JPG"
+  },
+  {
+   "titre": "La signature de la Charte des Nations unies, San Francisco",
+   "auteur": "photographie",
+   "annee": "1945",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/100310935"
+  },
+  {
+   "titre": "De Gaulle aux Champs-Élysées",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/bd81a144-462e-6a60-5583-c8e418cf6a89"
+  },
+  {
+   "titre": "« France libre » annonce la 2e DB à Paris",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-92cc-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le Haut Conseil de l’Union française à l’Élysée",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/20004532"
+  },
+  {
+   "titre": "Diên Biên Phu",
+   "auteur": "photographie",
+   "annee": "1954",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-074f-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Hanoï, le drapeau du Viêt-minh",
+   "auteur": "photographie",
+   "annee": "1954",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/59bc3e7c-c456-3832-702e-03b9eeee0e6d"
+  },
+  {
+   "titre": "De Gaulle en visite aux Pays-Bas",
+   "auteur": "photographie",
+   "annee": "1963",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/aa2dfd7c-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Georges Pompidou à La Haye",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ab843c4a-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Valéry Giscard d’Estaing, ministre des Finances",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/aa716d5a-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "François Mitterrand aux Pays-Bas",
+   "auteur": "photographie",
+   "annee": "1976",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ac8ca5aa-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Jacques Chirac, Premier ministre, à la Maison-Blanche",
+   "auteur": "photographie",
+   "annee": "1987",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/404525371"
+  },
+  {
+   "titre": "Nicolas Sarkozy à Camp David",
+   "auteur": "photographie",
+   "annee": "2008",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/176892184"
+  },
+  {
+   "titre": "François Hollande",
+   "auteur": "photographie",
+   "annee": "2014",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/178712786"
+  },
+  {
+   "titre": "Emmanuel Macron au siège de la NASA",
+   "auteur": "photographie NASA / Keegan Barber",
+   "annee": "2022",
+   "source": "NASA (domaine public)",
+   "lien": "https://images.nasa.gov/details/NHQ202211300002"
+  },
+  {
+   "titre": "Daniel Cohn-Bendit à Amsterdam",
+   "auteur": "photographie",
+   "annee": "23 mai 1968",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ab41cd92-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Une plaquette de pilules",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-2307-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Simone Veil aux Pays-Bas",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ace9636c-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Simone Veil",
+   "auteur": "photographie de Bernard Gotfryd",
+   "annee": "1980",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2020734107/"
+  },
+  {
+   "titre": "La guillotine d’un musée parisien",
+   "auteur": "photographie",
+   "annee": "1931",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-b5ea-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Montage d’une guillotine pour une mise en scène, Cayenne",
+   "auteur": "photographie",
+   "annee": "1939",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-b5d9-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Ronde d’enfants aux Pays-Bas",
+   "auteur": "photographie",
+   "annee": "1916",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-1c9c-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Vieil homme allumant une pipe",
+   "auteur": "Johann Carl Loth",
+   "annee": "vers 1660",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/70118"
+  },
+  {
+   "titre": "Le 14 juillet 1919 à l’Arc de triomphe",
+   "auteur": "vue stéréoscopique",
+   "annee": "1919",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2016646057/"
+  },
+  {
+   "titre": "Pourquoi naître esclave ?",
+   "auteur": "Jean-Baptiste Carpeaux",
+   "annee": "1867",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/2022.2"
+  },
+  {
+   "titre": "La Mer de Glace, Chamonix",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2001697629/"
+  },
+  {
+   "titre": "Mayotte vue de l’espace (ISS071-E-345427)",
+   "auteur": "photographie NASA",
+   "annee": "2024",
+   "source": "NASA (domaine public)",
+   "lien": "https://images.nasa.gov/details/iss071e345427"
+  },
+  {
+   "titre": "Une famille et son nouveau-né",
+   "auteur": "photographie",
+   "annee": "années 1950",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-e22a-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Nicolle endormie",
+   "auteur": "Mary Cassatt",
+   "annee": "vers 1900",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/28826"
+  },
+  {
+   "titre": "Robert Schuman",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/82633033-234d-7a36-6753-57e392dd2ed9"
+  },
+  {
+   "titre": "Maurice Faure et Konrad Adenauer à Rome",
+   "auteur": "photographie",
+   "annee": "25 mars 1957",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-aabb-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Jean Monnet, président de la Haute Autorité de la CECA",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/d0dcb857-3d5f-3711-fbde-ca63a844f524"
+  },
+  {
+   "titre": "La signature du traité de Rome",
+   "auteur": "photographie",
+   "annee": "25 mars 1957",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-adb0-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Tête de Beethoven",
+   "auteur": "Antoine Bourdelle",
+   "annee": "1891",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/1960.82"
+  },
+  {
+   "titre": "Strasbourg pavoisée",
+   "auteur": "photographie",
+   "annee": "1949",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/a8cc2b52-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Joséphine Baker",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/a9bec75e-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Miriam Makeba",
+   "auteur": "photographie",
+   "annee": "1969",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ab6196ea-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Vassily Kandinsky",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-c1be-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Tableau au centre vert",
+   "auteur": "Vassily Kandinsky",
+   "annee": "1913",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/8987"
+  },
+  {
+   "titre": "L’Opéra Garnier",
+   "auteur": "photographie",
+   "annee": "1965",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/aec3b93a-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Joséphine Baker à Amsterdam",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/a947927e-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Marguerite Yourcenar",
+   "auteur": "photographie",
+   "annee": "1983",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/ad2fc320-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "L’Éruption du Vésuve",
+   "auteur": "Pierre-Jacques Volaire",
+   "annee": "1771",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/57996"
+  },
+  {
+   "titre": "Vendeur de journaux masqué, Paris",
+   "auteur": "photographie",
+   "annee": "1929",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-f17a-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le Caire, mosquée du Sultan Hassan",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-950a-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Maria Casarès dans « Les Dames du bois de Boulogne »",
+   "auteur": "photographie",
+   "annee": "1945",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-c810-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Georges Moustaki",
+   "auteur": "photographie",
+   "annee": "1974",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da7-177a-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Profil de femme (George Sand)",
+   "auteur": "David d’Angers",
+   "annee": "1833",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/2000.40"
+  },
+  {
+   "titre": "Charles Baudelaire",
+   "auteur": "Nadar",
+   "annee": "1856-1858",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/2022.350"
+  },
+  {
+   "titre": "Nymphéas",
+   "auteur": "Claude Monet",
+   "annee": "1906",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/16568"
+  },
+  {
+   "titre": "Les Deux Sœurs (Sur la terrasse)",
+   "auteur": "Auguste Renoir",
+   "annee": "1881",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/14655"
+  },
+  {
+   "titre": "La Corbeille de pommes",
+   "auteur": "Paul Cézanne",
+   "annee": "vers 1893",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/111436"
+  },
+  {
+   "titre": "Le Penseur",
+   "auteur": "Auguste Rodin",
+   "annee": "1880-1881",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/1917.42"
+  },
+  {
+   "titre": "Claude Debussy",
+   "auteur": "photographie Bain News Service, d’après un portrait peint",
+   "annee": "",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2014702782/"
+  },
+  {
+   "titre": "Le Cirque",
+   "auteur": "Suzanne Valadon",
+   "annee": "1889",
+   "source": "Cleveland Museum of Art (CC0)",
+   "lien": "https://clevelandart.org/art/1958.56"
+  },
+  {
+   "titre": "Édith Piaf à Rotterdam",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/aa23b7c2-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Sonnerie à la tombe du Soldat inconnu",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/d6aa3017-70e6-d6dd-31f3-b8ebf71d33ae"
+  },
+  {
+   "titre": "Feu d’artifice au Trocadéro, vingt ans de la Libération",
+   "auteur": "photographie",
+   "annee": "1965",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/aaa66adc-d0b4-102d-bcf8-003048976d84"
+  },
+  {
+   "titre": "Le Tour de France dans les Pyrénées",
+   "auteur": "photographie",
+   "annee": "1933",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-1d1e-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le château de Chambord",
+   "auteur": "photochrome",
+   "annee": "vers 1890",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2017659781/"
+  },
+  {
+   "titre": "Cérémonie à la tombe du Soldat inconnu",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/727c2b13-4a84-bd92-f432-4ee0973c296e"
+  },
+  {
+   "titre": "Nature morte aux œufs et au gigot",
+   "auteur": "École française",
+   "annee": "1780-1790",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/111041"
+  },
+  {
+   "titre": "Vin, fromage et fruits",
+   "auteur": "John F. Francis",
+   "annee": "1857",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/131407"
+  },
+  {
+   "titre": "Le Déjeuner des rameurs",
+   "auteur": "Auguste Renoir",
+   "annee": "1875",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/81555"
+  },
+  {
+   "titre": "La foule aux Champs-Élysées, 11 novembre 1918",
+   "auteur": "photographie",
+   "annee": "1918",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2017682944/"
+  },
+  {
+   "titre": "Troupes américaines débarquant en Normandie",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/id/12003908"
+  },
+  {
+   "titre": "Les Hôtes d’outre-mer",
+   "auteur": "Nicolas Roerich",
+   "annee": "1901-1903",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads7.wikiart.org/images/nicholas-roerich/scarlet-sails-overseas-guests.jpg"
+  },
+  {
+   "titre": "L’investiture du général de Gaulle, image du film « Fifth Republic »",
+   "auteur": "Universal Newsreel",
+   "annee": "1959",
+   "source": "U.S. National Archives (domaine public)",
+   "lien": "https://catalog.archives.gov/search?q=5th%20Republic"
+  },
+  {
+   "titre": "Louis XIV traverse le Rhin à Lobith",
+   "auteur": "Adam Frans van der Meulen",
+   "annee": "1690",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads8.wikiart.org/00144/images/adam-van-der-meulen/louis-xiv-crosses-the-rhine-at-lobith-lodewijk-xiv-trekt-bij-het-tolhuis-bij-lobith-de-rijn-over-12.jpg"
+  },
+  {
+   "titre": "Le Serment du Jeu de paume",
+   "auteur": "Jacques-Louis David",
+   "annee": "1791",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads4.wikiart.org/images/jacques-louis-david/the-tennis-court-oath-20th-june-1789-1791.jpg"
+  },
+  {
+   "titre": "Ouverture des états généraux à Versailles",
+   "auteur": "Antoine-Jean Duclos, d’après Charles Monnet",
+   "annee": "1793",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/9185"
+  },
+  {
+   "titre": "La Bataille d’Austerlitz",
+   "auteur": "François Gérard",
+   "annee": "1810",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads5.wikiart.org/00227/images/francois-gerard/1280px-austerlitz-baron-pascal.jpg"
+  },
+  {
+   "titre": "1807, Friedland",
+   "auteur": "Ernest Meissonier",
+   "annee": "1861-1875",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads1.wikiart.org/images/ernest-meissonier/1807-friedland-1875(1).jpg"
+  },
+  {
+   "titre": "Des glaneuses",
+   "auteur": "Jean-François Millet",
+   "annee": "1857",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads3.wikiart.org/00144/images/jean-francois-millet/jean-fran-ois-millet-gleaners-google-art-project.jpg"
+  },
+  {
+   "titre": "L’Angélus",
+   "auteur": "Jean-François Millet",
+   "annee": "1857-1859",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads2.wikiart.org/00142/images/jean-francois-millet/the-angelus.jpg"
+  },
+  {
+   "titre": "Paris, rue du Havre",
+   "auteur": "Jean Béraud",
+   "annee": "vers 1882",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/52146"
+  },
+  {
+   "titre": "La Seine à Giverny",
+   "auteur": "Claude Monet",
+   "annee": "1897",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/46655"
+  },
+  {
+   "titre": "Verdun",
+   "auteur": "Félix Vallotton",
+   "annee": "1917",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads6.wikiart.org/images/felix-vallotton/verdun-1917.jpg"
+  },
+  {
+   "titre": "Georges Clemenceau",
+   "auteur": "photographie",
+   "annee": "vers 1915",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2014708533/"
+  },
+  {
+   "titre": "Philippe Pétain",
+   "auteur": "photographie Harris & Ewing",
+   "annee": "années 1930",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://www.loc.gov/pictures/"
+  },
+  {
+   "titre": "Les Champs-Élysées, août 1944",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://tile.loc.gov/storage-services/service/pnp/fsac/1a55000/1a55000/1a55001v.jpg"
+  },
+  {
+   "titre": "Plage en Normandie",
+   "auteur": "Gustave Courbet",
+   "annee": "vers 1872-1875",
+   "source": "National Gallery of Art, Washington (CC0)",
+   "lien": "https://www.nga.gov/artworks/46485"
+  },
+  {
+   "titre": "Une salle de classe",
+   "auteur": "photographie",
+   "annee": "vers 1932",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-e901-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "Le Bain de l’enfant",
+   "auteur": "Mary Cassatt",
+   "annee": "1893",
+   "source": "Art Institute of Chicago (CC0)",
+   "lien": "https://www.artic.edu/artworks/111442"
+  },
+  {
+   "titre": "Une séance de la Société des Nations, Genève",
+   "auteur": "photographie",
+   "annee": "",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da8-0ed4-a382-e063-6df0900a6686"
+  },
+  {
+   "titre": "La Barrière de Clichy",
+   "auteur": "Horace Vernet",
+   "annee": "1820",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads4.wikiart.org/00479/images/horace-vernet/la-barri-re-de-clichy-d-fense-de-paris-le-30-mars-1814-horace-vernet-mus-e-du-louvre-peintures-rf.jpeg"
+  },
+  {
+   "titre": "La Fête de l’ouverture des vendanges à Mâcon",
+   "auteur": "William Turner",
+   "annee": "1803",
+   "source": "WikiArt (domaine public)",
+   "lien": "https://uploads6.wikiart.org/images/william-turner/the-festival-of-the-opening-of-the-vintage-macon.jpg"
+  }
+ ],
+ "films": [
+  {
+   "titre": "Films de l’Exposition universelle de Paris, 1900",
+   "source": "domaine public",
+   "lien": "https://archive.org/details/the-paris-e-xposition-universelle-1900-www.-etoile.-app"
+  },
+  {
+   "titre": "The Battle of Arras, 1917 (111-M-99)",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/111-m-99-r1_HD_2Mbps"
+  },
+  {
+   "titre": "L’armistice à Paris, 1918 (111-M-61)",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/111-m-61-r1"
+  },
+  {
+   "titre": "Divide and Conquer, Frank Capra et Anatole Litvak, 1943",
+   "source": "U.S. War Department, domaine public",
+   "lien": "https://archive.org/details/DivideAndConquer"
+  },
+  {
+   "titre": "D-Day, 1944 (ARC 39013)",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/gov.archives.arc.39013"
+  },
+  {
+   "titre": "Paris, août 1944 (111-ADC-2219)",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/111-adc-2219"
+  },
+  {
+   "titre": "Fifth Republic, 12 janvier 1959, Universal Newsreel",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/1959-01-12_5th_Republic"
+  },
+  {
+   "titre": "Algeria, 17 novembre 1960, Universal Newsreel",
+   "source": "U.S. National Archives, domaine public",
+   "lien": "https://archive.org/details/1960-11-17_Algeria"
+  }
+ ],
+ "musiques": [
+  "Beautiful Oblivion",
+  "Echoes of Home",
+  "Desperation",
+  "Solace",
+  "Petrichor",
+  "Hunted",
+  "Uprising",
+  "Victor Lux",
+  "Unraveling",
+  "Decoherence",
+  "Age of Wonder",
+  "Permafrost",
+  "Omega",
+  "Light in Dark Places",
+  "Rise Above",
+  "This Too Shall Pass",
+  "Wonderful",
+  "Clarion",
+  "Phoenix (2026)",
+  "Where Stars Fall",
+  "Shoulders of Giants",
+  "Phoenix"
+ ],
+ "donnees": [
+  {
+   "quoi": "La galerie",
+   "source": "voûtes, colonnes, cadres et lumières sont fabriqués par ordinateur ; lumière calculée avec Blender ; pierres et marbre : textures Poly Haven (CC0)",
+   "lien": "https://polyhaven.com"
+  },
+  {
+   "quoi": "Les signes gravés",
+   "source": "textes, étoiles, anneaux, urne et euro : dessinés pour le film, quand aucune image libre n’existait",
+   "lien": ""
+  },
+  {
+   "quoi": "Mise en couleur",
+   "source": "DDColor (licence Apache 2.0) : les couleurs des scènes de films muets sont calculées, ce ne sont pas celles d’origine",
+   "lien": "https://huggingface.co/piddnad/ddcolor_modelscope"
+  },
+  {
+   "quoi": "Netteté",
+   "source": "Real-ESRGAN general x4v3 (licence BSD 3)",
+   "lien": "https://huggingface.co/CoderViking/realesr-general-x4v3-onnx"
+  },
+  {
+   "quoi": "Carte de l’Europe",
+   "source": "Natural Earth, domaine public ; frontières actuelles",
+   "lien": "https://www.naturalearthdata.com"
+  },
+  {
+   "quoi": "Polices",
+   "source": "Cinzel et Cormorant Garamond, SIL Open Font License",
+   "lien": "https://fonts.google.com"
+  }
+ ],
+ "precisions": [
+  {
+   "quoi": "Page 23, la devise « Unie dans la diversité » : le livret écrit 2020 ; selon l’Union européenne, elle sert depuis l’an 2000. Le film ne donne pas de date.",
+   "source": "Union européenne",
+   "lien": "https://european-union.europa.eu/principles-countries-history/symbols/eu-motto_fr"
+  },
+  {
+   "quoi": "Page 59, les Jeux paralympiques de 2024 : le livret compte 74 médailles françaises ; le bilan officiel en donne 75. Le film n’en parle pas.",
+   "source": "info.gouv.fr",
+   "lien": "https://www.info.gouv.fr/actualite/paris-2024-le-compteur-est-ouvert-pour-lequipe-de-france"
+  },
+  {
+   "quoi": "Page 76, la majorité numérique à 15 ans : la loi du 7 juillet 2023 a été votée et promulguée, mais elle n’est jamais entrée en vigueur.",
+   "source": "vie-publique.fr",
+   "lien": "https://www.vie-publique.fr/loi/288274-majorite-numerique-15-ans-reseaux-sociaux-loi-7-juillet-2023"
+  },
+  {
+   "quoi": "Page 44, le 6 juin 1944 : le livret cite l’URSS parmi les pays du Débarquement. Elle faisait partie des Alliés, mais combattait à l’est. Le film dit « les Alliés ».",
+   "source": "",
+   "lien": ""
+  },
+  {
+   "quoi": "Pages 38 et 41, le retour des rois : la frise du livret indique 1814, le texte 1815. Les deux sont justes : Louis XVIII revient en 1814, puis de nouveau en 1815, après les Cent-Jours de Napoléon.",
+   "source": "",
+   "lien": ""
+  }
+ ]
+}
