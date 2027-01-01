@@ -6,8 +6,8 @@ export const FILM = {
   durée: '11 min 32',
   // Le premier que le navigateur sait lire : H.265 (iPhone, iPad, Mac, téléviseurs), sinon H.264 (partout).
   fichiers: [
-    { nom: 'france-h265.mp4', type: 'video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"', taille: '90 Mo' },
-    { nom: 'france-h264.mp4', type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"', taille: '90 Mo' },
+    { nom: 'france-h265.mp4', type: 'video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"', taille: '89 Mo' },
+    { nom: 'france-h264.mp4', type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"', taille: '89 Mo' },
   ],
 }
 

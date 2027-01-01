@@ -8,6 +8,7 @@ const OR = '#e6c27a', CRÈME = '#f3ecdc', SERIF = 'Georgia, "Times New Roman", s
 const CSS = `
 .sa-ecran { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(120% 60% at 50% 0%, #17130e 0%, #070708 55%, #040405 100%); color: ${CRÈME}; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-family: system-ui, -apple-system, "Segoe UI", sans-serif }
 .sa-ecran button, .sa-ecran a.sa-b { font-family: inherit }
+.sa-ecran a.sa-b { min-height: 46px }
 .sa-b { min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.05); color: ${CRÈME}; font-size: 15px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; text-align: center }
 .sa-b:hover { background: rgba(255,255,255,.12) }
 .sa-b.sa-or { background: ${OR}; border-color: ${OR}; color: #17110a; font-weight: 800 }
@@ -20,7 +21,7 @@ const CSS = `
 .sa-chapitres { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0 }
 .sa-chapitre { display: block; width: 100%; padding: 0; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; overflow: hidden; background: #0d0c0b; color: ${CRÈME}; cursor: pointer; text-align: left }
 .sa-chapitre[aria-current="true"] { border-color: ${OR} }
-.sa-chapitre img { display: block; width: 100%; aspect-ratio: 1920 / 804; object-fit: cover; background: #15130f }
+.sa-chapitre img { display: block; width: 100%; height: auto; aspect-ratio: 1920 / 804; object-fit: cover; background: #15130f }
 .sa-chapitre > span { display: block; padding: 8px 10px 10px; font-size: 13.5px; line-height: 1.3 }
 .sa-chapitre small { display: block; color: ${OR}; font-size: 12px; margin-bottom: 2px; font-variant-numeric: tabular-nums }
 .sa-h { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: ${OR}; margin: 34px 0 12px }
