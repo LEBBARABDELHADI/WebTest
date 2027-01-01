@@ -14,6 +14,8 @@ const Cinéma = lazy(() => import('../components/livret/cinema/Cinema'))
 const Immersion = lazy(() => import('../components/livret/immersion/Immersion'))
 // « FRANCE » : le film (vraie vidéo), dans sa salle de cinéma.
 const Salle = lazy(() => import('../components/livret/salle/Salle'))
+// « QUINZE SIÈCLES » : le second film, de Clovis à la République, en deux parties.
+const SalleQuinze = lazy(() => import('../components/livret/salle/SalleQuinze'))
 const CINÉMAS = { 6: () => import('../lib/livret2026/cinema/p6'), 7: () => import('../lib/livret2026/cinema/p7'), 8: () => import('../lib/livret2026/cinema/p8'), 10: () => import('../lib/livret2026/cinema/p10'), 11: () => import('../lib/livret2026/cinema/p11'), 12: () => import('../lib/livret2026/cinema/p12'), 13: () => import('../lib/livret2026/cinema/p13'), 14: () => import('../lib/livret2026/cinema/p14'), 15: () => import('../lib/livret2026/cinema/p15'), 16: () => import('../lib/livret2026/cinema/p16'), 17: () => import('../lib/livret2026/cinema/p17'), 18: () => import('../lib/livret2026/cinema/p18'), 19: () => import('../lib/livret2026/cinema/p19'), 20: () => import('../lib/livret2026/cinema/p20'), 21: () => import('../lib/livret2026/cinema/p21') }
 import Leçon from '../components/livret/Lecon'
 import Maison from '../components/livret/Maison'
@@ -50,8 +52,9 @@ export default function Livret2026() {
   const { data, setData, token, statut, erreur, connecter, déconnecter } = useLivret(espace)
   const [message, setMessage] = useState('')
   const [immersion, setImmersion] = useState(false)
-  const salle = params.get('film') === '1'
-  const ouvrirSalle = o => setParams(p => { const n = new URLSearchParams(p); if (o) n.set('film', '1'); else n.delete('film'); return n }, { replace: true })
+  const film = params.get('film')
+  const LaSalle = film === '1' ? Salle : film === '2' ? SalleQuinze : null
+  const ouvrirSalle = n => setParams(p => { const q = new URLSearchParams(p); if (n) q.set('film', n); else q.delete('film'); return q }, { replace: true })
   const afficher = t => { setMessage(t); setTimeout(() => setMessage(m => (m === t ? '' : m)), 4000) }
   const cartesMémo = lireLocal('memoriser', espace).cartes || []
   const S = useMemo(() => ({
@@ -81,13 +84,8 @@ export default function Livret2026() {
         </div>
         <h1 style={{ fontFamily: serif, fontStyle: 'italic', fontWeight: 500, fontSize: 'clamp(28px, 6vw, 38px)', margin: '0 0 4px', lineHeight: 1.1 }}>🇫🇷 Livret du citoyen 2026</h1>
         <p style={{ ...S.discret, marginBottom: 14 }}>Les {NB_PAGES} pages de l'édition de mai 2026, mises en scène, pour retenir tout le livret avant l'examen civique et l'entretien.</p>
-        <button type="button" onClick={() => ouvrirSalle(true)} aria-label="Voir le film FRANCE, une terre, une histoire" style={{ position: 'relative', display: 'block', width: '100%', padding: 0, marginBottom: 12, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', border: '1px solid #e6c27a', background: '#070708', aspectRatio: '1920 / 804', boxShadow: '0 12px 30px rgba(0,0,0,.34)' }}>
-          <img src={`${import.meta.env.BASE_URL}film/affiche.jpg`} alt="" width="1280" height="536" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-          <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '26px 14px 10px', background: 'linear-gradient(transparent, rgba(0,0,0,.82))', color: '#f3ecdc', textAlign: 'left' }}>
-            <span style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 15 }}>▶ Voir le film</span>
-            <span style={{ fontFamily: grotesk, fontSize: 12.5, color: '#e6c27a', fontWeight: 700 }}>11 min 32 · format cinéma</span>
-          </span>
-        </button>
+        <AfficheFilm nom="Voir le film FRANCE, une terre, une histoire" image="film/affiche.jpg" titre="Voir le film" détail="11 min 32 · format cinéma" onClick={() => ouvrirSalle('1')} />
+        <AfficheFilm nom="Voir le second film, QUINZE SIÈCLES, de Clovis à la République" image="film2/affiche.jpg" titre="Voir le second film" détail="24 min 46 · en deux parties" onClick={() => ouvrirSalle('2')} />
         <button type="button" onClick={() => setImmersion(true)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '10px 16px', marginBottom: 14, borderRadius: 16, cursor: 'pointer', textAlign: 'left', border: '1px solid #ffd166', background: 'linear-gradient(135deg, #0b0e18, #2a2140 55%, #3a2a12)', color: '#fff', boxShadow: '0 10px 26px rgba(0,0,0,.28)' }}>
           <span aria-hidden="true" style={{ fontSize: 30 }}>🎬</span>
           <span style={{ flex: 1, minWidth: 0 }}>
@@ -113,10 +111,23 @@ export default function Livret2026() {
         {onglet === 'institutions' && <Institutions T={T} S={S} versPage={n => choisir('pages', { page: String(n) })} />}
         {onglet === 'situations' && <Situations T={T} S={S} data={data} setData={setData} versPage={n => choisir('pages', { page: String(n) })} />}
       </div>
-      {salle && <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#050506' }} />}><Salle onFermer={() => ouvrirSalle(false)} onImmersion={() => { ouvrirSalle(false); setImmersion(true) }} /></Suspense>}
+      {LaSalle && <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#050506' }} />}><LaSalle onFermer={() => ouvrirSalle(null)} onImmersion={() => { ouvrirSalle(null); setImmersion(true) }} /></Suspense>}
       {immersion && <Suspense fallback={<div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: '#07090f', color: '#ffd166', display: 'grid', placeItems: 'center', fontFamily: grotesk, fontWeight: 800 }}>🎬 Immersion…</div>}><Immersion data={data} setData={setData} onFermer={() => setImmersion(false)} /></Suspense>}
       {message && <div role="status" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(max(18px, env(safe-area-inset-bottom)) + var(--pastille, 0px))', zIndex: 1100, maxWidth: 'calc(100vw - 32px)', padding: '11px 16px', borderRadius: 12, fontSize: 14, background: T.text, color: T.bg, boxShadow: '0 8px 24px rgba(0,0,0,.35)' }}>{message}</div>}
     </div>
+  )
+}
+
+// L'affiche d'un film, au format du cinéma.
+function AfficheFilm({ nom, image, titre, détail, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={nom} style={{ position: 'relative', display: 'block', width: '100%', padding: 0, marginBottom: 12, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', border: '1px solid #e6c27a', background: '#070708', aspectRatio: '1920 / 804', boxShadow: '0 12px 30px rgba(0,0,0,.34)' }}>
+      <img src={`${import.meta.env.BASE_URL}${image}`} alt="" width="1280" height="536" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '26px 14px 10px', background: 'linear-gradient(transparent, rgba(0,0,0,.82))', color: '#f3ecdc', textAlign: 'left' }}>
+        <span style={{ fontFamily: grotesk, fontWeight: 800, fontSize: 15 }}>▶ {titre}</span>
+        <span style={{ fontFamily: grotesk, fontSize: 12.5, color: '#e6c27a', fontWeight: 700 }}>{détail}</span>
+      </span>
+    </button>
   )
 }
 
