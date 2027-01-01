@@ -39,7 +39,7 @@ def mips(A,n=5):
     for _ in range(n-1): A=cv2.resize(A,(A.shape[1]//2,A.shape[0]//2),interpolation=cv2.INTER_AREA); R.append(A)
     return R
 @njit(parallel=True,fastmath=True)
-def rendu(out,prof,H0,H1,H2,H3,C0,C1,C2,C3,E0,E2,hmax,cam,base,foc,soleil,brume,ciel1,ciel2,coulsoleil,nuages,pn,zn,temps,mer,prec,F,fx0,fy0,fs,marge):
+def rendu(out,prof,H0,H1,H2,H3,C0,C1,C2,C3,E0,E2,hmax,cam,base,foc,soleil,brume,ciel1,ciel2,coulsoleil,nuages,pn,zn,temps,mer,prec,F,fx0,fy0,fs,marge,M1,M2):
     h,l,_=out.shape; Hh,Hl=H0.shape; Fh,Fl,_=F.shape
     for j in prange(h):
         c=np.zeros(3,np.float32); e=np.zeros(3,np.float32); w4=np.zeros(4,np.float32)
@@ -58,6 +58,16 @@ def rendu(out,prof,H0,H1,H2,H3,C0,C1,C2,C3,E0,E2,hmax,cam,base,foc,soleil,brume,
                 while t<fin:
                     x=cam[0]+dx*t; y=cam[1]+dy*t; z=cam[2]+dz*t
                     lod=t/foc*prec
+                    # au-dessus du plus haut point du pavé (64 puis 16 cases) : on saute d'un coup jusqu'à sa sortie
+                    if x>0 and y>0 and x<Hl-1 and y<Hh-1:
+                        pv=64; m=M2[int(y)>>6,int(x)>>6]
+                        if z<=m+.01: pv=16; m=M1[int(y)>>4,int(x)>>4]
+                        if z>m+.01:
+                            sx=((int(x)//pv+1)*pv-x)/dx if dx>1e-9 else ((int(x)//pv)*pv-x)/dx if dx<-1e-9 else 1e9
+                            sy=((int(y)//pv+1)*pv-y)/dy if dy>1e-9 else ((int(y)//pv)*pv-y)/dy if dy<-1e-9 else 1e9
+                            s_=min(sx,sy)+.01
+                            if dz<0: s_=min(s_,(z-m)/-dz)
+                            if s_>.25+lod*.55: t+=s_; tp=t; continue
                     hh=bil(H0,x,y) if lod<1.5 else (bil(H1,x*.5-.25,y*.5-.25) if lod<3 else (bil(H2,x*.25-.375,y*.25-.375) if lod<6 else bil(H3,x*.125-.4375,y*.125-.4375)))
                     ec=z-hh
                     if ec<=0: touche=True; break
@@ -165,6 +175,13 @@ class Relief:
             # accord des tons avec la carte fine (moyenne des terres aux bords)
         else:
             g=sorted(f for f in os.listdir(W) if f.startswith('cache_france') and f.endswith('_C.npy')); C=np.load(f'{W}/{g[0]}',mmap_mode='r'); k=8; n=2**3; x0,y0=px('france',5.4,46.6); x1,y1=px('france',8.4,45.1); x0,y0,x1,y1=int(x0),int(y0),int(x1),int(y1); c=np.array(C[y0:y1,x0:x1]).astype(np.float32); q=px('montblanc',5.4,46.6); s.fs=8.; s.fx0=float(px('montblanc',5.4,46.)[0]); s.fy0=float(q[1]); s.F=np.dstack([c,np.zeros(c.shape[:2],np.float32)]).astype(np.float32)
+    def paves(s):
+        # plus haut point de chaque pavé, voisinage de 16 cases compris (les niveaux grossiers débordent)
+        if getattr(s,'_pv',None) is None or s._pv[0] is not s.H:
+            D=cv2.dilate(s.H,np.ones((33,33),np.uint8)); R=[]
+            for p in (16,64): h,l=s.H.shape; A=np.pad(D,((0,-h%p),(0,-l%p)),constant_values=0); R.append(A.reshape(A.shape[0]//p,p,A.shape[1]//p,p).max((1,3)).astype(np.float32))
+            s._pv=(s.H,*R)
+        return s._pv[1:]
     def preparer(s): s.MC=mips(s.C,4); s.ME=mips(s.E,3) if s.E.shape[0]>9 else [s.E]*3
     def point(s,lon,lat,alt=0.):
         x,y=px(s.nom,lon,lat); return np.array([float(x),float(y),alt*1000/s.m])
@@ -176,7 +193,7 @@ class Relief:
         r=-r; u=np.cross(r,f); u=-u if u[2]<0 else u
         B=np.array([f,r,u],np.float32); foc=(l/2)/math.tan(math.radians(fov)/2)
         out=np.zeros((h,l,3),np.float32); prof=np.zeros((h,l),np.float32); M=s.MC
-        rendu(out,prof,s.MH[0],s.MH[1],s.MH[2],s.MH[3],M[0],M[1],M[2],M[3],s.ME[0],s.ME[2],s.hmax,a.astype(np.float32),B,float(foc),s.soleil,float(brume),np.array(ciel1,np.float32),np.array(ciel2,np.float32),np.array(soleilc,np.float32),s.nuages,float(nuages),float(zn),float(t),s.mer,1.,s.F,s.fx0,s.fy0,s.fs,s.marge)
+        rendu(out,prof,s.MH[0],s.MH[1],s.MH[2],s.MH[3],M[0],M[1],M[2],M[3],s.ME[0],s.ME[2],s.hmax,a.astype(np.float32),B,float(foc),s.soleil,float(brume),np.array(ciel1,np.float32),np.array(ciel2,np.float32),np.array(soleilc,np.float32),s.nuages,float(nuages),float(zn),float(t),s.mer,1.,s.F,s.fx0,s.fy0,s.fs,s.marge,*s.paves())
         s.vue=(a,B,foc,l,h); s.prof=prof; return out
     def ecran(s,lon,lat,alt=None):
         a,B,foc,l,h=s.vue; p=s.point(lon,lat); p[2]=s.sol(lon,lat) if alt is None else alt*1000/s.m; d=p-a; z=d@B[0]; return (l/2+foc*(d@B[1])/z, h/2-foc*(d@B[2])/z, z)

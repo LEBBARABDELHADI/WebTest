@@ -106,7 +106,7 @@ def main():
     # chaque phrase reste au moins 10 dB au-dessus du fond (mesuré au-dessus de 180 Hz, là où l'on comprend les mots)
     f=filt(M+X,180); v=filt(V*1.12,180); co=np.zeros(N//480+2)
     for q in F['voix']:
-        a_,b_=int(q['t']*SR),int((q['t']+q['d'])*SR); y=v[a_:b_]; k=np.abs(y[:,0])>np.abs(y).max()*.06; r=10*np.log10((y[k]**2).mean()/max((f[a_:b_][k]**2).mean(),1e-12)); m_=max(0.,10.-r)
+        a_,b_=int(q['t']*SR),int((q['t']+q['d'])*SR); y=v[a_:b_]; k=np.abs(y[:,0])>np.abs(y).max()*.06; r=10*np.log10((y[k]**2).mean()/max((f[a_:b_][k]**2).mean(),1e-12)); m_=max(0.,dict(w2=17,n8=15,m1=15,v1=14,n7=14,s2=14,e2=14,g5=13).get(q['cle'],11.5)-r)
         if m_: i,j=int((q['t']-.35)*100),int((q['t']+q['d']+.25)*100); co[i:j]=np.maximum(co[i:j],m_)
     w_=np.hanning(61); co=np.convolve(np.pad(co,30,'edge'),w_/w_.sum(),'valid'); co=db(-np.interp(np.arange(N)/480,np.arange(len(co)),co)).astype(np.float32)[:,None]; M*=co; X*=co
     for n,x in (('voix',V),('musique',M),('sons',X)): print(n,'crête',round(20*np.log10(np.abs(x).max()+1e-9),1),'eff',round(10*np.log10((x**2).mean()+1e-12),1))

@@ -31,7 +31,7 @@ T=[
 ('v4','R','40, 8',"10 août 1792 : le roi est renversé. La Première République est née. Rouget de Lisle écrit un chant : La Marseillaise."),
 ('v5','R','40',"Louis XVI est guillotiné en 1793. Et la Révolution connaît sa nuit : la Terreur."),
 ('e1','R','40',"1799. Un homme prend le pouvoir. Napoléon Bonaparte."),
-('e2','R','40-41',"Cinq ans plus tard, il est empereur."),
+('e2','R','40-41',"Cinq ans plus tard, il devient empereur."),
 ('e3','V','41',"Le Code civil. La Banque de France. Les préfets. Il bâtit l’État que nous connaissons. Mais il contrôle la presse, et rétablit l’esclavage."),
 ('e4','R','41',"Il mène la guerre à travers l’Europe. Jusqu’à la défaite. 1815. Waterloo. L’Empire s’effondre."),
 ('s1','R','41',"Les rois reviennent. Mais la liberté ne se laisse plus oublier."),
