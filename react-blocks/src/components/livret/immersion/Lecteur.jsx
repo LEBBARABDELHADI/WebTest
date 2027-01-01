@@ -297,10 +297,15 @@ export default function Lecteur({ plans, son, titre, onFermer, fin, onFini, déb
       if (!encore()) return
       son?.atténuer(true)
       const suite = () => { if (!encore()) return; son?.atténuer(false); minuteur = setTimeout(() => { if (encore()) setB(x => x + 1) }, 380) }
+      // Sans la voix du film (réseau absent) : celle du téléphone, sinon le temps de lire.
+      const secours = () => {
+        if (!encore()) return
+        if (réglages.voix && window.speechSynthesis) { direRéplique(parlé(l.texte), VOIX_APPAREIL[l.voix]).then(suite); return }
+        minuteur = setTimeout(suite, 1600 + l.texte.length * 55)
+      }
       const v = réglages.voix && VOIX_IMMERSION.lignes[l.clé]
-      if (v && son) { const lec = jouerFichier(son, urlVoix(v.f)); lectureVoix.current = lec; lec.promesse.then(suite); return }
-      if (réglages.voix && window.speechSynthesis) { direRéplique(parlé(l.texte), VOIX_APPAREIL[l.voix]).then(suite); return }
-      minuteur = setTimeout(suite, 1600 + l.texte.length * 55)
+      if (v && son) { const lec = jouerFichier(son, urlVoix(v.f), null, v.v); lectureVoix.current = lec; lec.promesse.then(dite => (dite ? suite() : secours())); return }
+      secours()
     }, b === 0 ? DÉPART[plan.type] ?? 650 : 240)
     return () => { gén.current++; clearTimeout(minuteur); couperVoix(); son?.atténuer(false) }
   }, [lecture, terminé, pageVue, p, b, réglages.voix]) // eslint-disable-line react-hooks/exhaustive-deps

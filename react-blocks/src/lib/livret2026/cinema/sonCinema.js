@@ -4,6 +4,7 @@
 //   de tempo et de vélocité, comme un pianiste),
 // - voix : de vraies voix enregistrées au micro (studio), gardées sur
 //   l'appareil (IndexedDB), avec le niveau sonore pour animer les lèvres.
+import { garderÉveillé, sonnerCommeUneVidéo } from '../../sonTelephone.js'
 
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12)
 const hasard = (a, b) => a + Math.random() * (b - a)
@@ -21,6 +22,7 @@ const MUSIQUES = {
 export function créerSonCinéma() {
   const C = window.AudioContext || window.webkitAudioContext
   if (!C) return null
+  let rendreLeSon = sonnerCommeUneVidéo() // avant le contexte : sinon le bouton « silencieux » de l'iPhone coupe tout
   const ctx = new C()
   const sortie = ctx.createDynamicsCompressor()
   sortie.connect(ctx.destination)
@@ -167,9 +169,12 @@ export function créerSonCinéma() {
     réglerBus(busMusique, actif ? niveaux.musique * (atténué ? 0.35 : 1) : 0)
     réglerBus(busAmbiance, actif ? niveaux.ambiance * (atténué ? 0.6 : 1) : 0)
   }
+  const arrêterVeille = garderÉveillé(ctx, () => actif)
   return {
     ctx,
-    démarrer() { actif = true; ctx.resume?.(); appliquer() },
+    démarrer() { actif = true; rendreLeSon ||= sonnerCommeUneVidéo(); ctx.resume?.()?.catch?.(() => {}); appliquer() },
+    // Le film est refermé : plus de musique, et le téléphone retrouve son réglage.
+    repos() { actif = false; appliquer(); rendreLeSon?.(); rendreLeSon = null },
     pause() { actif = false; appliquer() },
     réglages(n) { niveaux = { ...niveaux, ...n }; appliquer() },
     atténuer(v) { atténué = v; appliquer() },
@@ -177,7 +182,7 @@ export function créerSonCinéma() {
     ambiance(nom) { if (nom !== ambiance) lancerAmbiance(nom) },
     effet,
     busVoix,
-    fermer() { clearTimeout(minuteurMusique); arrêterAmbiance(); try { ctx.close() } catch { /* ignore */ } },
+    fermer() { clearTimeout(minuteurMusique); arrêterAmbiance(); arrêterVeille(); rendreLeSon?.(); rendreLeSon = null; try { ctx.close() } catch { /* ignore */ } },
   }
 }
 
@@ -230,21 +235,23 @@ export function jouerVoix(son, blob, surNiveau) {
 const tampons = new Map()
 export function précharger(son, url) {
   if (!son || tampons.has(url)) return tampons.get(url)
-  const p = fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(a => son.ctx.decodeAudioData(a)).catch(() => null)
+  const p = fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(a => son.ctx.decodeAudioData(a)).catch(() => { tampons.delete(url); return null }) // réseau faible : on réessaiera
   tampons.set(url, p)
   return p
 }
-export function jouerFichier(son, url, surNiveau) {
+// La promesse rend faux si la voix n'a pas pu être chargée (elle n'a donc pas été entendue). `volume` égalise les répliques.
+export function jouerFichier(son, url, surNiveau, volume = 1) {
   let source = null, raf = 0, fini = false, terminer = () => {}
   const promesse = new Promise(ok => {
-    terminer = () => { if (fini) return; fini = true; cancelAnimationFrame(raf); surNiveau?.(0); try { source?.stop() } catch { /* ignore */ } ok() }
+    terminer = (dite = true) => { if (fini) return; fini = true; cancelAnimationFrame(raf); surNiveau?.(0); try { source?.stop() } catch { /* ignore */ } ok(dite) }
     précharger(son, url).then(tampon => {
       if (fini) return
-      if (!tampon) { terminer(); return }
+      if (!tampon) { terminer(false); return }
       source = son.ctx.createBufferSource(); source.buffer = tampon
       const an = son.ctx.createAnalyser(); an.fftSize = 512
-      source.connect(an); an.connect(son.busVoix)
-      source.onended = terminer
+      const g = son.ctx.createGain(); g.gain.value = volume
+      source.connect(an); an.connect(g); g.connect(son.busVoix)
+      source.onended = () => terminer()
       const d = new Uint8Array(an.fftSize)
       const mesurer = () => { an.getByteTimeDomainData(d); let s = 0; for (let i = 0; i < d.length; i++) { const v = (d[i] - 128) / 128; s += v * v } surNiveau?.(Math.sqrt(s / d.length)); raf = requestAnimationFrame(mesurer) }
       source.start(); mesurer()

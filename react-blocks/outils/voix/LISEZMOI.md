@@ -56,5 +56,10 @@ node extraire-immersion.mjs              # lignes-immersion.json (texte tel qu'i
 Ici, le nom de chaque MP3 porte l'empreinte du texte et de la voix : après une
 modification du scénario, seules les répliques changées sont redites, et les
 anciens fichiers sont supprimés. Les répliques sont générées 5 par 5.
+Le manifeste donne aussi, pour chaque réplique, le volume (`v`) qui l'amène à la
+même force que les autres : il est appliqué à la lecture, le MP3 reste intact.
+
+Sur iPhone, `src/lib/sonTelephone.js` déclare le film comme une vidéo : sans cela,
+le bouton « silencieux » coupe les voix et la musique (Web Audio).
 Les cartes se reconstruisent avec `node outils/cartes/construire-cartes.mjs`
 après toute modification de `immersion/lieux.js`.

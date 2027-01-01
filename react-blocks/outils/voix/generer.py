@@ -48,8 +48,9 @@ CASTING = {
     'diallo': ('fr-FR-DeniseNeural', -2, -3),
     'thomas': ('fr-CH-FabriceNeural', 4, -3),
     # Immersion : voix grave de la bande-annonce et des intertitres, narratrice.
-    'annonce': ('fr-FR-HenriNeural', -9, -7),
-    'narratrice': ('fr-FR-VivienneMultilingualNeural', -4, -1),
+    # Janvier 2027 : toutes deux redites (les voix du service sont devenues plus naturelles), hauteur de la narratrice laissée intacte.
+    'annonce': ('fr-FR-HenriNeural', -8, -6),
+    'narratrice': ('fr-FR-VivienneMultilingualNeural', -4, 0),
 }
 # Personnages propres à une page (épisodes construits automatiquement) : une
 # voix selon le genre et le rang du personnage dans l'épisode.
@@ -82,6 +83,13 @@ def dire(texte):
     t = re.sub(r'([^.,;:!?\n])[ \t]*\n', r'\1.\n', t)  # une ligne de liste = une pause
     return re.sub(r'\s+', ' ', t).strip()
 
+# Volume à appliquer à la lecture pour que toutes les répliques s'entendent pareil (-16 LUFS, comme une vidéo), haut-parleur de
+# téléphone compris. Le fichier reste intact.
+def volume(chemin):
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', chemin, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    force = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1])
+    return round(min(2.2, max(0.8, 10 ** ((-16 - max(force, -40)) / 20))), 2)
+
 async def une(l, sem):
     g = VOIX_GENRE.get(l.get('genre') or '')
     voix, r, p = CASTING[l['qui']] if l['qui'] in CASTING else g[(l.get('rang') or 0) % len(g)]
@@ -110,6 +118,7 @@ async def une(l, sem):
         return l['clé'], None
     d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', chemin], capture_output=True, text=True).stdout or 0)
     v = {'f': nom, 'd': round(d, 2), 'voix': voix.split('-')[2].replace('MultilingualNeural', '').replace('Neural', '')}
+    if IMMERSION: v['v'] = volume(chemin)
     print(f"{l['clé']:<22} {v['voix']:<9} {d:5.1f}s")
     return l['clé'], v
 

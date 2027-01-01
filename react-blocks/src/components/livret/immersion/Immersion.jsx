@@ -29,10 +29,12 @@ export default function Immersion({ data, setData, onFermer }) {
   const sonRef = useRef(null)
   const [friseToutes, setFriseToutes] = useState(false)
   useEffect(() => () => sonRef.current?.fermer(), [])
+  useEffect(() => { if (écran.nom !== 'film') sonRef.current?.repos() }, [écran.nom])
 
   // Le son se crée au toucher (obligatoire sur téléphone).
   const assurerSon = () => {
-    try { window.speechSynthesis?.speak(Object.assign(new SpeechSynthesisUtterance(' '), { volume: 0 })) } catch { /* ignore */ }
+    // Hors ligne seulement : la voix du téléphone doit être débloquée par ce toucher (ailleurs, elle peut couper le son du film).
+    if (!navigator.onLine) { try { window.speechSynthesis?.speak(Object.assign(new SpeechSynthesisUtterance(' '), { volume: 0 })) } catch { /* ignore */ } }
     let s = sonRef.current
     if (!s) { s = créerSonCinéma(); sonRef.current = s; setSon(s) }
     s?.démarrer()
