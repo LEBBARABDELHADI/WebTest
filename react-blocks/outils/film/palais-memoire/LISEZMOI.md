@@ -8,6 +8,6 @@ Idée : l'art de la mémoire des Anciens. Les événements du Livret du citoyen 
 2. `textes.py`, `voix.py`, `pauses.py` : narration (voix de synthèse), d'après le livret.
 3. `baie.py`, `galerie.py`, `salles.py`, `images_salles.py` : la galerie en 3D (lumière calculée dans Blender, puis lancer de rayons), et ce qui est accroché dans chaque salle.
 4. `partie1.py`, `partie2.py` : tout le montage ; `montage.py 1|2` → `film_1.json`, `film_2.json`.
-5. `chaine.sh` lance quatre `ouvrier.py` : rendu de chaque plan (`plans.py`, `plans3.py`, `tableau.py`, `scene.py`, `relief.py` : les moteurs) ; `largeurs.py` : fond des portraits élargi ; `planches.py`, `verif.py` : contrôle.
+5. `chaine.sh` lance quatre `ouvrier.py` : rendu de chaque plan (`plans.py`, `plans3.py`, `tableau.py`, `scene.py`, `relief.py` : les moteurs) ; `largeurs.py` : fond des portraits élargi ; `accroches.py` (images telles qu’accrochées), `planches.py`, `verif.py` : contrôle.
 6. `mixage.py` : la bande-son ; `assembler.py`, `encoder3.sh 1|2` : le film.
 7. `credits.py`, `soustitres.py`, `evenements_site.py`, `vignettes3.py` : générique, crédits, sous-titres, dates cliquables et images du site.

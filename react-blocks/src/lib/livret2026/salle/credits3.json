@@ -1165,6 +1165,13 @@
    "lien": "https://catalog.archives.gov/id/12003908"
   },
   {
+   "titre": "Les Champs-Élysées, août 1944",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "https://tile.loc.gov/storage-services/service/pnp/fsac/1a55000/1a55000/1a55001v.jpg"
+  },
+  {
    "titre": "Les Hôtes d’outre-mer",
    "auteur": "Nicolas Roerich",
    "annee": "1901-1903",
@@ -1263,13 +1270,6 @@
    "lien": "https://www.loc.gov/pictures/"
   },
   {
-   "titre": "Les Champs-Élysées, août 1944",
-   "auteur": "photographie",
-   "annee": "1944",
-   "source": "Library of Congress, Washington (aucune restriction connue)",
-   "lien": "https://tile.loc.gov/storage-services/service/pnp/fsac/1a55000/1a55000/1a55001v.jpg"
-  },
-  {
    "titre": "Plage en Normandie",
    "auteur": "Gustave Courbet",
    "annee": "vers 1872-1875",
@@ -1282,13 +1282,6 @@
    "annee": "vers 1932",
    "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
    "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da5-e901-a382-e063-6df0900a6686"
-  },
-  {
-   "titre": "Le Bain de l’enfant",
-   "auteur": "Mary Cassatt",
-   "annee": "1893",
-   "source": "Art Institute of Chicago (CC0)",
-   "lien": "https://www.artic.edu/artworks/111442"
   },
   {
    "titre": "Une séance de la Société des Nations, Genève",

@@ -19,4 +19,4 @@ for s,R in RAPPELS.items():
     for i,(k,im,q,r,d,l,p) in enumerate(R): n,c=IM[k]; T[(i,0)]=(n,c,d,l)
     for i,(n,c) in enumerate(DROITE[s]): T[(i,1)]=(n,c)
     SALLES[s]=dict(T=T,G=LUM.get(s,{}))
-_T={(i,0):(b(k),z(cx,cy,zz),da,le) for i,(k,da,le,cx,cy,zz) in enumerate(FRISE)}; _T.update({(i,1):(b(k),z(.5,.44,1.08)) for i,k in enumerate(FRISE_D)}); _T[(-1,0)]=(b('hugo'),z(.5,.4,1.1)); _T[(-1,1)]=(b('henri4'),z(.5,.3,1.2)); SALLES['F']=dict(T=_T,G={})
+_T={(i,0):(b(k),z(cx,cy,zz),da,le) for i,(k,da,le,cx,cy,zz) in enumerate(FRISE)}; _T.update({(i,1):(b(k),z(.5,.44,1.08)) if isinstance(k,str) else (b(k[0]),z(*k[1:])) for i,k in enumerate(FRISE_D)}); _T[(-1,0)]=(b('hugo'),z(.5,.4,1.1)); _T[(-1,1)]=(b('henri4'),z(.5,.3,1.2)); SALLES['F']=dict(T=_T,G={})
