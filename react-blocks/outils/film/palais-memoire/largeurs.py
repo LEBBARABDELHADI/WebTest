@@ -15,3 +15,4 @@ def large(k,a,f,doux=.10,gm=(6,40),dm=(6,40),nuit=None,plat=''):
     cv2.imwrite(f'images/o_{k}_l.jpg',np.clip(o,0,255).astype(np.uint8),[1,93]); print(k,o.shape)
 large('na_veil',(.0,.10,1.,.86),1.9); large('na_schuman',(.09,.165,.825,.80),2.2,nuit=(16,17,18),plat='dn'); large('na_ceca',(.035,.06,.935,.80),1.35,nuit=(14,18,20)); large('na_baker',(.01,.03,.955,.80),1.5,nuit=(16,16,16),plat='dn')
 large('cl_sand',(.02,.02,.98,.90),1.9,plat='gp'); large('lc_debussy',(.10,.075,.86,.62),1.6,nuit=(22,22,22)); large('na_piaf',(.0,.20,.97,.86),1.8,nuit=(14,14,14)); large('na_yourcenar',(.0,.06,.98,.78),1.6,nuit=(14,14,14),plat='g'); large('na_moustaki',(.0,.06,1.,.94),1.5)
+large('lc_briand',(.07,.085,.895,.64),1.85,doux=.16,gm=(20,120),dm=(30,140),plat='gd',nuit=(92,92,92)); large('cl_baudelaire',(.06,.045,.95,.545),1.6)

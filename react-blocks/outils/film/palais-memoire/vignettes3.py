@@ -4,6 +4,7 @@ if len(sys.argv)==2:
     for p in '12': subprocess.run([sys.executable,__file__,sys.argv[1],p],env=dict(os.environ,PARTIE=p),check=True)
     sys.exit()
 import assembler as A; D,p=sys.argv[1],int(sys.argv[2]); os.makedirs(D,exist_ok=True); C=A.F['chapitres']
+if p==2: C=[dict(t=0.),*C,dict(t=A.F['generique']['debut'])] # comme sur la page : « Seconde partie » d'abord, le générique à la fin
 # secondes après le début du chapitre : le carton est passé, l'image est pleine
 DEC=json.load(open('vignettes3.json')); ecr=lambda f,x,q:cv2.imwrite(f,x,[cv2.IMWRITE_JPEG_QUALITY,q,cv2.IMWRITE_JPEG_PROGRESSIVE,1,cv2.IMWRITE_JPEG_OPTIMIZE,1])
 def im(t):

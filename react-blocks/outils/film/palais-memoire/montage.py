@@ -94,6 +94,34 @@ import salles as _sl
 SG_={a:hashlib.md5(json.dumps([[str(x),y,os.path.getsize(_sl.image(y[0]))] for x,y in b['T'].items()]+[b['G']],sort_keys=True).encode()).hexdigest()[:8] for a,b in _sl.SALLES.items()}
 plans.sort(key=lambda q:q['debut'])
 for a,b in zip(plans,plans[1:]+[dict(debut=fin,x=0)]): a['fin']=round(b['debut']+b['x'],4); a['d']=round(a['fin']-a['debut'],4)
+def dedans(k):
+    if abs(k['b'][0]-k['a'][0])>.1 and k['a'][2]>.97: k['a']=(k['a'][0],k['a'][1],.95) # la caméra part de côté : un peu de marge
+    # la caméra glisse de -dx à +dx : au départ elle ne doit pas découvrir le bord du tableau (le moteur y étire le dernier pixel)
+    dx=k.get('dx',.02); rel=k.get('rel',.34); z=1-rel; r0=1+max(-k.get('dz',(0.,.05))[0],0)/z; cx,cy,w=k['a']; x1,y1,w1=k['b']; g,d=max(dx,0)/z,max(-dx,0)/z
+    w=min(w,.985/(r0+2*abs(dx)/z-abs(dx)) if k.get('dy') or k.get('roul') or k.get('trem') else .985/(r0+abs(dx)/z-abs(dx))); cx=min(max(cx,w/2*r0+g*w+.002),max(1-w/2*r0-d*w-.002,.5))
+    k['a']=(round(cx,4),cy,round(w,4)); dz=k.get('dz',(0.,.05))[1]; r=1-dz/1.
+    g,d=max(-dx,0)/z,max(dx,0)/z; x1=min(max(x1,w1/2*r+g*w1+.002),1-w1/2*r-d*w1-.002) if w1<.95 else x1; k['b']=(round(x1,4),y1,w1)
+# cadrages revus sur la planche des premiers et derniers cadres : ni visage coupé, ni marge de papier (partie, image, rang : départ, arrivée[, autre image])
+CADRES={(1,'rk_moliere',0):((.48,.38,.90),None),(1,'rigaud',0):((.51,.30,.975),(.47,.25,.56)),(1,'w_traite',0):((.47,.46,.90),None),(1,'w_frontispice',0):((.49,.30,.92),None),(1,'rk_condorcet',0):((.497,.27,.76),(.44,.27,.62)),
+ (1,'rk_montesq',0):((.50,.33,.86),(.53,.34,.70)),(1,'w_encyclo',0):(None,(.48,.24,.82)),(1,'rk_lafayette',0):((.473,.345,.64),(.50,.352,.50)),(1,'rk_adieux',0):((.50,.48,.88),None),(1,'rk_robespierre2',0):((.497,.335,.72),(.50,.335,.60)),
+ (1,'rk_marianne',0):((.5025,.34,.70),None),(1,'rk_louis18',0):((.48,.38,.92),None),(1,'rk_trone',0):((.4875,.36,.68),(.48,.35,.50)),(1,'rk_charles10',0):((.48,.335,.92),(.50,.33,.72)),(1,'rep_daumier',0):((.51,.33,.975),(.52,.235,.62)),
+ (1,'rep1848',0):((.48,.52,.93),None),(1,'rep1848',1):((.48,.52,.93),None),(1,'hugo',0):((.485,.36,.85),None),(1,'sedan',0):((.49,.50,.94),None),(1,'ai_buhot',0):((.50,.60,.84),(.56,.60,.62)),(1,'lc_ferry',0):((.50,.31,.95),(.42,.325,.74)),
+ (1,'lc_briand',0):((.50,.47,.92),(.49,.47,.78),'lc_briand_l'),(1,'degaulle43',0):((.52,.45,.84),(.60,.42,.62)),(1,'degaulle43',1):((.50,.765,.74),(.50,.752,.58),'na_dg44'),
+ (2,'na_indochine8',0):((.48,.50,.92),None),(2,'rk_marianne',0):((.5025,.36,.70),(.5025,.31,.56)),(2,'rk_marianne',1):((.5025,.34,.70),None),(2,'rk_marianne',2):((.5025,.34,.70),None),(2,'na_pompidou',0):((.48,.30,.90),(.40,.24,.62)),
+ (2,'ai_enfant',0):((.51,.36,.975),None),(2,'cl_beethoven',0):((.51,.50,.975),(.52,.62,.66)),(2,'na_kandinsky',0):((.48,.35,.94),(.31,.42,.74)),(2,'na_baker2',0):((.51,.50,.975),(.62,.50,.56)),
+ (2,'cl_baudelaire',0):((.50,.52,.90),(.48,.48,.74),'cl_baudelaire_l'),(2,'ai_soeurs',0):(None,(.50,.385,.74)),(2,'cl_penseur',0):((.51,.37,.975),(.50,.28,.74)),(2,'lc_debussy_l',0):((.50,.31,.90),(.50,.28,.72)),
+ (2,'na_flamme4',0):((.51,.45,.975),(.50,.45,.72)),(2,'na_flamme',0):((.50,.50,.93),None),(2,'na_feu14',0):((.48,.38,.74),(.48,.36,.58)),(2,'na_feu14',1):((.45,.45,.66),(.48,.45,.74))}
+RANG={}
+for q in plans:
+    if q['type']!='tableau': continue
+    k=q['k']['k']; n=RANG.get(k,0); RANG[k]=n+1; c=CADRES.pop((PARTIE,k,n),None)
+    if c:
+        if c[0]: q['k']['a']=c[0]
+        if c[1]: q['k']['b']=c[1]
+        if len(c)>2: q['k']['k']=c[2]
+    dedans(q['k'])
+for e in CADRES:
+    if e[0]==PARTIE: print('CADRE ?',e)
 for i,q in enumerate(plans):
     if q['type']=='galerie': q['k'].pop('off_',None); q['k']['off']=q['k'].pop('decal',0.); q['k']['_s']=SG_[q['k']['salle']]
     q['n']=i; q['id']=f"{q['type']}_"+hashlib.md5(json.dumps([q['type'],q['k'],q['d']],sort_keys=True,ensure_ascii=False).encode()).hexdigest()[:10]

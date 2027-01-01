@@ -621,9 +621,9 @@
   {
    "titre": "Marie Curie",
    "auteur": "photographie",
-   "annee": "",
-   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
-   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/35429da6-b11a-a382-e063-6df0900a6686"
+   "annee": "vers 1900",
+   "source": "Library of Congress, Washington (aucune restriction connue)",
+   "lien": "http://www.loc.gov/item/2014687674/"
   },
   {
    "titre": "Pierre et Marie Curie dans leur laboratoire",
@@ -689,6 +689,13 @@
    "lien": "https://tile.loc.gov/storage-services/service/pnp/fsa/8d32000/8d32400/8d32421v.jpg"
   },
   {
+   "titre": "De Gaulle aux Champs-Élysées",
+   "auteur": "photographie",
+   "annee": "1944",
+   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
+   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/bd81a144-462e-6a60-5583-c8e418cf6a89"
+  },
+  {
    "titre": "Les rails d’Auschwitz-Birkenau",
    "auteur": "photographie",
    "annee": "",
@@ -715,13 +722,6 @@
    "annee": "1945",
    "source": "U.S. National Archives (domaine public)",
    "lien": "https://catalog.archives.gov/id/100310935"
-  },
-  {
-   "titre": "De Gaulle aux Champs-Élysées",
-   "auteur": "photographie",
-   "annee": "1944",
-   "source": "Nationaal Archief, Pays-Bas (domaine public ou CC0)",
-   "lien": "https://www.nationaalarchief.nl/onderzoeken/fotocollectie/bd81a144-462e-6a60-5583-c8e418cf6a89"
   },
   {
    "titre": "« France libre » annonce la 2e DB à Paris",

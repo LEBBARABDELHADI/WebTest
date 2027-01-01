@@ -14,7 +14,7 @@ IM={
  'qf1':q('outremer',.5,.5,1.1),'qf2':q('na_dg5',.5,.42,1.1),'qf3':q('sceau/rk_marianne',.5,.36,1.1),'qf4':q('rep5_dg',.48,.44,1.2),'qf5':q('na_cohn1',.5,.30,1.2),
  'qg1':q('na_giscard2',.5,.40,1.15),'qg2':q('na_veil',.5,.40,1.15),'qg3':q('na_guillotine1',.5,.42,1.1),'qg4':q('cl_carpeaux',.5,.30,1.4),'qg5':q('classe04/ecole',.5,.5,1.1),'qg6':q('s_anneaux',.5,.5,1.05),'qg7':q('liberte',.60,.24,2.),
  'qh1':q('na_schuman',.38,.42,1.35),'qh2':q('na_rome',.5,.52,1.15),'qh3':q('s_union',.5,.5,1.05),'qh4':q('s_euro',.5,.5,1.05),'qh5':q('s_cercle',.5,.5,1.05),
- 'qi1':q('na_curie',.5,.38,1.1),'qi2':q('na_yourcenar',.5,.42,1.15),'qi3':q('garnier/na_garnier2',.5,.45,1.1),'qi4':q('s_goncourt',.5,.5,1.05),
+ 'qi1':q('curie_buste',.5,.38,1.1),'qi2':q('na_yourcenar',.5,.42,1.15),'qi3':q('garnier/na_garnier2',.5,.45,1.1),'qi4':q('s_goncourt',.5,.5,1.05),
  'qj1':q('muguet/cl_muguet',.5,.45,1.1),'qj2':q('na_strasbourg',.5,.42,1.7),'qj3':q('ai_captif',.5,.36,1.15),'qj4':q('na_moustaki2',.5,.42,1.1),'qj5':q('na_flamme',.5,.5,1.1),'qj6':q('reims',.5,.45,1.05),
 }
 DROITE={
@@ -26,10 +26,10 @@ DROITE={
  'VI':[q('na_indochine'),q('degaulle45/na_dg44',.5,.40,1.1),q('na_dg1',.5,.42,1.1),q('na_pompidou'),q('na_giscard',.5,.4,1.1),q('na_mitterrand',.5,.4,1.1),q('na_dg')],
  'VII':[q('na_classe'),q('na_pilule'),q('na_veil',.5,.42,1.1),q('ai_bain',.5,.4,1.1),q('ecole'),q('merdeglace'),q('w_traite'),q('liberte',.5,.4,1.2)],
  'VIII':[q('na_ceca'),q('na_schuman',.38,.42,1.35),q('na_rome'),q('na_rome2'),q('na_rome3'),q('na_strasbourg',.5,.42,1.7),q('na_sdn')],
- 'IX':[q('na_curielabo'),q('na_curie',.5,.4,1.05),q('na_baker',.5,.4,1.1),q('na_makeba',.5,.4,1.1),q('na_moustaki',.5,.4,1.1),q('na_casares'),q('na_piaf',.5,.4,1.1)],
+ 'IX':[q('na_curielabo'),q('curie_buste',.5,.4,1.05),q('na_baker',.5,.4,1.1),q('na_makeba',.5,.4,1.1),q('na_moustaki',.5,.4,1.1),q('na_casares'),q('na_piaf',.5,.4,1.1)],
  'X':[q('clichy'),q('na_ronde16',.5,.5,1.05),q('na_tour'),q('ai_rameurs'),q('chambord'),q('na_jo24'),q('ai_repas'),q('vendange')],
 }
 LUM={'V':dict(brume=.03),'VI':dict(brume=.02)}
 # la grande frise : quatorze dates à gauche, et le palais entier à droite
 FRISE=[('couture','476','le Moyen Âge',.5,.5,1.05),('f1_titien','1492','l’Ancien Régime',.5,.42,1.1),('bastille','1789','la Révolution',.46,.58,1.2),('lc_aout10','1792','la Première République',.5,.5,1.1),('sacre','1804','le Premier Empire',.5,.58,1.3),('louis18/rk_louis18','1814','la Restauration',.5,.40,1.25),('liberte','1830','la Monarchie de Juillet',.52,.34,1.25),('lamartine/rep1848','1848','la Deuxième République',.5,.5,1.05),('napoleon3','1852','le Second Empire',.5,.34,1.1),('gambetta2/gambetta','1870','la Troisième République',.5,.40,1.1),('na_petain','1940','le régime de Vichy',.42,.45,1.2),('na_dg44','1944','le Gouvernement provisoire',.5,.72,1.2),('degaulle45/degaulle43','1946','la Quatrième République',.5,.36,1.1),('rep5_dg','1958','la Cinquième République',.48,.44,1.2)]
-FRISE_D=['rk_waterloo','chambord','jeanne','versailles','tour1889','na_schuman','na_curie','ai_nympheas','na_veil','na_baker','na_rome','ai_bain','hugo_l','rk_marianne']
+FRISE_D=['rk_waterloo','chambord','jeanne','versailles','tour1889','na_schuman','curie_buste','ai_nympheas','na_veil','na_baker','na_rome','ai_bain','hugo_l','rk_marianne']
