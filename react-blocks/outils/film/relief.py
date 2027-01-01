@@ -167,7 +167,7 @@ class Relief:
             B=np.load(W+'/g_jour_eu.npy')[...,::-1]; s.fs=8.; s.fx0=float(px('france',-26.5,46)[0]); s.fy0=float(px('france',0,62.5)[1]); X=int((px('france',35.5,46)[0]-s.fx0)/8); Y=int((px('france',0,32.)[1]-s.fy0)/8)
             lo=-26.5+(np.arange(X)+.5)*8/(px('france',1.,46)[0]-px('france',0.,46)[0]); v=np.linspace(31.9,62.6,1500); la=np.interp(s.fy0+(np.arange(Y)+.5)*8,px('france',0,v)[1][::-1],v[::-1]); p=.0087890625
             I=cv2.remap(B,np.tile(((lo+27)/p-.5).astype(np.float32),(Y,1)),np.tile(((63-la)/p-.5).astype(np.float32)[:,None],(1,X)),cv2.INTER_LINEAR).astype(np.float32)/255
-            eau=np.clip((I[...,2]-np.maximum(I[...,0],I[...,1]*.96)-.015)*22,0,1)*np.clip((.34-I[...,0])*9,0,1); eau=cv2.GaussianBlur(eau,(0,0),.8); c=I**1.8; g=c.mean(2,keepdims=True); c=np.clip(g+(c-g)*.95,0,1)*2.0*np.array([1.10,.95,.80],np.float32); c=np.where(c>.55,.55+.5*np.tanh((c-.55)/.5),c)
+            eau=np.clip((I[...,2]-np.maximum(I[...,0],I[...,1]*.96)-.015)*22,0,1)*np.clip((.34-I[...,0])*9,0,1); eau=s.cotes(X,Y); c=I**1.8; g=c.mean(2,keepdims=True); c=np.clip(g+(c-g)*.95,0,1)*2.0*np.array([1.10,.95,.80],np.float32); c=np.where(c>.55,.55+.5*np.tanh((c-.55)/.5),c)
             dk=cv2.distanceTransform((eau>.5).astype(np.uint8),cv2.DIST_L2,5)*8*s.m/1000
             # accord des terres avec la carte fine, sur la partie commune
             m8=cv2.resize(s.MC[3],(s.H.shape[1]//8,s.H.shape[0]//8),interpolation=cv2.INTER_AREA); i0=int(round(-s.fx0/8)); j0=int(round(-s.fy0/8)); z=np.s_[j0:j0+m8.shape[0],i0:i0+m8.shape[1]]; w=(eau[z]<.05)&(cv2.resize(s.terre,(m8.shape[1],m8.shape[0]),interpolation=cv2.INTER_AREA)>.98) if hasattr(s,'terre') else eau[z]<.02; c=c*(m8[w].mean(0)/c[z][w].mean(0)); c=c*.82+.18*c.mean(2,keepdims=True)
@@ -182,6 +182,19 @@ class Relief:
             for p in (16,64): h,l=s.H.shape; A=np.pad(D,((0,-h%p),(0,-l%p)),constant_values=0); R.append(A.reshape(A.shape[0]//p,p,A.shape[1]//p,p).max((1,3)).astype(np.float32))
             s._pv=(s.H,*R)
         return s._pv[1:]
+    def cotes(s,X,Y):
+        # mer = tout ce qui n'est pas un pays (tracé Natural Earth au 1:10 000 000) ; l'image satellite seule confond mers sombres et terres
+        import shapefile; f=4; M=np.zeros((Y*f,X*f),np.uint8)
+        for q in shapefile.Reader(f'{W}/ne/ne_10m_admin_0_countries').shapes():
+            b=q.bbox
+            if b[2]<-27 or b[0]>36 or b[3]<31 or b[1]>63.5: continue
+            P=np.array(q.points); k=[*q.parts,len(P)]
+            for i,j in zip(k[:-1],k[1:]):
+                v=P[i:j]
+                if v[:,0].max()<-27 or v[:,0].min()>36 or v[:,1].max()<31 or v[:,1].min()>63.5: continue
+                x,y=px('france',v[:,0],np.clip(v[:,1],25,72))
+                cv2.fillPoly(M,[np.round(np.stack([(x-s.fx0)/8*f,(y-s.fy0)/8*f],1)*16).astype(np.int32)],255,cv2.LINE_8,4)
+        return 1-cv2.resize(M,(X,Y),interpolation=cv2.INTER_AREA).astype(np.float32)/255
     def preparer(s): s.MC=mips(s.C,4); s.ME=mips(s.E,3) if s.E.shape[0]>9 else [s.E]*3
     def point(s,lon,lat,alt=0.):
         x,y=px(s.nom,lon,lat); return np.array([float(x),float(y),alt*1000/s.m])
