@@ -10,14 +10,14 @@ export const FILM3 = {
       nom: 'Première partie', secondes: 869.9, sousTitres: 'partie1.vtt',
       fichiers: [
         { nom: 'partie1-h265.mp4', type: 'video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"', taille: '74 Mo', télécharger: true },
-        { nom: 'partie1-av1.mp4', type: 'video/mp4; codecs="av01.0.05M.10, opus"', taille: '39 Mo' },
+        { nom: 'partie1-av1.mp4', type: 'video/mp4; codecs="av01.0.05M.10, opus"', taille: '40 Mo' },
       ],
     },
     {
       nom: 'Seconde partie', secondes: 864.8, sousTitres: 'partie2.vtt',
       fichiers: [
         { nom: 'partie2-h265.mp4', type: 'video/mp4; codecs="hvc1.2.4.L120.90, mp4a.40.2"', taille: '74 Mo', télécharger: true },
-        { nom: 'partie2-av1.mp4', type: 'video/mp4; codecs="av01.0.05M.10, opus"', taille: '29 Mo' },
+        { nom: 'partie2-av1.mp4', type: 'video/mp4; codecs="av01.0.05M.10, opus"', taille: '30 Mo' },
       ],
     },
   ],

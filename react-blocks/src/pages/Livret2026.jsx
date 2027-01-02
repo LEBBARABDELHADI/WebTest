@@ -16,6 +16,8 @@ const Immersion = lazy(() => import('../components/livret/immersion/Immersion'))
 const Salle = lazy(() => import('../components/livret/salle/Salle'))
 // « QUINZE SIÈCLES » : le second film, de Clovis à la République, en deux parties.
 const SalleQuinze = lazy(() => import('../components/livret/salle/SalleQuinze'))
+// « LE PALAIS DE LA MÉMOIRE » : le troisième film, tous les événements du livret pour les retenir.
+const SallePalais = lazy(() => import('../components/livret/salle/SallePalais'))
 const CINÉMAS = { 6: () => import('../lib/livret2026/cinema/p6'), 7: () => import('../lib/livret2026/cinema/p7'), 8: () => import('../lib/livret2026/cinema/p8'), 10: () => import('../lib/livret2026/cinema/p10'), 11: () => import('../lib/livret2026/cinema/p11'), 12: () => import('../lib/livret2026/cinema/p12'), 13: () => import('../lib/livret2026/cinema/p13'), 14: () => import('../lib/livret2026/cinema/p14'), 15: () => import('../lib/livret2026/cinema/p15'), 16: () => import('../lib/livret2026/cinema/p16'), 17: () => import('../lib/livret2026/cinema/p17'), 18: () => import('../lib/livret2026/cinema/p18'), 19: () => import('../lib/livret2026/cinema/p19'), 20: () => import('../lib/livret2026/cinema/p20'), 21: () => import('../lib/livret2026/cinema/p21') }
 import Leçon from '../components/livret/Lecon'
 import Maison from '../components/livret/Maison'
@@ -53,7 +55,7 @@ export default function Livret2026() {
   const [message, setMessage] = useState('')
   const [immersion, setImmersion] = useState(false)
   const film = params.get('film')
-  const LaSalle = film === '1' ? Salle : film === '2' ? SalleQuinze : null
+  const LaSalle = { 1: Salle, 2: SalleQuinze, 3: SallePalais }[film] || null
   const ouvrirSalle = n => setParams(p => { const q = new URLSearchParams(p); if (n) q.set('film', n); else q.delete('film'); return q }, { replace: true })
   const afficher = t => { setMessage(t); setTimeout(() => setMessage(m => (m === t ? '' : m)), 4000) }
   const cartesMémo = lireLocal('memoriser', espace).cartes || []
@@ -86,6 +88,7 @@ export default function Livret2026() {
         <p style={{ ...S.discret, marginBottom: 14 }}>Les {NB_PAGES} pages de l'édition de mai 2026, mises en scène, pour retenir tout le livret avant l'examen civique et l'entretien.</p>
         <AfficheFilm nom="Voir le film FRANCE, une terre, une histoire" image="film/affiche.jpg" titre="Voir le film" détail="11 min 32 · format cinéma" onClick={() => ouvrirSalle('1')} />
         <AfficheFilm nom="Voir le second film, QUINZE SIÈCLES, de Clovis à la République" image="film2/affiche.jpg" titre="Voir le second film" détail="24 min 46 · en deux parties" onClick={() => ouvrirSalle('2')} />
+        <AfficheFilm nom="Voir le troisième film, LE PALAIS DE LA MÉMOIRE, tous les événements du livret" image="film3/affiche.jpg" titre="Voir le troisième film" détail="28 min 54 · à retenir" onClick={() => ouvrirSalle('3')} />
         <button type="button" onClick={() => setImmersion(true)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '10px 16px', marginBottom: 14, borderRadius: 16, cursor: 'pointer', textAlign: 'left', border: '1px solid #ffd166', background: 'linear-gradient(135deg, #0b0e18, #2a2140 55%, #3a2a12)', color: '#fff', boxShadow: '0 10px 26px rgba(0,0,0,.28)' }}>
           <span aria-hidden="true" style={{ fontSize: 30 }}>🎬</span>
           <span style={{ flex: 1, minWidth: 0 }}>
