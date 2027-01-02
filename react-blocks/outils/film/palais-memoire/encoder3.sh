@@ -1,7 +1,7 @@
 # encoder3.sh <partie> [image|tout] : assemblage en 4 tronçons (si master/p<partie>/image.mkv manque), puis H.265 (1920×804, AAC) et AV1 (1280×536, Opus) → public/film3
 # Le site entier doit rester sous 1 Go : chaque fichier a un poids maximal, et il est refait plus léger s'il le dépasse.
 P=$1; cd /tmp/claude-0/s/548948674965/scratchpad/film3; set -e; export PARTIE=$P NUMBA_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1; PUB=/home/user/WebTest/react-blocks/public/film3; M=master/p$P; mkdir -p $M $PUB; rm -f $M/FINI
-Q5=${Q5:-32.5}; QA=${QA:-40}; MAX5=${MAX5:-78000000}; MAXA=${MAXA:-30000000}
+Q5=${Q5:-30.3}; QA=${QA:-52}; MAX5=${MAX5:-78000000}; MAXA=${MAXA:-30000000}
 if [ ! -s $M/image.mkv ]; then
 python3 - $P > $M/troncons.txt <<'PY'
 import sys,json
@@ -23,5 +23,5 @@ ffmpeg -y -loglevel error -i $M/image.mkv -i mix_$P.wav -map 0:v -map 1:a -c:v l
 echo H265 crf $Q5 $(taille $F) $(date +%T); [ $(taille $F) -le $MAX5 ] && break; Q5=$(python3 -c "print(round($Q5+.9,1))"); done
 while :; do F=$PUB/partie$P-av1.mp4
 ffmpeg -y -loglevel error -i $M/image.mkv -i mix_$P.wav -map 0:v -map 1:a -vf scale=1280:536:flags=lanczos,format=yuv420p10le -c:v libsvtav1 -preset 6 -crf $QA -g 120 -svtav1-params tune=0:film-grain=6 $C -c:a libopus -b:a 96k -shortest -movflags +faststart -metadata title="$T" -metadata comment="$CM" $F
-echo AV1 crf $QA $(taille $F) $(date +%T); [ $(taille $F) -le $MAXA ] && break; QA=$((QA+3)); done
+echo AV1 crf $QA $(taille $F) $(date +%T); [ $(taille $F) -le $MAXA ] && break; QA=$((QA+2)); done
 echo FINI $(date +%T) > $M/FINI; cat $M/FINI
