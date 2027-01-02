@@ -23,10 +23,10 @@ DROITE={
  'III':[q('austerlitz'),q('napo_etude',.5,.05,1.05),q('friedland'),q('juillet1830'),q('barricade1848'),q('hugo_l',.5,.30,1.1),q('dernier_grenadier')],
  'IV':[q('gambetta',.5,.10,1.05),q('siege1870',.5,.44,1.1),q('glaneuses'),q('ecolieres'),q('expo'),q('angelus'),q('ruehavre'),q('seine_monet')],
  'V':[q('verdun_v'),q('na_flamme3',.5,.5,1.1),q('clemenceau',.5,.06,1.05),q('na_obus'),q('petain_l',.5,.4,1.1),q('degaulle43',.5,.36,1.1),q('na_dg44',.5,.72,1.2),q('normandie_c')],
- 'VI':[q('na_indochine'),q('us_elysee',.5,.45,1.1),q('na_dg1',.5,.42,1.1),q('na_pompidou'),q('na_giscard',.5,.4,1.1),q('na_mitterrand',.5,.4,1.1),q('na_dg',.5,.33,1.1)],
+ 'VI':[q('na_indochine'),q('na_dg44',.5,.40,1.1),q('na_dg1',.5,.42,1.1),q('na_pompidou'),q('na_giscard',.5,.4,1.1),q('na_mitterrand',.5,.4,1.1),q('na_dg',.5,.33,1.1)],
  'VII':[q('na_classe'),q('na_pilule'),q('na_veil',.5,.42,1.1),q('ai_enfant',.5,.20,1.05),q('ecole'),q('merdeglace'),q('w_traite'),q('liberte',.5,.02,1.1)],
- 'VIII':[q('na_ceca',.2,.3,1.12),q('na_schuman',.38,.42,1.35),q('na_rome'),q('na_rome2'),q('na_rome3'),q('na_strasbourg',.5,.42,1.7),q('na_sdn')],
- 'IX':[q('na_curielabo'),q('curie_buste',.5,.4,1.05),q('na_baker',.5,.05,1.05),q('na_makeba',.5,.52,1.1),q('na_moustaki',.5,.4,1.1),q('na_casares'),q('na_piaf',.5,.4,1.1)],
+ 'VIII':[q('na_ceca',.2,.3,1.12),q('na_schuman_l',.5,.45,1.),q('na_rome'),q('na_rome2'),q('na_rome3'),q('na_strasbourg',.5,.42,1.7),q('na_sdn')],
+ 'IX':[q('na_curielabo'),q('curie_buste',.5,.16,1.),q('na_baker',.5,.05,1.05),q('na_makeba',.5,.52,1.1),q('na_moustaki',.5,.4,1.1),q('na_casares'),q('na_piaf',.5,.4,1.1)],
  'X':[q('clichy'),q('na_ronde16',.5,.5,1.05),q('na_tour'),q('ai_rameurs'),q('chambord'),q('na_jo24'),q('ai_repas'),q('vendange')],
 }
 LUM={'V':dict(brume=.03),'VI':dict(brume=.02)}
