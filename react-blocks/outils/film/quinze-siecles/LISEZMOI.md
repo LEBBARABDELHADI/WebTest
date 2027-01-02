@@ -9,5 +9,6 @@ Scripts Python qui ont fabriqué la vidéo (1920 × 804, 24 images/s, deux parti
 5. `lot.py` (lance `ouvrier.py`) : rendu de chaque plan ; `scene.py`, `tableau.py`, `relief.py`, `cartes.py` : les moteurs ; `sr_amx.py` : netteté (Real-ESRGAN).
 6. `mixage.py` : la bande-son ; `assembler.py`, `encoder2.sh 1|2` : le film ; `verif.py` : contrôle.
 7. `credits.py`, `soustitres.py`, `vignettes2.py` : générique, crédits, sous-titres et images du site.
+8. Corriger un passage sans tout refaire : changer `partie2.py`, relancer `montage.py` et `ouvrier.py`, noter les secondes dans `reprises.json` (`{"2": [[347.153, 351.953]]}`), puis `reprendre.py 2` et `reencoder.sh 2`. C'est ainsi que la Commune de 1871 a reçu une vraie photo de Bruno Braquehais (le tableau d'origine montrait juin 1848).
 
 Les films, tableaux, photos et musiques téléchargés ne sont pas dans le dépôt : leurs sources sont dans `src/lib/livret2026/salle/credits2.json`.
