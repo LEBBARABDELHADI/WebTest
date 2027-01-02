@@ -46,7 +46,7 @@ export default function SalleCommune({ fiche, onFermer, onImmersion }) {
   const [erreur, setErreur] = useState('')
   const base = import.meta.env.BASE_URL + fiche.dossier
   const film = fiche.parties[partie], courant = fiche.chapitreÀ(partie, t)
-  const garder = useRef(null); useEffect(() => { garder.current = v => fiche.garderReprise(partie, v.currentTime, v.duration) })
+  const garder = useRef(null); useEffect(() => { garder.current = v => { if (v.currentTime > 0) fiche.garderReprise(partie, v.currentTime, v.duration) } }) // à 0, rien n'a été vu : la reprise déjà gardée reste
 
   useEffect(() => {
     const v = vidéo.current
